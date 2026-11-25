@@ -1,0 +1,28 @@
+# Materiali del corso (repository pubblico: non pubblicarli)
+materiali/
+
+# Istruzioni personali per Claude Code
+CLAUDE.local.md
+.claude/settings.local.json
+
+# Segreti e ambiente
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Dati locali
+*.sqlite
+*.db
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

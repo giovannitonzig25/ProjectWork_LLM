@@ -1,0 +1,7 @@
+# Prodotti da aggiungere al catalogo oltre a quelli delle ricerche per categoria,
+# scelti a mano per i casi di prova. Una riga per prodotto: <codice_a_barre> <categoria>
+# Categorie valide: biscotti, cereali, yogurt, bevande.
+# Dopo una modifica: python -m catalogo.acquisizione --aggiorna
+#
+# DA FARE: un prodotto con dati sugli allergeni non verificabili
+# (stato Open Food Facts "ingredienti da completare"), per il caso "non verificabile".

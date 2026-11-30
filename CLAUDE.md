@@ -148,7 +148,9 @@ In presentazione si espongono i limiti riscontrati, con riferimento ai casi di p
 ## Come lavorare con Claude in questo progetto
 - Rispondere e scrivere la documentazione **in italiano**. Codice e identificatori possono essere in inglese o in italiano, purché coerenti all'interno della stessa parte.
 - **Prima il design, poi il codice**: brainstorming → specifica approvata → piano → implementazione con test → verifica (Lez. 6–8).
-  - Le design doc vanno in `docs/superpowers/specs/AAAA-MM-GG-<tema>-design.md`.
+  - Il gruppo usa **OpenSpec** per queste fasi. Ogni modifica è un *change* in `openspec/changes/<nome>/` con `proposal.md` (perché e cosa), `specs/` (requisiti e scenari), `design.md` (come, con le alternative) e `tasks.md` (passi verificabili).
+  - Comandi in Claude Code: `/openspec-explore` (ragionare su un'idea), `/openspec-propose` (creare il change), `/openspec-apply-change` (implementare i task), `/openspec-archive-change` (archiviare dopo il merge su `dev`). Le spec archiviate vivono in `openspec/specs/`.
+  - Gli artefatti si scrivono in italiano (vedi `openspec/config.yaml`). Ogni change resta nella cartella del proprio proprietario: chi tocca la parte di un altro si accorda prima.
 - Uno step per volta: estendere ciò che funziona senza riscriverlo e senza anticipare gli step successivi (Lez. 6).
 - Preferire i pattern visti a lezione rispetto a soluzioni più sofisticate.
 - Non inventare API delle librerie: se non sei sicuro, verificalo nelle slide o nella documentazione ufficiale.
@@ -159,8 +161,9 @@ In presentazione si espongono i limiti riscontrati, con riferimento ai casi di p
 Da completare quando esistono `docker-compose.yml`, gli script e i test. Servono:
 - avvio dell'intero sistema;
 - ingestion delle linee guida;
-- generazione del catalogo;
-- test;
+- generazione del catalogo, dalla cartella `agente/` con `OFF_USER_AGENT` impostata: `python -m catalogo.acquisizione` (una sola volta; `--aggiorna` per riscaricare);
+- test dell'agente, dalla cartella `agente/`: `python -m pytest`;
+- server MCP dei prodotti, dalla cartella `agente/`: `python -m mcp_prodotti.server` (stdio, lo avvia il client MCP);
 - esecuzione dei casi di prova.
 
 ---
@@ -204,16 +207,17 @@ Proprietario: *da indicare*. Contenuto: grafo LangGraph, system prompt e control
 - Lo script di acquisizione usa uno **User-Agent personalizzato** e resta **sotto i limiti** (15 req/min per i prodotti, 10/min per le ricerche; IP condiviso con l'aula). Si esegue una sola volta e salva il risultato nel DB del catalogo.
 - Deve contenere almeno 50 prodotti in 3–4 categorie, con i campi del contratto 3 di `docs/contratti.md`.
 - Conviene includere prodotti utili ai casi di prova: con allergeni, con tracce, con dati allergeni mancanti, nomi simili per i casi ambigui.
+- **Fatto** (change `catalogo-e-mcp-prodotti`): catalogo **SQLite** in `agente/data/catalogo.db`, generato da `agente/catalogo/acquisizione.py` (4 categorie: biscotti, cereali, yogurt, bevande; 15 prodotti ciascuna). Server MCP `prodotti` in `agente/mcp_prodotti/`. Dettagli e prodotti per i casi di prova in `agente/README.md`.
+- `verifica_allergeni` accetta i nomi italiani dei 14 allergeni UE. Un prodotto è "verificabile" solo se Open Food Facts segna gli ingredienti come completati (`en:ingredients-completed`).
+- La ricerca di Open Food Facts risponde spesso HTTP 503: lo script attende, riprova e, se interrotto, riprende dalle categorie mancanti.
 
-### Ancora da decidere (non darlo per scontato)
-- **Forma del grafo**:
-  - A) solo il ciclo LLM ⇄ tools più un controllo finale delle citazioni in codice;
-  - B) A con un router iniziale;
-  - C) B con un revisore (Lez. 6 step 1–2).
-- Dove si memorizzano gli **allergeni dichiarati dall'utente**: un campo dello stato, oppure li ricava il modello dalla cronologia. L'agente è stateless.
-- Dove sta il catalogo (SQLite nel container dell'agente o tabella in PostgreSQL) e chi scrive lo script di acquisizione.
-- Quale server MCP espone `cerca_linee_guida`.
-- Chi realizza l'endpoint HTTP dell'agente (qui o in Applicazione).
+### Decisioni prese (step successivi)
+- **Forma del grafo**: A, cioè il ciclo LLM ⇄ strumenti con limite di passi più un controllo finale delle citazioni nel codice. Router e revisore (B, C) restano estensioni.
+- **Allergeni dichiarati dall'utente**: li ricava il modello dalla cronologia e li passa a `verifica_allergeni`; il confronto resta nel codice.
+- **Endpoint HTTP dell'agente**: lo realizza questa parte (FastAPI, `POST /chat` e `GET /health`).
+- **Modello LLM**: ancora da scegliere tra i due candidati; nome e URL si leggono da `.env`.
+
+- **Server MCP**: due server separati, `prodotti` (questa parte) e quello del Retrieval con `cerca_linee_guida`. Entrambi stdio, avviati nel container dell'agente; il client MCP dell'agente li carica insieme.
 
 ---
 
@@ -250,7 +254,7 @@ Proprietario: *da indicare*. Contenuto: ingestion delle linee guida CREA, collez
 - Si cambia un parametro per volta e si ripetono le stesse domande (Lez. 7).
 
 ### Ancora da decidere
-- Quale server MCP espone `cerca_linee_guida`: uno proprio o quello dei prodotti.
+- ~~Quale server MCP espone `cerca_linee_guida`~~ → **deciso**: un server MCP proprio (stdio) in `retrieval/`, avviato nel container dell'agente (vedi contratto 1).
 - Dimensione dei chunk e overlap.
 - Come estrarre il testo dal PDF.
 - Se includere capitoli del Dossier scientifico.

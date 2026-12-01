@@ -348,6 +348,31 @@ Osservazioni:
 - `MAX_PASSI` non è stato raggiunto in nessuna prova, quindi non serve alzarlo;
 - il criterio di successo del design (almeno 2/3 compresa la domanda dei Baiocchi, gara senza peggioramenti) è superato: 3/3.
 
+### 01/12/2026: comando dei casi di prova (`casi-di-prova`) e codici extra del catalogo (`catalogo-codici-extra`)
+**Casi di prova.** Nuovo pacchetto `agente/casi_di_prova/`. Sostituisce `gara_modelli.py`, che stava fuori dal repository e ora non serve più.
+- `casi.json`: 12 casi che coprono le 7 tipologie della Spec §6.2. Ogni caso dichiara le attese verificabili dal codice: router, strumenti chiamati o non chiamati, argomenti, codice di errore, strumenti richiesti.
+- `python -m casi_di_prova.esegui`: esegue i casi con l'agente reale e scrive in `casi_di_prova/risultati/` una tabella Markdown per il rapporto e un JSONL con le risposte complete.
+- Esiti: `superato`, `non superato` (con i controlli falliti), `non eseguito` (strumento mancante; il modello non viene chiamato).
+- La categoria del router si legge dal log, così il contratto 2 non cambia. Un test fissa il formato della riga.
+- Formato dei casi e come aggiungerne uno: `agente/README.md`, sezione "Casi di prova".
+
+**Prima esecuzione reale** (Gemma 4 E4B, `casi_di_prova/risultati/2026-12-01_1434_google-gemma-4-e4b.md`): **8 superati, 1 non superato, 3 non eseguiti** (i 3 che richiedono `cerca_linee_guida`).
+| Caso | Esito | Durata |
+|---|---|---|
+| dati: Nutri-Score da codice | ✅ superato | 76 s |
+| dati: Kinder Cards e latte (nome senza codice) | ✅ superato | 101 s |
+| combinato: Baiocchi o Oreo e frutta a guscio | ✅ superato | 223 s |
+| combinato: allergia al primo turno, Kinder Cards al secondo | ❌ **non superato** | 167 s |
+| errore: codice inesistente | ✅ superato | 64 s |
+| ambigua: «questo yogurt va bene?» | ✅ superato | 63 s |
+| ambigua: troppe corrispondenze (Coca-Cola) | ✅ superato | 122 s |
+| fuori ambito: meteo / dieta per il diabete | ✅ superati | 34 s / 44 s |
+| documenti, combinato della specifica, senza evidenze | ⏸ non eseguiti | — |
+
+**Difetto trovato dal comando**: nel caso a due turni il **router** classifica «Posso mangiare le Kinder Cards?», detto dopo «Sono allergico alla frutta a guscio.», come **fuori ambito**. Il motivo dato è che «la valutazione di sicurezza alimentare in relazione a un'allergia grave richiede sempre il parere medico». In pratica scambia la verifica degli allergeni dichiarati, che è una funzione richiesta dalla Spec §4.1, per un'indicazione medica. Al primo turno la stessa dichiarazione era stata classificata in ambito. Lo stesso caso in un solo messaggio («Sono allergico alla frutta a guscio: posso mangiare i Baiocchi o gli Oreo?») invece passa. Va corretto in `config/ambito.txt` o nel prompt del router: compito #14.
+
+**Codici extra del catalogo.** Lo script di acquisizione ora scarica i codici di `codici_extra.txt` che mancano nel database anche quando il catalogo è completo. Fa una richiesta per prodotto e nessuna ricerca, quindi i prodotti dei casi di prova non cambiano. Il prodotto "non verificabile" non è ancora stato aggiunto: il 01/12/2026 la ricerca di Open Food Facts ha risposto HTTP 503 a 6 tentativi distanziati, su due endpoint. Ci si è fermati per non consumare il limite dell'IP dell'aula.
+
 ---
 
 ## Da fare
@@ -364,12 +389,13 @@ I **blocchi** raggruppano compiti che toccano gli stessi file: un blocco intero 
 | 4 | **A: servizio** | Concordare con l'Applicazione il timeout del backend (un turno con E4B può durare circa 5 min) e scriverlo nel contratto 2 | `docs/contratti.md` | Alberto | ✅ 01/12/2026 (`api-agente`) |
 | 5 | **A: servizio** | Change `api-agente`: FastAPI `POST /chat` (contratto 2) e `GET /health`, sessioni MCP aperte all'avvio, test con grafo simulato | `agente/api/` (nuovo) | Alberto | ✅ 01/12/2026 (`api-agente`) |
 | 6 | **A: servizio** | Dockerfile dell'agente (`LLM_BASE_URL` verso `host.docker.internal`) | `agente/Dockerfile` (nuovo) | Alberto | ✅ 01/12/2026 (`api-agente`) |
-| 7 | **B: strumenti e prove** | Aggiungere al catalogo un prodotto reale con allergeni "non verificabili" | `agente/catalogo/codici_extra.txt` | | |
-| 8 | **B: strumenti e prove** | Comando per eseguire i casi di prova (Spec §6.2) e salvare la tabella dei risultati | `agente/casi_di_prova/` (nuovo) | | |
+| 7 | **B: strumenti e prove** | Aggiungere al catalogo un prodotto reale con allergeni "non verificabili" | `agente/catalogo/codici_extra.txt` | Alberto | ⏳ script pronto, manca il codice (ricerca Open Food Facts in 503) |
+| 8 | **B: strumenti e prove** | Comando per eseguire i casi di prova (Spec §6.2) e salvare la tabella dei risultati | `agente/casi_di_prova/` (nuovo) | Alberto | ✅ 01/12/2026 (`casi-di-prova`) |
 | 9 | **B: strumenti e prove** | *(facoltativo)* Strumento `confronta_prodotti` (Spec §4.4) | `agente/mcp_prodotti/` | | |
 | 10 | **C: integrazione** (quando parte il Retrieval) | Aggiungere il server di `cerca_linee_guida` a `config/mcp_server.json`, confermare il formato dei passaggi, provare i casi "documenti" e "senza evidenze" | `agente/config/`, `agente/grafo/grafo.py` (solo se il formato cambia) | | |
 | 11 | **D: consegna** | Parte Agente del rapporto di valutazione (casi di prova, limiti noti) | `docs/` | | |
 | 12 | **D: consegna** | Merge di `feature/agente` in `dev`, contratti definitivi nel README principale | — | | |
+| 14 | **B: strumenti e prove** | Router: la verifica degli allergeni dichiarati in un turno precedente non è un'indicazione medica (caso `combinato_due_turni` non superato) | `config/ambito.txt`, `grafo/prompt.py` (router) | | |
 | 13 | *(facoltativo)* | Revisore ([Estensioni future](#estensioni-future)), ottimizzazioni di velocità (router senza ragionamento, prompt con procedure (✅ fatto il 01/12/2026, D20), MoE) | `agente/grafo/` | | |
 
 ### Regole per lavorare in due sulla parte Agente
@@ -423,3 +449,5 @@ L'elenco aggiornato è in [`agente/README.md`](../agente/README.md#prodotti-del-
 - Un server MCP che si interrompe a servizio avviato non viene riaperto automaticamente: si riavvia il container.
 - Il modello a volte non concatenava `cerca_prodotto` → `verifica_allergeni` e chiedeva il codice a barre all'utente: corretto con D20 (3/3 nelle prove). Con un modello locale il comportamento resta probabilistico: altre formulazioni potrebbero ancora sbagliare.
 - Con più prodotti trovati la risposta verifica tutti i candidati: è più completa ma più lunga, e il turno dura di più (circa 5 minuti con E4B su CPU).
+- Il router può scambiare per indicazione medica una domanda su un prodotto fatta dopo aver dichiarato un'allergia in un turno precedente (caso `combinato_due_turni`, compito #14).
+- L'esito dei casi di prova controlla fatti verificabili (strumenti, argomenti, router, errori), non la correttezza del testo: le risposte vanno lette e annotate nella colonna "note".

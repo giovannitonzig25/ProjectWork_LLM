@@ -32,12 +32,12 @@ def test_elenco_strumenti_con_descrizione_e_parametri():
 
     cerca = strumenti_mcp["cerca_prodotto"]
     assert "catalogo locale" in cerca.description
-    assert set(cerca.input_schema["properties"]) == {"nome", "codice_a_barre", "categoria"}
+    assert set(cerca.inputSchema["properties"]) == {"nome", "codice_a_barre", "categoria"}
 
     verifica = strumenti_mcp["verifica_allergeni"]
     assert "frutta a guscio" in verifica.description
-    assert verifica.input_schema["required"] == ["codice_a_barre", "allergeni"]
-    assert verifica.input_schema["properties"]["allergeni"]["type"] == "array"
+    assert verifica.inputSchema["required"] == ["codice_a_barre", "allergeni"]
+    assert verifica.inputSchema["properties"]["allergeni"]["type"] == "array"
 
 
 def test_chiamata_cerca_prodotto(catalogo_prova):

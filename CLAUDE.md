@@ -164,6 +164,7 @@ Da completare quando esistono `docker-compose.yml`, gli script e i test. Servono
 - generazione del catalogo, dalla cartella `agente/` con `OFF_USER_AGENT` impostata: `python -m catalogo.acquisizione` (una sola volta; `--aggiorna` per riscaricare);
 - test dell'agente, dalla cartella `agente/`: `python -m pytest`;
 - server MCP dei prodotti, dalla cartella `agente/`: `python -m mcp_prodotti.server` (stdio, lo avvia il client MCP);
+- prova manuale dell'agente con LM Studio, dalla cartella `agente/` con `LLM_MODELLO` impostata: `python -m grafo.prova "domanda" ["domanda successiva" ...]`;
 - esecuzione dei casi di prova.
 
 ---
@@ -212,10 +213,11 @@ Proprietario: *da indicare*. Contenuto: grafo LangGraph, system prompt e control
 - La ricerca di Open Food Facts risponde spesso HTTP 503: lo script attende, riprova e, se interrotto, riprende dalle categorie mancanti.
 
 ### Decisioni prese (step successivi)
-- **Forma del grafo**: A, cioè il ciclo LLM ⇄ strumenti con limite di passi più un controllo finale delle citazioni nel codice. Router e revisore (B, C) restano estensioni.
+- **Forma del grafo**: B, cioè router (in ambito / fuori ambito, Lez. 6 step 1) + ciclo LLM ⇄ strumenti con limite di passi + controllo finale delle citazioni nel codice. Il revisore (C) è un'estensione futura, descritta in `docs/agente.md`.
+- **Citazioni sconosciute**: non si tolgono dal testo; si aggiunge una nota in fondo alla risposta e l'esito va nel log (Lez. 8 p.19). Le fonti mostrate includono solo gli id verificati.
 - **Allergeni dichiarati dall'utente**: li ricava il modello dalla cronologia e li passa a `verifica_allergeni`; il confronto resta nel codice.
 - **Endpoint HTTP dell'agente**: lo realizza questa parte (FastAPI, `POST /chat` e `GET /health`).
-- **Modello LLM**: ancora da scegliere tra i due candidati; nome e URL si leggono da `.env`.
+- **Modello LLM**: **Gemma 4 E4B** (`google/gemma-4-e4b`, contesto 8192, ragionamento attivo), scelto il 01/12/2026 con una gara su 7 casi di prova (dettagli in `docs/agente.md`). Si cambia solo da `.env`.
 
 - **Server MCP**: due server separati, `prodotti` (questa parte) e quello del Retrieval con `cerca_linee_guida`. Entrambi stdio, avviati nel container dell'agente; il client MCP dell'agente li carica insieme.
 

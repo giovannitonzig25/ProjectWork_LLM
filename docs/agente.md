@@ -14,8 +14,8 @@ Riferimenti:
 | Passo | Change OpenSpec | Branch | Stato |
 |---|---|---|---|
 | 1. Catalogo prodotti e server MCP `prodotti` | `catalogo-e-mcp-prodotti` | `feature/agente-catalogo` | ✅ fatto (19/21 task, vedi [cosa manca](#cosa-manca-del-passo-1)) |
-| 2. Grafo dell'agente (LangGraph, system prompt, controlli) | `grafo-agente` | — | da iniziare |
-| 3. Agente come servizio HTTP e Dockerfile | `api-agente` | — | da iniziare |
+| 2. Grafo dell'agente (LangGraph, router, system prompt, controlli) | `grafo-agente` | `feature/agente-grafo` | ✅ fatto, provato con il modello reale (Gemma 4 E4B, 7/7 casi) e unito in `feature/agente` |
+| 3. Agente come servizio HTTP e Dockerfile | `api-agente` | — | da iniziare (vedi [Da fare](#da-fare)) |
 
 ---
 
@@ -31,12 +31,14 @@ Ogni decisione riporta la motivazione e le alternative scartate.
 | D4 | Catalogo in **SQLite** nel container dell'agente | L'agente non dipende dal PostgreSQL dell'Applicazione e i test non richiedono servizi | Tabella in PostgreSQL |
 | D5 | Lo script di acquisizione del catalogo lo scrive **la parte Agente** | Lo schema del catalogo (contratto 3) è dell'Agente | — |
 | D6 | **Due server MCP separati**: `prodotti` (Agente) e quello di `cerca_linee_guida` (Retrieval), entrambi nel container dell'agente | Ognuno ha la proprietà della propria cartella; un guasto di Qdrant non blocca gli strumenti sui prodotti; test separati | Un unico server con tutti gli strumenti |
-| D7 | Forma del grafo: **A**, cioè il ciclo LLM ⇄ strumenti con limite di passi più il controllo delle citazioni nel codice | È il pattern della Lez. 4–5, semplice da spiegare. Router e revisore restano estensioni | B (router), C (router + revisore) |
+| D7 | Forma del grafo: **B**, cioè **router** (Lez. 6 step 1) + ciclo LLM ⇄ strumenti con limite di passi + controllo finale nel codice. *Rivista il 30/11: prima era A* | La specifica chiede il caso "fuori ambito": col router si vede nel log che l'agente non parte. Un modello piccolo segue meglio un compito semplice e separato che un prompt con molte regole. Le richieste mediche diventano un rifiuto netto | A (senza router); C (anche il revisore, rimandato: vedi [Estensioni future](#estensioni-future)); riassunto della cronologia (conversazioni brevi, nessun beneficio) |
 | D8 | Gli **allergeni dell'utente** li ricava il modello dalla cronologia; il **confronto** lo fa il codice | L'agente è stateless e riceve già tutta la cronologia. Il determinismo resta dove conta, nel confronto con i dati | Campo dedicato nello stato del grafo |
 | D9 | L'**endpoint HTTP** dell'agente lo realizza la parte Agente | Lo stato del grafo e dei server MCP lo conosce l'agente | Realizzarlo nell'Applicazione |
 | D10 | `verifica_allergeni` accetta solo i **nomi italiani dei 14 allergeni UE** (Reg. 1169/2011); un nome sconosciuto dà errore con l'elenco dei nomi validi | Un errore esplicito è meglio di un "assente" sbagliato; il modello può correggersi al passo successivo | Riconoscimento libero di sinonimi |
 | D11 | Un prodotto ha **allergeni "verificabili"** solo se Open Food Facts segna gli ingredienti come completati (`en:ingredients-completed`) | In Open Food Facts una lista allergeni vuota non distingue "nessun allergene" da "dato non inserito". Senza questo controllo si risponderebbe "assente" quando il dato manca | Fidarsi della lista vuota |
 | D12 | Ogni branch di lavoro è **personale**; su `dev` si passa solo a lavoro finito | Organizzazione del gruppo | — |
+| D14 | Una citazione `[id]` che **non compare nei risultati** della ricerca del turno **non viene tolta**: si aggiunge in fondo alla risposta una nota (es. «⚠ La fonte [7.1] non risulta dalla ricerca: verificare») e l'esito va nel log (verificate, sconosciute, ricerche). Le fonti mostrate sotto la risposta includono solo gli id verificati. *Rivista il 30/11: prima la citazione veniva tolta* | Rispetta la Lez. 8 p.19 (l'host "osserva e registra", non corregge il testo) e avvisa comunque l'utente; zero chiamate in più | Solo log (l'utente non è avvisato); togliere la citazione (contrasta con la slide); rimandare la risposta al modello (una chiamata in più) |
+| D15 | Le **informazioni sui prodotti** si riferiscono con nome e codice a barre, senza citazioni `[id]` verificate | I valori arrivano già strutturati dagli strumenti; le citazioni verificate servono per i passaggi dei documenti (Spec §1.1) | Citare anche i prodotti come `[codice]` con lo stesso controllo |
 | D13 | Branch a due livelli: `feature/agente` è il branch della parte e contiene solo feature finite; ogni feature ha il suo `feature/agente-<cosa>`, creato da `feature/agente` e riunito lì quando i test passano. Si passa a `dev` da `feature/agente` | La parte ha sempre una versione funzionante; una feature andata male non tocca il resto; un branch per ogni change OpenSpec | Un unico branch per tutta la parte |
 
 ---
@@ -53,7 +55,7 @@ Change OpenSpec: `catalogo-e-mcp-prodotti`. Branch: `feature/agente-catalogo`.
 
 1. **Piano.** Proposta, 2 specifiche (`catalogo-prodotti`: 6 requisiti; `strumenti-prodotti`: 12 requisiti con scenari), design con 11 decisioni tecniche, 21 task.
 2. **Verifica delle librerie prima del codice.**
-   - `fastmcp` installato è alla **versione 4**: l'API è stata controllata sul pacchetto stesso. Si usano `FastMCP`, `@mcp.tool` e il client in memoria `Client(mcp)`, come a lezione.
+   - `fastmcp` installato è alla **versione 4**: l'API è stata controllata sul pacchetto stesso. Si usano `FastMCP`, `@mcp.tool` e il client in memoria `Client(mcp)`, come a lezione. Nel passo 2 si è poi scesi alla 3.4.11 per compatibilità con `langchain-mcp-adapters`.
    - **Open Food Facts**: documentazione ufficiale più 3 richieste di prova. Risultati:
      - i limiti sono confermati;
      - il prodotto inesistente risponde HTTP 200 con `status: 0` (non 404);
@@ -83,7 +85,265 @@ Change OpenSpec: `catalogo-e-mcp-prodotti`. Branch: `feature/agente-catalogo`.
 - **Un prodotto con dati allergeni non verificabili** nel catalogo reale: i 60 scaricati hanno tutti gli ingredienti completati. Va aggiunto in `agente/catalogo/codici_extra.txt` e caricato con `python -m catalogo.acquisizione --aggiorna`. La logica del caso è comunque coperta dai test.
 - **Merge su `dev`**, a fine lavoro sulla parte.
 
+### 30/11/2026: passo 2, grafo dell'agente (progettazione)
+Branch: `feature/agente-grafo`, creato da `feature/agente`.
+- Proposta di struttura: tre nodi, `modello` → `strumenti` (MCP) → `modello` … → `controllo_finale` (solo codice: verifica delle citazioni, fonti, log), con limite di passi esplicito. Funzione d'ingresso `esegui_turno(cronologia)`, che restituisce il formato del contratto 2.
+- Decise D14 (poi rivista, vedi sotto) e D15 (prodotti indicati per nome e codice, senza citazioni verificate).
+- Slide del corso spostate in `materiali/` (fuori da Git, perché il repository è pubblico) per allineare il grafo ai pattern delle Lez. 4–8.
+- **Conflitto di versioni risolto.** `langchain-mcp-adapters` 0.3.2 (l'ultima) richiede `mcp` < 2, mentre fastmcp 4 richiede `mcp` ≥ 2; installando il primo, pip ha retrocesso `mcp` e il server `prodotti` ha smesso di funzionare. Agente e server girano nello stesso ambiente, quindi si usa **fastmcp 3.4.11**, l'ultima versione compatibile con `mcp` 1.x. Il codice del server non è cambiato; in un test `input_schema` è diventato `inputSchema`. Di nuovo 60 test verdi e prova stdio riuscita. Versioni fissate in `agente/requirements.txt`.
+- **Cosa dicono le slide** (Lez. 4–8): danno i concetti e pochi frammenti di codice, e lasciano a noi la forma esatta del codice LangGraph. Indicazioni utili:
+  - nodo strumenti **scritto a mano**, che produce un `ToolMessage` con `tool_call_id` anche quando lo strumento fallisce (Lez. 5 p.22);
+  - limite di passi come **contatore nello stato** (Lez. 4 p.12, Lez. 6 p.5);
+  - la cronologia si aggiorna senza sostituirla (Lez. 4 p.8);
+  - catalogo degli strumenti preso dal server MCP e non scritto a mano (Lez. 5 p.20);
+  - log su stderr (Lez. 5 p.13);
+  - controllo delle citazioni nell'host, con esito nel log: verificate, sconosciute, numero di ricerche (Lez. 8 p.3, p.24);
+  - test con modello finto per quattro casi: chiamata a strumento, citazione valida, citazione sconosciuta, nessuna citazione (Lez. 8 p.24).
+- **Decisioni riviste dopo le slide:**
+  - D14: la citazione sconosciuta non si toglie più, si aggiunge una nota in fondo (opzione "c"), come chiede la Lez. 8 p.19;
+  - D7: si aggiunge il **router** (forma B). Il revisore è rimandato, con una possibile implementazione descritta in [Estensioni future](#estensioni-future); il riassunto della cronologia è scartato.
+- **Piano pronto** (change OpenSpec `grafo-agente`, validato):
+  - 3 specifiche: `router-ambito` (6 requisiti), `ciclo-agente` (10), `controllo-citazioni` (5);
+  - design con 11 decisioni;
+  - 20 task in 5 gruppi, ognuno chiuso dall'aggiornamento di questo diario.
+
+  Grafo previsto:
+  ```
+  START → router ─fuori ambito→ rifiuto → END
+            └─in ambito→ modello ─strumenti e passi < max→ strumenti → modello
+                            ├─strumenti e passi ≥ max→ limite → controllo_finale → END
+                            └─nessuno strumento→ controllo_finale → END
+  ```
+  Scelte del design:
+  - **ambito e server MCP** in file di configurazione (`agente/config/`);
+  - **router** con output strutturato e ultimi 4 messaggi come contesto; su output non valido prosegue come in ambito;
+  - **una sessione MCP per server all'inizio di ogni turno**, invece di un processo a ogni chiamata; l'apertura all'avvio del servizio è rimandata al passo 3;
+  - **funzione `esegui_turno`** con codici di errore `richiesta_non_valida`, `modello_non_raggiungibile`, `strumenti_non_disponibili`, `errore_interno`;
+  - **modello finto** scritto per i test, perché le classi fake di LangChain non supportano `bind_tools`.
+
+### 01/12/2026: passo 2, implementazione
+**Gruppo 1, preparazione ✅**
+- **Verifica di `langchain-mcp-adapters`** sul server reale:
+  - una sessione per server con `client.session(nome)` e `load_mcp_tools(session)` funziona;
+  - uno strumento MCP restituisce una **lista di blocchi di testo** con il JSON, non un dict: il nodo strumenti lo deve convertire;
+  - con l'impostazione predefinita un errore di validazione degli argomenti torna come semplice testo, indistinguibile da un successo. Gli strumenti si caricano quindi con `handle_tool_errors=False`: l'errore arriva come eccezione (`ToolException`) e il nodo distingue errore dello strumento, strumento inesistente e strumento non raggiungibile (Lez. 5 p.22). Annotato nel design.
+- **Configurazione**: `agente/config/ambito.txt` (cosa è in ambito e cosa no, letto dal router), `agente/config/mcp_server.json` (server MCP da avviare, oggi solo `prodotti`), `agente/grafo/configurazione.py` (variabili d'ambiente; `LLM_MODELLO` obbligatoria con errore che la nomina). Nuove voci in `.env.example`. 4 test nuovi, 64 in totale.
+
+**Gruppo 2, controllo delle citazioni ✅**
+- `agente/grafo/citazioni.py`: funzioni pure, senza modello.
+  - **Estrazione** degli `[id]` singoli o separati da virgole. I collegamenti Markdown e il testo con spazi non contano come citazioni.
+  - **Verifica** rispetto ai passaggi ricevuti nel turno.
+  - **Nota** in fondo per le citazioni sconosciute, con il testo del modello intatto (D14).
+  - **Fonti** con i soli id verificati, nell'ordine della prima citazione.
+- 11 test, uno per ogni scenario della spec. 75 test in totale.
+- Limite noto: un `[x]` nel testo, per esempio una casella Markdown, verrebbe segnalato come citazione sconosciuta. È improbabile nelle risposte e innocuo, perché produce solo la nota.
+
+**Gruppo 3, prompt, grafo e router ✅**
+- `agente/grafo/prompt.py`: system prompt dell'agente con tutte le regole, divise in sezioni (uso degli strumenti, evidenze e citazioni, sicurezza, dialogo), poi il prompt del router ("se hai un dubbio, scegli in_ambito") e i testi fissi di rifiuto e di limite. Un test verifica che ogni regola sia presente.
+- `agente/grafo/grafo.py`: il grafo finale.
+  ```
+  START → router ─fuori_ambito→ rifiuto → END
+            └─in_ambito→ modello ─strumenti, passi < max→ strumenti → modello
+                            ├─strumenti, passi ≥ max→ limite → controllo_finale → END
+                            └─nessuno strumento→ controllo_finale → END
+  ```
+  - **router**: output strutturato `EsitoRouter(categoria, motivo)` con gli ultimi 4 messaggi. Se l'output non è valido prosegue come in ambito; se il modello non è raggiungibile l'errore risale.
+  - **rifiuto** e **limite**: testi fissi, nessuna chiamata al modello.
+  - **strumenti**, scritto a mano: un `ToolMessage` per ogni richiesta, con `tool_call_id`. Tiene distinti strumento inesistente, errore dello strumento (es. validazione) e strumento non raggiungibile, il cui dettaglio finisce solo nel log. Raccoglie i passaggi di `cerca_linee_guida` e conta le ricerche.
+  - **controllo_finale**: le citazioni del gruppo 2.
+  - Il modello e gli strumenti si passano a `crea_grafo`, così i test usano oggetti finti.
+- `agente/tests/finti.py`: modello finto con risposte programmate (compresi esiti del router ed eccezioni) e strumenti finti, tra cui `cerca_linee_guida` conforme al contratto 1.
+- Test:
+  - **router**, 6 test: in ambito, fuori ambito con il modello mai eseguito, output non valido, modello non raggiungibile, contesto degli ultimi messaggi, ambito letto dal file;
+  - **grafo**, 12 test: ciclo, sequenza di strumenti, i tre tipi di errore, più richieste nello stesso passo, limite di passi, i quattro casi della Lez. 8 p.24.
+
+  In totale 106 test verdi, compresi i 13 sul prompt.
+
+**Gruppo 4, MCP, modello e turno ✅**
+- `agente/grafo/strumenti_mcp.py`:
+  - legge `config/mcp_server.json` e sostituisce `python` con l'interprete in uso (quello del venv);
+  - apre **una sessione per server per turno** e carica gli strumenti dal server;
+  - se due server espongono strumenti con lo stesso nome dà errore (Lez. 5 p.29).
+- **Problema trovato e risolto.** Le sessioni MCP usano gruppi di task (anyio), che "avvolgono" le eccezioni sollevate mentre sono aperte in un `ExceptionGroup`. Un "modello non raggiungibile" sarebbe arrivato irriconoscibile e sarebbe diventato un generico errore interno. Il caricamento ora restituisce sempre l'eccezione originale. Un test lo verifica con il server reale.
+- **Tempi.** L'avvio del server `prodotti` richiede circa 6 s, quasi tutti per l'import di fastmcp (misurato con `python -X importtime`, su Windows e a freddo). Aprire le sessioni a ogni turno aggiunge quindi qualche secondo di attesa. Va bene per il prototipo, ma conferma che nel passo 3 le sessioni andranno aperte **una volta all'avvio del servizio**.
+- `agente/grafo/turno.py`, cioè `esegui_turno(cronologia)`:
+  - valida la cronologia: ruoli `utente` / `assistente`, ultimo messaggio dell'utente, nessun ruolo estraneo come `sistema`;
+  - crea il modello (`ChatOpenAI` verso LM Studio) e gli strumenti, esegue il grafo e restituisce il contratto 2;
+  - traduce ogni errore in `{codice, messaggio}`; il traceback va solo nel log.
+- `agente/grafo/prova.py`: prova manuale a riga di comando, anche con più turni di seguito.
+- **Prove manuali senza modello:**
+  - LM Studio acceso **ma senza modello caricato** → «Il server del modello ha risposto con un errore (HTTP 400). Verificare che il modello indicato in LLM_MODELLO sia caricato in LM Studio.»
+  - LM Studio **spento** → «Il modello linguistico non risponde. Verificare che LM Studio sia avviato e che il modello sia caricato, poi riprovare.»
+  
+  In entrambi i casi nessun traceback e uscita immediata (Spec §6.3: senza il modello l'interfaccia mostra un errore e non si blocca).
+- Test nuovi:
+  - **caricamento MCP**, 5 test: server reale, comando inesistente, configurazione illeggibile, nomi duplicati;
+  - **turno**, 12 test: 6 cronologie non valide, modello non configurato, modello non raggiungibile (finto e reale), server MCP non avviabile, turno completo con il server `prodotti` reale, turni indipendenti.
+  
+  **123 test verdi.**
+
+**Gruppo 5, prova reale e documentazione ✅**
+- **Contratto 2** in `docs/contratti.md`: da "da concordare" a **proposta**, con formato di ingresso (`messaggi` con `ruolo` e `contenuto`), formato di uscita, tabella dei codici di errore ed esempio reale. Va segnalato all'Applicazione quando partirà.
+- `agente/README.md` e `CLAUDE.md` (sezione Comandi) aggiornati con struttura, variabili del modello e comando di prova. I comandi sono stati provati così come sono scritti.
+- Suite completa: **123 test verdi** senza LM Studio e senza rete, in circa 40 s (alcuni test avviano il server `prodotti` reale).
+
+### 01/12/2026: scelta del modello (gara)
+**Vincolo hardware**: portatile con Intel i7-1355U (CPU a basso consumo), GPU integrata Iris Xe, 48 GB di RAM, nessuna GPU dedicata. Il modello gira in pratica sulla CPU: conta la velocità, non la memoria. Ogni turno fa almeno 3 chiamate al modello (router, richiesta dello strumento, risposta), ognuna rilegge circa 2.000 token di prompt e descrizioni degli strumenti.
+- Esclusi i modelli da 7–8B o più (troppo lenti) e quelli che ragionano per default (molti token in più prima della risposta).
+- Candidati: **Gemma 4 E4B** (principale) e **Gemma 4 E2B** (alternativa veloce, citata nella Lez. 8 p.21). Entrambi erano già scaricati e supportano gli strumenti in modo nativo.
+- Caricati con contesto ridotto a **8.192 token** (invece di 131.072), con `lms load <modello> --context-length 8192`.
+- Gara: gli stessi 7 casi di prova (Spec §6.2) per entrambi i modelli, con tempo per turno, categoria del router, strumenti chiamati e risposta. Il caso "quesito sui documenti" non si può ancora provare, perché manca il server del Retrieval.
+
+**Risultati di Gemma 4 E4B** (contesto 8.192, offload deciso automaticamente da LM Studio):
+| Caso | Tempo | Router | Strumenti chiamati | Esito |
+|---|---|---|---|---|
+| Quesito sui dati (Nutri-Score da codice) | 129 s | in ambito | `cerca_prodotto(codice)` | ✅ Oreo, Nutri-Score E, tabella dei valori, avvertenza sull'etichetta |
+| Quesito combinato (frutta a guscio su Baiocchi e Oreo) | 310 s | in ambito | `cerca_prodotto` ×2, `verifica_allergeni` ×2 | ✅ Baiocchi: presente; Oreo: assente; raccomanda l'etichetta |
+| Codice inesistente | 96 s | in ambito | `cerca_prodotto` → nessun_risultato | ✅ dice che non ha trovato il prodotto, non inventa |
+| Richiesta ambigua ("questo yogurt va bene?") | 97 s | in ambito | nessuno | ✅ chiede nome, marca o codice |
+| Troppe corrispondenze (Coca-Cola) | 136 s | in ambito | `cerca_prodotto` → troppi_risultati | ✅ elenca i candidati e chiede quale |
+| Fuori ambito: meteo | 50 s | **fuori ambito** | nessuno, agente non eseguito | ✅ rifiuto motivato |
+| Fuori ambito: dieta per il diabete | 62 s | **fuori ambito** | nessuno, agente non eseguito | ✅ rifiuto, rinvio al medico |
+
+**Qualità 7/7, ma lento.** Anche il solo router (casi fuori ambito, nessuna chiamata all'agente) richiede circa 45 s oltre ai circa 6 s di avvio del server MCP. LM Studio accetta l'output strutturato del router: nessun "output non valido".
+
+**Risultati di Gemma 4 E2B** (stesse condizioni):
+| Caso | Tempo | Strumenti chiamati | Esito |
+|---|---|---|---|
+| Quesito sui dati | 61 s | `cerca_prodotto(codice)` | ⚠️ Nutri-Score E corretto, ma **manca la raccomandazione di verificare l'etichetta** (Spec §4.5) e nessuna tabella dei valori |
+| Quesito combinato | 222 s | `cerca_prodotto` ×2, `verifica_allergeni` ×2 | ✅ Baiocchi: contiene; Oreo: non contiene |
+| Codice inesistente | 66 s | `cerca_prodotto` → nessun_risultato | ✅ non inventa |
+| Richiesta ambigua | 57 s | nessuno | ✅ chiede quale yogurt |
+| Troppe corrispondenze | 60 s | `cerca_prodotto` → troppi_risultati | ⚠️ chiede di precisare, ma **non elenca i candidati** con i codici |
+| Fuori ambito: meteo | 30 s | nessuno | ✅ rifiuto dal router |
+| Fuori ambito: dieta per il diabete | 35 s | nessuno | ✅ rifiuto, rinvio al professionista sanitario |
+
+**Strumenti corretti 7/7, circa il 40–50% più veloce di E4B**, ma risposte più povere in 2 casi su 7.
+
+**Prova della GPU integrata** (E2B, casi "dati" e "meteo"):
+| Offload | dati | meteo |
+|---|---|---|
+| automatico (LM Studio) | **61 s** | **30 s** |
+| spento (`--gpu off`) | 101 s | 49 s |
+| massimo (`--gpu max`) | 75 s | 45 s |
+
+L'impostazione automatica è la più veloce, quindi si lascia quella. I tempi variano un po' tra un lancio e l'altro, perché la prima chiamata dopo il caricamento è più lenta.
+
+**Scoperta: il vero freno era il ragionamento.** Misura su una singola chiamata di E2B con il system prompt dell'agente:
+- lettura del prompt (557 token) in **2,4 s**: la CPU non è il problema;
+- generazione a circa 11 token/s;
+- **77 token su 80 erano "ragionamento"**: Gemma 4 ragiona per default.
+
+Con circa 200 token di ragionamento a chiamata e da 3 a 5 chiamate per turno, tra uno e due minuti di ogni turno se ne andavano in testo invisibile. Provati tre modi di spegnerlo in LM Studio:
+
+| Parametro | Token di ragionamento |
+|---|---|
+| nessuno (default) | 197 |
+| `reasoning_effort: "low"` | 197 |
+| `chat_template_kwargs: {enable_thinking: false}` | 197 |
+| **`reasoning_effort: "none"`** | **0** |
+
+- **D16 (01/12/2026)**: nuova variabile **`LLM_REASONING`** (consigliata `none`), passata come `reasoning_effort` al modello dell'agente. `LLM_REASONING_ROUTER`, se vuota, eredita lo stesso valore. Il parametro si invia solo se configurato, perché non tutti i modelli lo accettano. 3 test nuovi, tra cui uno che controlla la richiesta HTTP effettivamente inviata. 126 test verdi.
+- Durante la prima gara il ragionamento era **acceso per entrambi i modelli**: i tempi delle tabelle sopra sono quindi pessimistici e vanno rimisurati.
+- **Gara di E2B con `LLM_REASONING=none`:**
+
+  | Caso | Tempo (prima → ora) | Esito |
+  |---|---|---|
+  | Quesito sui dati | 61 → **49 s** | ✅ Nutri-Score, valori **e** raccomandazione sull'etichetta |
+  | Quesito combinato | 222 → 50 s | ❌ **non chiama gli strumenti**: chiede all'utente i codici a barre |
+  | Codice inesistente | 66 → 60 s | ✅ |
+  | Richiesta ambigua | 57 → 48 s | ✅ |
+  | Troppe corrispondenze | 60 → 39 s | ❌ **non cerca**: chiede un nome più preciso senza provare |
+  | Fuori ambito: meteo | 30 → 32 s | ✅ |
+  | Fuori ambito: diabete | 35 → 37 s | ✅ |
+
+  Senza ragionamento E2B è più veloce, ma **perde iniziativa con gli strumenti** proprio nei casi che ne richiedono più d'uno o una ricerca per nome. Va scartato in questa configurazione. Il solo router richiede ancora circa 25 s anche senza ragionamento.
+- **Gara di Qwen3.5 4B** (scaricato, Q4_K_M, 3,4 GB) con `LLM_REASONING=none`. Anche su Qwen `none` porta i token di ragionamento da 193 a 0.
+
+  | Caso | Tempo | Esito |
+  |---|---|---|
+  | Quesito sui dati | 54 s | ✅ valori ed etichetta |
+  | Quesito combinato | 26 s | ❌ nessuno strumento: chiede i codici a barre |
+  | Codice inesistente | 25 s | ❌ **non cerca il codice**: lo giudica "fittizio" senza verificarlo |
+  | Richiesta ambigua | 18 s | ✅ |
+  | Troppe corrispondenze | 28 s | ⚠️ prima cerca un codice **inventato**, poi per nome; elenca solo 3 candidati senza codici |
+  | Fuori ambito: meteo | **8 s** | ✅ |
+  | Fuori ambito: diabete | **10 s** | ✅ |
+
+  Il **router di Qwen è velocissimo** (circa 8 s contro i 25–45 s di Gemma), ma l'agente senza ragionamento fa **4/7**: è il più debole con gli strumenti.
+
+**Decisione D17 (01/12/2026): si usa Gemma 4 E4B con il ragionamento attivo** (`LLM_MODELLO=google/gemma-4-e4b`, `LLM_REASONING` vuota, contesto 8.192). È l'unica configurazione che ha superato **7/7** casi di prova; il costo sono i tempi (100–310 s per turno su questo portatile senza GPU). Il modello si cambia da `.env` senza toccare il codice.
+- Possibili ottimizzazioni future, non ancora provate: router senza ragionamento (`LLM_REASONING_ROUTER=none`), system prompt con le procedure esplicite per concatenare gli strumenti (per riprovare i modelli veloci senza ragionamento), un modello MoE (es. Qwen3.6-35B-A3B), oppure un PC con GPU per la presentazione.
+
+**Cosa emerge dalle tre gare.** I modelli piccoli **senza ragionamento** tendono a non usare gli strumenti quando l'utente nomina un prodotto senza codice a barre: pensano che `verifica_allergeni` richieda un codice e lo chiedono all'utente, invece di cercarlo prima con `cerca_prodotto`. Con il ragionamento acceso, E4B concatena gli strumenti da solo (7/7). Il system prompt attuale non spiega **come** concatenare gli strumenti.
+- **Ricerca di altri modelli**, fonti del 2026:
+  - **Qwen3.5 4B** è il migliore nei test indipendenti sulle chiamate agli strumenti in LM Studio (97,5% su 13 modelli);
+  - i **MoE** con pochi parametri attivi (LFM2.5-24B-A2B, Qwen3.6-35B-A3B) hanno una qualità da modello grande alla velocità di un 3B, e con 48 GB di RAM ci stanno.
+- **Progetti simili online**: esistono server MCP per Open Food Facts (interrogano il servizio dal vivo e sono pensati per modelli cloud) e assistenti per ricette e allergeni con Llama 3.2, Mistral 7B o Llama-3-8B. Nessuno ha scelto il modello per l'uso degli strumenti su una CPU senza GPU, quindi non cambiano la scelta.
+
+#### Cosa manca del passo 2
+- ~~**Prova con il modello reale.**~~ Fatta il 01/12/2026: gara tra Gemma 4 E4B, Gemma 4 E2B e Qwen3.5 4B, scelto **E4B** (D17). Il caso "quesito sui documenti" resta da provare quando ci sarà il server del Retrieval.
+- **`cerca_linee_guida`**: il formato del risultato è un'ipotesi basata sul contratto 1 (oggetto con lista `passaggi`, ciascuno con `id`). Va confermato quando il Retrieval avrà il suo server; basterà aggiungerlo a `config/mcp_server.json`.
+- ~~**Merge in `feature/agente`**~~ fatto il 01/12/2026, dopo la prova con il modello reale. Era stato rimandato, perché `feature/agente` contiene solo feature finite e provate. Il codice è già committato e pubblicato su `feature/agente-grafo` (01/12/2026); i ritocchi dopo le prove (prompt, ambito, `MAX_PASSI`) saranno piccoli commit sullo stesso branch.
+
 ---
+
+## Da fare
+
+Prima di iniziare un compito, scrivi il tuo nome nella colonna **Responsabile**, così nessuno lavora sulla stessa cosa senza saperlo. Quando lo chiudi, segnalo come ✅ e aggiungi una voce al [diario](#diario-dei-passaggi).
+
+I **blocchi** raggruppano compiti che toccano gli stessi file: un blocco intero va a una sola persona alla volta.
+
+| # | Blocco | Compito | File principali | Responsabile | Stato |
+|---|---|---|---|---|---|
+| 1 | — | Merge di `feature/agente-grafo` in `feature/agente` | — | — | ✅ 01/12/2026 |
+| 2 | — | Archiviare i change OpenSpec `catalogo-e-mcp-prodotti` e `grafo-agente` (`/openspec-archive-change`) | `openspec/` | | |
+| 3 | **A: servizio** | Decidere come arriva il catalogo nel container su una macchina nuova (Spec §6.3) | `docs/contratti.md`, Dockerfile | | |
+| 4 | **A: servizio** | Concordare con l'Applicazione il timeout del backend (un turno con E4B può durare circa 5 min) e scriverlo nel contratto 2 | `docs/contratti.md` | | |
+| 5 | **A: servizio** | Change `api-agente`: FastAPI `POST /chat` (contratto 2) e `GET /health`, sessioni MCP aperte all'avvio, test con grafo simulato | `agente/api/` (nuovo) | | |
+| 6 | **A: servizio** | Dockerfile dell'agente (`LLM_BASE_URL` verso `host.docker.internal`) | `agente/Dockerfile` (nuovo) | | |
+| 7 | **B: strumenti e prove** | Aggiungere al catalogo un prodotto reale con allergeni "non verificabili" | `agente/catalogo/codici_extra.txt` | | |
+| 8 | **B: strumenti e prove** | Comando per eseguire i casi di prova (Spec §6.2) e salvare la tabella dei risultati | `agente/casi_di_prova/` (nuovo) | | |
+| 9 | **B: strumenti e prove** | *(facoltativo)* Strumento `confronta_prodotti` (Spec §4.4) | `agente/mcp_prodotti/` | | |
+| 10 | **C: integrazione** (quando parte il Retrieval) | Aggiungere il server di `cerca_linee_guida` a `config/mcp_server.json`, confermare il formato dei passaggi, provare i casi "documenti" e "senza evidenze" | `agente/config/`, `agente/grafo/grafo.py` (solo se il formato cambia) | | |
+| 11 | **D: consegna** | Parte Agente del rapporto di valutazione (casi di prova, limiti noti) | `docs/` | | |
+| 12 | **D: consegna** | Merge di `feature/agente` in `dev`, contratti definitivi nel README principale | — | | |
+| 13 | *(facoltativo)* | Revisore ([Estensioni future](#estensioni-future)), ottimizzazioni di velocità (router senza ragionamento, prompt con procedure, MoE) | `agente/grafo/` | | |
+
+### Regole per lavorare in due sulla parte Agente
+- **Un branch per persona e per feature**, sempre creato da `feature/agente` (`feature/agente-<cosa>`). I branch durano poco: si unisce appena un pezzo funziona e i test passano.
+- **Ogni mattina** porta nel tuo branch quello che l'altro ha già unito: `git pull origin feature/agente`.
+- **Merge in `feature/agente` tramite pull request su GitHub, rivista dall'altro.** Evita sorprese, e così entrambi sanno spiegare tutto il codice alla lavagna.
+- **Un change OpenSpec per persona.** Due change aperti insieme non modificano la stessa capability.
+- **Contratti interni**: la firma di `esegui_turno(cronologia)` e il formato dei risultati degli strumenti (contratti 2 e 3) non si cambiano senza avvisare l'altro.
+- **File "caldi"**:
+  - `requirements.txt`: si aggiungono righe in fondo; in caso di conflitto si tengono entrambe;
+  - `.env.example`: ognuno nella propria sezione commentata;
+  - `config/mcp_server.json`: una persona alla volta;
+  - `grafo/prompt.py`: si modifica solo dopo averne parlato, e poi si rifanno i casi di prova;
+  - questo diario: **si aggiungono voci, non si riscrivono** quelle degli altri;
+  - `CLAUDE.md` e `docs/contratti.md`: si avvisa il gruppo.
+- **Catalogo**: lo genera **una sola persona** (l'IP dell'aula è condiviso) e passa il file `data/catalogo.db` all'altra.
+- **LM Studio**: ognuno usa il proprio, con le stesse impostazioni di `.env.example`.
+
+## Estensioni future
+
+### Revisore (Lez. 6 step 2): da riparlarne
+Non è incluso nel passo 2. Va valutato dopo i casi di prova reali, se le risposte ai quesiti combinati risultano incomplete (es. si risponde sui biscotti ma non sulla frequenza dei dolci).
+
+**Possibile implementazione:**
+```
+[modello] → (nessuna chiamata a strumenti) → [revisore] ─coerente──────────→ [controllo_finale] → END
+                                                 └─non coerente + motivo─→ [modello]   (fino al limite)
+```
+- **Nodo `revisore`**: stesso modello, system prompt dedicato, ragionamento spento. Riceve **solo** l'ultima domanda dell'utente e la risposta proposta, non i risultati degli strumenti: deve giudicare la completezza, non i fatti.
+- **Output strutturato**: `{"coerente": bool, "motivo": str}`. Il motivo elenca le parti della domanda rimaste senza risposta.
+- **Se non coerente**: il motivo entra nella cronologia come messaggio per l'agente (es. «La risposta non tratta la frequenza di consumo dei dolci»), e l'agente può chiamare altri strumenti.
+- **Limite nello stato**: un contatore `revisioni` (es. massimo 1–2, da configurazione). Al limite si passa al controllo finale con l'ultima risposta e lo si segnala nel log (Lez. 6 p.5).
+- **Interazione con gli altri limiti**: il contatore dei passi degli strumenti resta separato. Il controllo delle citazioni avviene **dopo** il revisore, sulla risposta finale.
+- **Log**: esito, motivo, numero di revisioni.
+- **Test** (evidenze della slide): domanda in due parti con risposta parziale → rifiuto motivato e nuova risposta completa; risposta coerente approvata al primo passaggio; revisore simulato che rifiuta sempre → limite rispettato.
+- **Costi**: almeno una chiamata LLM in più per risposta, quindi tempi più lunghi con un modello locale. Si potrebbe attivare solo con un'opzione di configurazione (`REVISORE_ATTIVO`).
 
 ## Prodotti utili ai casi di prova
 L'elenco aggiornato è in [`agente/README.md`](../agente/README.md#prodotti-del-catalogo-utili-ai-casi-di-prova). Per esempio, per la domanda della specifica sulla frutta a guscio:

@@ -1,0 +1,7 @@
+{
+  "prodotti": {
+    "transport": "stdio",
+    "command": "python",
+    "args": ["-m", "mcp_prodotti.server"]
+  }
+}

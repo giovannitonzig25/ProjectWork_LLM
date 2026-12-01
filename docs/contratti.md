@@ -111,7 +111,7 @@ Stato: **proposta** (Agente, change OpenSpec `catalogo-e-mcp-prodotti`)
 ### Server MCP `prodotti` (stdio)
 Avvio: `python -m mcp_prodotti.server` dalla cartella `agente/`. Ogni risultato è un oggetto JSON con `esito` (`ok` | `nessun_risultato` | `troppi_risultati` | `errore`) e `messaggio`. I risultati con dati di prodotto hanno anche `avvertenza` (dati inseriti da volontari, verificare l'etichetta).
 
-**`cerca_prodotto(nome?, codice_a_barre?, categoria?)`**: esattamente uno tra `nome` e `codice_a_barre`.
+**`cerca_prodotto(nome?, codice_a_barre?, categoria?)`**: esattamente uno tra `nome` e `codice_a_barre`. Con `nome`, ogni parola deve comparire nel nome o nella marca (senza maiuscole e accenti); articoli, preposizioni e «e», «o» sono ignorati, con l'apostrofo trattato come separatore («lo yogurt della Coop» equivale a «yogurt coop»).
 ```json
 {"esito": "ok", "messaggio": "Trovato 1 prodotto.",
  "prodotti": [{"codice_a_barre": "7622300336738", "nome": "Oreo Original", "marca": "Oreo",

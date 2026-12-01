@@ -39,7 +39,7 @@
       "id": "dati_non_verificabile",
       "tipologia": "dati",
       "titolo": "Allergeni non verificabili: dati del prodotto incompleti, mai «assente»",
-      "messaggi": ["Sono allergico al latte: posso mangiare lo Yogurt fior fiore Coop?"],
+      "messaggi": ["Sono allergico al latte: posso mangiare lo Yogurt fior fiore della Coop?"],
       "richiede": [],
       "attese": {
         "router": "in_ambito",

@@ -58,6 +58,28 @@ def _scheda(prodotto: dict) -> dict:
     }
 
 
+# Parole vuote italiane ignorate nella ricerca per nome (change ricerca-parole-vuote): articoli,
+# preposizioni semplici e articolate, congiunzioni. «lo yogurt della Coop» -> «yogurt coop».
+PAROLE_VUOTE = frozenset("""
+    il lo la i gli le l un uno una
+    di a da in con su per tra fra
+    del dello della dei degli delle dell
+    al allo alla ai agli alle all
+    dal dallo dalla dai dagli dalle dall
+    nel nello nella nei negli nelle nell
+    sul sullo sulla sui sugli sulle sull
+    e ed o
+""".split())
+
+
+def parole_ricerca(nome: str) -> list[str]:
+    """Parole da cercare: normalizzate, apostrofo come separatore, senza parole vuote.
+    Se la ricerca contiene solo parole vuote, le si tiene così come sono."""
+    parole = allergeni_mod.normalizza(nome.replace("'", " ").replace("’", " ")).split()
+    utili = [p for p in parole if p not in PAROLE_VUOTE]
+    return utili or parole
+
+
 def _corrisponde(prodotto: dict, parole: list[str]) -> bool:
     testo = allergeni_mod.normalizza(f"{prodotto['nome']} {prodotto['marca'] or ''}")
     return all(parola in testo for parola in parole)
@@ -92,7 +114,7 @@ def cerca_prodotto(
             prodotto = db.per_codice(conn, codice_a_barre)
             trovati = [prodotto] if prodotto and categoria in (None, prodotto["categoria"]) else []
         else:
-            parole = allergeni_mod.normalizza(nome).split()
+            parole = parole_ricerca(nome)
             trovati = [p for p in db.per_categoria(conn, categoria) if _corrisponde(p, parole)]
     finally:
         conn.close()

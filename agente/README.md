@@ -1,8 +1,12 @@
 # Agente e strumenti — `agente/`
 
-Stato attuale: catalogo prodotti locale e server MCP `prodotti` (change OpenSpec `catalogo-e-mcp-prodotti`). Grafo LangGraph ed endpoint HTTP arriveranno nei change successivi.
+Stato attuale:
+- catalogo prodotti locale e server MCP `prodotti` (change OpenSpec `catalogo-e-mcp-prodotti`);
+- grafo LangGraph dell'agente con router, strumenti MCP e controllo delle citazioni (change `grafo-agente`).
 
-Formati di catalogo e strumenti: vedi `docs/contratti.md`, contratto 3.
+L'endpoint HTTP arriverà nel change `api-agente`. Diario e decisioni: [`docs/agente.md`](../docs/agente.md).
+
+Formati: `docs/contratti.md`, contratto 2 (ingresso e uscita di un turno) e contratto 3 (catalogo e strumenti).
 
 ## Struttura
 | Percorso | Contenuto |
@@ -13,6 +17,15 @@ Formati di catalogo e strumenti: vedi `docs/contratti.md`, contratto 3.
 | `mcp_prodotti/allergeni.py` | 14 allergeni UE → tag Open Food Facts, verifica deterministica |
 | `mcp_prodotti/strumenti.py` | logica di `cerca_prodotto` e `verifica_allergeni` |
 | `mcp_prodotti/server.py` | server MCP `prodotti` (fastmcp, stdio) con log delle chiamate |
+| `grafo/grafo.py` | grafo LangGraph: router → modello ⇄ strumenti → controllo finale |
+| `grafo/turno.py` | `esegui_turno(cronologia)`: un turno nel formato del contratto 2 |
+| `grafo/prompt.py` | system prompt dell'agente e del router, testi di rifiuto e di limite |
+| `grafo/citazioni.py` | controllo deterministico delle citazioni `[id]` e fonti verificate |
+| `grafo/strumenti_mcp.py` | sessioni MCP e caricamento degli strumenti dai server configurati |
+| `grafo/configurazione.py` | lettura delle variabili d'ambiente |
+| `grafo/prova.py` | prova manuale con LM Studio |
+| `config/ambito.txt` | cosa è in ambito e cosa no (letto dal router) |
+| `config/mcp_server.json` | server MCP da avviare (oggi `prodotti`; qui si aggiungerà quello del Retrieval) |
 | `tests/` | test senza rete e senza servizi |
 | `data/catalogo.db` | il catalogo generato (fuori da Git) |
 
@@ -37,6 +50,15 @@ Variabili d'ambiente, descritte in `.env.example` nella root:
 | `OFF_MAX_TENTATIVI` | `3` | tentativi per richiesta su HTTP 429/503 |
 | `CATALOGO_PRODOTTI_PER_CATEGORIA` | `15` | prodotti da scaricare per categoria |
 | `CATALOGO_MAX_RISULTATI` | `5` | oltre questa soglia `cerca_prodotto` chiede di precisare |
+| `LLM_MODELLO` | nessuno, **obbligatoria** per l'agente | nome del modello caricato in LM Studio |
+| `LLM_BASE_URL` | `http://localhost:1234/v1` | server del modello (nel container: `http://host.docker.internal:1234/v1`) |
+| `LLM_API_KEY` | `lm-studio` | richiesta dal client, LM Studio non la verifica |
+| `LLM_TEMPERATURA` | `0` | temperatura del modello |
+| `LLM_TIMEOUT` | `120` | secondi di attesa massima per una risposta |
+| `LLM_REASONING_ROUTER` | vuoto | `reasoning_effort` per il router (es. `none`); vuoto = non inviato |
+| `MAX_PASSI` | `5` | esecuzioni massime del nodo strumenti per turno |
+| `MCP_CONFIG`, `AMBITO_PATH` | `config/mcp_server.json`, `config/ambito.txt` | file di configurazione |
+| `NOME_STRUMENTO_RICERCA` | `cerca_linee_guida` | strumento i cui passaggi servono a verificare le citazioni |
 
 ## Generare il catalogo (una sola volta)
 ```bash
@@ -55,11 +77,23 @@ python -m mcp_prodotti.server
 ```
 Il server parla MCP su stdin/stdout; i log (una riga per chiamata con strumento, argomenti, esito e durata) vanno su stderr. Normalmente lo avvia il client MCP dell'agente, non si lancia a mano.
 
+## Provare l'agente con LM Studio
+Avviare LM Studio, caricare il modello e avviare il server (porta 1234). Poi:
+```bash
+# PowerShell: $env:LLM_MODELLO = "qwen3.5-4b"
+export LLM_MODELLO="qwen3.5-4b"
+python -m grafo.prova "Che Nutri-Score ha l'Oreo Original?"
+python -m grafo.prova "Sono allergico alla frutta a guscio." "Posso mangiare le Kinder Cards?"
+```
+Ogni argomento è un turno della stessa conversazione. Stampa risposta, fonti e strumenti usati; i log (router, strumenti, citazioni) vanno su stderr, `-q` li nasconde.
+
+Senza modello lo script non si blocca: stampa `ERRORE [modello_non_raggiungibile]` con un messaggio comprensibile (LM Studio spento, oppure acceso senza modello caricato).
+
 ## Test
 ```bash
 python -m pytest
 ```
-Usano un catalogo di prova costruito nei test, `httpx.MockTransport` al posto di Open Food Facts e il client fastmcp in memoria: nessuna rete, nessun servizio.
+Usano un catalogo di prova costruito nei test, `httpx.MockTransport` al posto di Open Food Facts, il client fastmcp in memoria e un **modello finto** con risposte programmate (`tests/finti.py`): nessuna rete, nessun LM Studio. Alcuni test avviano il server `prodotti` reale via stdio, quindi la suite richiede circa 40 s.
 
 ## Prodotti del catalogo utili ai casi di prova
 Catalogo scaricato il 30/11/2026. I dati di Open Food Facts cambiano: dopo un `--aggiorna` ricontrollare.

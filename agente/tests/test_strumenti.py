@@ -55,6 +55,25 @@ def test_nome_senza_maiuscole_e_accenti(catalogo_prova):
     assert [p["nome"] for p in r["prodotti"]] == ["Tè freddo al limone"]
 
 
+def test_articoli_e_preposizioni_ignorati(catalogo_prova):
+    con = cerca_prodotto(nome="lo yogurt greco della Latteria Alpina")
+    senza = cerca_prodotto(nome="yogurt greco latteria alpina")
+    assert con["esito"] == "ok"
+    assert {p["nome"] for p in con["prodotti"]} == {p["nome"] for p in senza["prodotti"]} == {
+        "Yogurt greco bianco", "Yogurt greco al miele"}
+
+
+def test_apostrofo_come_separatore(catalogo_prova):
+    r = cerca_prodotto(nome="il tè dell'Bevi Bene")
+    assert [p["nome"] for p in r["prodotti"]] == ["Tè freddo al limone"]
+
+
+def test_solo_parole_vuote_restano(catalogo_prova):
+    from mcp_prodotti.strumenti import parole_ricerca
+    assert parole_ricerca("al") == ["al"]
+    assert parole_ricerca("Lo Yogurt dell’Esselunga") == ["yogurt", "esselunga"]
+
+
 def test_nessuna_corrispondenza(catalogo_prova):
     r = cerca_prodotto(nome="pizza surgelata")
     assert r["esito"] == "nessun_risultato"

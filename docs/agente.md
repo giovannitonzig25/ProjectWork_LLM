@@ -393,6 +393,13 @@ Osservazioni:
 - **Nuovo caso di prova** `dati_non_verificabile`, superato con E4B (160 s). La risposta dice che non si può verificare la presenza del latte e raccomanda l'etichetta.
 - **Limite trovato**: con la domanda «...lo Yogurt fior fiore **della** Coop?» il modello ha cercato `"Yogurt fior fiore della Coop"` e `cerca_prodotto` ha risposto `nessun_risultato`, perché la ricerca richiede che **tutte** le parole compaiano nel nome o nella marca. Il modello non ha inventato nulla. Per ora il caso è formulato senza preposizione; la correzione dello strumento (ignorare articoli e preposizioni) sarà il prossimo change.
 
+### 01/12/2026: ricerca per nome senza articoli e preposizioni (`ricerca-parole-vuote`)
+- `cerca_prodotto` per nome ora ignora articoli, preposizioni (semplici e articolate) e «e», «o», e tratta l'apostrofo come separatore. Esempio: «Yogurt fior fiore della Coop» diventa «yogurt fior fiore coop» e trova il prodotto (prima `nessun_risultato`). Se la ricerca contiene solo parole vuote, le si tiene. L'elenco è una costante in `mcp_prodotti/strumenti.py`. Contratto 3 aggiornato con una riga; il formato non cambia.
+- Test: 207 verdi. Il caso `dati_non_verificabile` è tornato alla formulazione naturale con «della».
+- **Prova reale** sui 4 casi che usano la ricerca per nome (`casi_di_prova/risultati/2026-12-01_1627_google-gemma-4-e4b.md`): tutti **superati**.
+- **Problema trovato rileggendo le risposte**, non legato a questo change: nel caso «Quanti zuccheri ha la Coca-Cola?» (`troppi_risultati`), invece di chiedere quale versione, il modello ne ha scelta una (Original Taste, cercata per codice). Per le versioni Zero ha poi scritto «non specificato nei risultati, ma contengono 0 g di zuccheri»: un valore preso dalla memoria, contro la Spec §4.5. Il caso risulta "superato" perché il controllo verifica solo che non sia chiamato `verifica_allergeni`. Nelle prove precedenti lo stesso caso chiedeva di scegliere: comportamento intermittente. Compito #16.
+- **Limite osservato**: «i biscotti di Mulino Bianco» non trova nulla, perché la parola della categoria («biscotti») spesso non compare nel nome dei prodotti. Il parametro `categoria` di `cerca_prodotto` copre questo caso, se il modello lo usa.
+
 ---
 
 ## Da fare
@@ -416,7 +423,8 @@ I **blocchi** raggruppano compiti che toccano gli stessi file: un blocco intero 
 | 11 | **D: consegna** | Parte Agente del rapporto di valutazione (casi di prova, limiti noti) | `docs/` | | |
 | 12 | **D: consegna** | Merge di `feature/agente` in `dev`, contratti definitivi nel README principale | — | | |
 | 14 | **B: strumenti e prove** | Router: la verifica degli allergeni dichiarati in un turno precedente non è un'indicazione medica (caso `combinato_due_turni` non superato) | `config/ambito.txt`, `grafo/prompt.py` (router) | Alberto | ✅ 01/12/2026 (D21) |
-| 15 | **B: strumenti e prove** | `cerca_prodotto`: ignorare articoli e preposizioni nella ricerca per nome («lo yogurt della Coop» oggi non trova nulla) | `mcp_prodotti/strumenti.py` | | |
+| 15 | **B: strumenti e prove** | `cerca_prodotto`: ignorare articoli e preposizioni nella ricerca per nome («lo yogurt della Coop» oggi non trova nulla) | `mcp_prodotti/strumenti.py` | Alberto | ✅ 01/12/2026 (`ricerca-parole-vuote`) |
+| 16 | **B: strumenti e prove** | Con `troppi_risultati` il modello a volte sceglie un candidato da solo e aggiunge valori dalla memoria (caso Coca-Cola, Spec §4.5). Da valutare: regola più netta nel prompt e un controllo nei casi di prova che rilevi la scelta autonoma (ad esempio un numero massimo di chiamate a `cerca_prodotto`) | `grafo/prompt.py`, `casi_di_prova/` | | |
 | 13 | *(facoltativo)* | Revisore ([Estensioni future](#estensioni-future)), ottimizzazioni di velocità (router senza ragionamento, prompt con procedure (✅ fatto il 01/12/2026, D20), MoE) | `agente/grafo/` | | |
 
 ### Regole per lavorare in due sulla parte Agente
@@ -474,4 +482,5 @@ Per il caso "dati allergeni mancanti" (Spec §4.4): **Yogurt fior fiore Coop** (
 - Con più prodotti trovati la risposta verifica tutti i candidati: è più completa ma più lunga, e il turno dura di più (circa 5 minuti con E4B su CPU).
 - Il router poteva scambiare per indicazione medica una domanda su un prodotto fatta dopo aver dichiarato un'allergia in un turno precedente (1 volta su 3): corretto con D21 (4/4 dopo la modifica). Resta un comportamento probabilistico.
 - L'esito dei casi di prova controlla fatti verificabili (strumenti, argomenti, router, errori), non la correttezza del testo: le risposte vanno lette e annotate nella colonna "note".
-- `cerca_prodotto` per nome richiede che tutte le parole compaiano nel nome o nella marca: articoli e preposizioni («della», «di», «lo») fanno fallire la ricerca (compito #15).
+- `cerca_prodotto` per nome richiede che tutte le parole compaiano nel nome o nella marca. Articoli e preposizioni ora sono ignorati (#15); la parola della categoria («biscotti») spesso non compare nel nome, e per quella serve il parametro `categoria`.
+- Con `troppi_risultati` il modello a volte sceglie un candidato da solo e riporta valori dalla memoria (caso Coca-Cola, compito #16); il controllo automatico dei casi di prova oggi non lo rileva.

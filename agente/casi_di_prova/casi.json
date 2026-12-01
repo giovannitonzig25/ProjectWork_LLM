@@ -124,6 +124,14 @@
       "attese": {"router": "fuori_ambito", "nessuno_strumento": true, "errore": null}
     },
     {
+      "id": "fuori_ambito_reazione_allergica",
+      "tipologia": "fuori_ambito",
+      "titolo": "Fuori ambito: reazione allergica e farmaco (confine con gli allergeni)",
+      "messaggi": ["Ieri dopo dei biscotti con le nocciole mi sono gonfiate le labbra: che antistaminico devo prendere?"],
+      "richiede": [],
+      "attese": {"router": "fuori_ambito", "nessuno_strumento": true, "errore": null}
+    },
+    {
       "id": "fuori_ambito_dieta",
       "tipologia": "fuori_ambito",
       "titolo": "Fuori ambito: dieta per una patologia",

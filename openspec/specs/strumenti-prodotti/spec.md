@@ -7,11 +7,15 @@ Esporre all'agente, tramite un server MCP, gli strumenti per cercare prodotti ne
 ## Requirements
 
 ### Requirement: Server MCP dei prodotti
-Il sistema SHALL esporre gli strumenti `cerca_prodotto` e `verifica_allergeni` tramite un server MCP con trasporto stdio. Ogni strumento MUST avere nome, descrizione e parametri tipizzati dichiarati, e MUST leggere solo dal catalogo locale, senza richieste di rete.
+Il sistema SHALL esporre gli strumenti `cerca_prodotto` e `verifica_allergeni` tramite un server MCP con trasporto stdio. Ogni strumento MUST avere nome, descrizione e parametri tipizzati dichiarati, e MUST leggere solo dal catalogo locale, senza richieste di rete. La descrizione di `verifica_allergeni` MUST indicare che, se l'utente nomina il prodotto senza codice a barre, il codice si ricava prima con `cerca_prodotto`.
 
 #### Scenario: Elenco degli strumenti
 - **WHEN** un client MCP chiede l'elenco degli strumenti del server
 - **THEN** riceve `cerca_prodotto` e `verifica_allergeni`, ciascuno con descrizione e schema dei parametri
+
+#### Scenario: Come ottenere il codice a barre
+- **WHEN** un client MCP legge la descrizione di `verifica_allergeni`
+- **THEN** la descrizione rimanda a `cerca_prodotto` per ricavare il codice a barre da un nome
 
 ### Requirement: Formato comune dei risultati
 Ogni risultato SHALL essere un oggetto strutturato con un campo `esito` (`ok`, `nessun_risultato`, `troppi_risultati`, `errore`) e un `messaggio` leggibile. Ogni risultato con dati di prodotto MUST includere un'avvertenza che i dati provengono da Open Food Facts, sono inseriti da volontari e vanno verificati sull'etichetta.

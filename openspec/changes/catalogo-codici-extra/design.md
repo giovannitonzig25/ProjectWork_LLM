@@ -30,6 +30,7 @@ I test usano un client HTTP finto (`httpx.MockTransport`) che conta le richieste
 ### 2. Il prodotto "non verificabile"
 - **Criteri**: è in una delle 4 categorie del catalogo, è venduto in Italia, ha un nome, non ha `en:ingredients-completed` negli `states_tags`, e se possibile ha la lista allergeni vuota (il caso più insidioso: «sembra senza allergeni, ma il dato non è completo»).
 - **Ricerca**: `GET /api/v2/search` con `states_tags=en:ingredients-to-be-completed`, `countries_tags_en=Italy` e la categoria. È una ricerca a mano, fatta una volta sola, con lo User-Agent del progetto e nel rispetto dei limiti. Se Open Food Facts risponde 503, si riprova più tardi.
+- **Come è andata (01/12/2026)**: la ricerca dell'API ha risposto sempre 503, quindi il candidato si è cercato nelle **esportazioni** di Open Food Facts (Spec §4.3), con un file delta giornaliero filtrato per Italia, categoria e stato. Scelto Yogurt fior fiore Coop (`8001120743220`).
 - **Commento in `codici_extra.txt`**: il codice viene annotato con nome e motivo.
 
 ## Risks / Trade-offs

@@ -84,6 +84,8 @@ python -m catalogo.acquisizione
 - **Il limite di Open Food Facts vale per IP ed è condiviso da tutta l'aula**: lanciatelo una volta e, se serve, passatevi il file `data/catalogo.db`.
 - Se il catalogo è già completo lo script esce **senza richieste**. Se si interrompe (es. HTTP 503, frequente sulla ricerca), i prodotti salvati restano: rilanciandolo riprende dalle categorie mancanti.
 - `--aggiorna` riscarica tutto senza creare duplicati.
+- **Codici extra**: un codice aggiunto a `catalogo/codici_extra.txt` si scarica con il solo `python -m catalogo.acquisizione`, anche se il catalogo è completo: una richiesta per prodotto, nessuna ricerca, il resto del catalogo non cambia. Non serve `--aggiorna`.
+- Se la ricerca dell'API risponde sempre 503, i candidati si possono cercare nelle **esportazioni** di Open Food Facts (Spec §4.3): ad esempio un file delta giornaliero da `https://static.openfoodfacts.org/data/delta/` (circa 20–50 MB, file statico senza i limiti dell'API), filtrato per paese, categoria e stato; poi si aggiunge il codice a `codici_extra.txt`.
 
 ## Avviare il server MCP
 ```bash
@@ -208,7 +210,7 @@ Catalogo scaricato il 30/11/2026. I dati di Open Food Facts cambiano: dopo un `-
 | Nessuna frutta a guscio (dati verificabili) | Oreo Original | `7622300336738` |
 | Richiesta ambigua (troppe corrispondenze) | ricerca "coca cola": 7 prodotti | — |
 | Nomi simili | "Yogurt" Fage / "Yogurt greco Total 0%" Fage | `5201054017135`, `5201054017616` |
-| Dati allergeni non verificabili | **ancora da aggiungere** in `codici_extra.txt` | — |
+| Dati allergeni non verificabili (ingredienti non completati, lista allergeni vuota: l'esito è «non verificabile», mai «assente») | Yogurt fior fiore (Coop), aggiunto il 01/12/2026 da `codici_extra.txt` | `8001120743220` |
 
 ## Limiti noti
 - Alcuni prodotti hanno tag allergeni "sporchi" in Open Food Facts (es. `fr:Avoine`, `en:none`): sono ignorati, perché la verifica guarda solo i tag `en:` dei 14 allergeni UE.

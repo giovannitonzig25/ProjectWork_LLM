@@ -259,7 +259,7 @@ def main(argv: list[str] | None = None, http: httpx.Client | None = None,
                   "Usare --aggiorna per riscaricarlo.")
         else:
             # solo i codici extra nuovi: nessuna ricerca, il resto del catalogo non cambia
-            print(f"Catalogo completo: scarico solo i {len(mancanti)} codici extra mancanti.")
+            print(f"Catalogo completo: scarico solo i codici extra mancanti ({len(mancanti)}).")
             try:
                 scarica_codici(conn, client, mancanti, datetime.date.today().isoformat())
             except ErroreAcquisizione as errore:

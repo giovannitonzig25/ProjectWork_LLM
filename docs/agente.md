@@ -14,8 +14,8 @@ Riferimenti:
 | Passo | Change OpenSpec | Branch | Stato |
 |---|---|---|---|
 | 1. Catalogo prodotti e server MCP `prodotti` | `catalogo-e-mcp-prodotti` | `feature/agente-catalogo` | ✅ fatto (19/21 task, vedi [cosa manca](#cosa-manca-del-passo-1)) |
-| 2. Grafo dell'agente (LangGraph, router, system prompt, controlli) | `grafo-agente` | `feature/agente-grafo` | ✅ fatto e provato con il modello reale (Gemma 4 E4B, 7/7 casi); merge in `feature/agente` da fare |
-| 3. Agente come servizio HTTP e Dockerfile | `api-agente` | — | da iniziare |
+| 2. Grafo dell'agente (LangGraph, router, system prompt, controlli) | `grafo-agente` | `feature/agente-grafo` | ✅ fatto, provato con il modello reale (Gemma 4 E4B, 7/7 casi) e unito in `feature/agente` |
+| 3. Agente come servizio HTTP e Dockerfile | `api-agente` | — | da iniziare (vedi [Da fare](#da-fare)) |
 
 ---
 
@@ -284,9 +284,47 @@ Con circa 200 token di ragionamento a chiamata e da 3 a 5 chiamate per turno, tr
 #### Cosa manca del passo 2
 - ~~**Prova con il modello reale.**~~ Fatta il 01/12/2026: gara tra Gemma 4 E4B, Gemma 4 E2B e Qwen3.5 4B, scelto **E4B** (D17). Il caso "quesito sui documenti" resta da provare quando ci sarà il server del Retrieval.
 - **`cerca_linee_guida`**: il formato del risultato è un'ipotesi basata sul contratto 1 (oggetto con lista `passaggi`, ciascuno con `id`). Va confermato quando il Retrieval avrà il suo server; basterà aggiungerlo a `config/mcp_server.json`.
-- **Merge in `feature/agente`**: rimandato a dopo la prova con il modello reale, perché `feature/agente` contiene solo feature finite e provate. Il codice è già committato e pubblicato su `feature/agente-grafo` (01/12/2026); i ritocchi dopo le prove (prompt, ambito, `MAX_PASSI`) saranno piccoli commit sullo stesso branch.
+- ~~**Merge in `feature/agente`**~~ fatto il 01/12/2026, dopo la prova con il modello reale. Era stato rimandato, perché `feature/agente` contiene solo feature finite e provate. Il codice è già committato e pubblicato su `feature/agente-grafo` (01/12/2026); i ritocchi dopo le prove (prompt, ambito, `MAX_PASSI`) saranno piccoli commit sullo stesso branch.
 
 ---
+
+## Da fare
+
+Prima di iniziare un compito, scrivi il tuo nome nella colonna **Responsabile**, così nessuno lavora sulla stessa cosa senza saperlo. Quando lo chiudi, segnalo come ✅ e aggiungi una voce al [diario](#diario-dei-passaggi).
+
+I **blocchi** raggruppano compiti che toccano gli stessi file: un blocco intero va a una sola persona alla volta.
+
+| # | Blocco | Compito | File principali | Responsabile | Stato |
+|---|---|---|---|---|---|
+| 1 | — | Merge di `feature/agente-grafo` in `feature/agente` | — | — | ✅ 01/12/2026 |
+| 2 | — | Archiviare i change OpenSpec `catalogo-e-mcp-prodotti` e `grafo-agente` (`/openspec-archive-change`) | `openspec/` | | |
+| 3 | **A: servizio** | Decidere come arriva il catalogo nel container su una macchina nuova (Spec §6.3) | `docs/contratti.md`, Dockerfile | | |
+| 4 | **A: servizio** | Concordare con l'Applicazione il timeout del backend (un turno con E4B può durare circa 5 min) e scriverlo nel contratto 2 | `docs/contratti.md` | | |
+| 5 | **A: servizio** | Change `api-agente`: FastAPI `POST /chat` (contratto 2) e `GET /health`, sessioni MCP aperte all'avvio, test con grafo simulato | `agente/api/` (nuovo) | | |
+| 6 | **A: servizio** | Dockerfile dell'agente (`LLM_BASE_URL` verso `host.docker.internal`) | `agente/Dockerfile` (nuovo) | | |
+| 7 | **B: strumenti e prove** | Aggiungere al catalogo un prodotto reale con allergeni "non verificabili" | `agente/catalogo/codici_extra.txt` | | |
+| 8 | **B: strumenti e prove** | Comando per eseguire i casi di prova (Spec §6.2) e salvare la tabella dei risultati | `agente/casi_di_prova/` (nuovo) | | |
+| 9 | **B: strumenti e prove** | *(facoltativo)* Strumento `confronta_prodotti` (Spec §4.4) | `agente/mcp_prodotti/` | | |
+| 10 | **C: integrazione** (quando parte il Retrieval) | Aggiungere il server di `cerca_linee_guida` a `config/mcp_server.json`, confermare il formato dei passaggi, provare i casi "documenti" e "senza evidenze" | `agente/config/`, `agente/grafo/grafo.py` (solo se il formato cambia) | | |
+| 11 | **D: consegna** | Parte Agente del rapporto di valutazione (casi di prova, limiti noti) | `docs/` | | |
+| 12 | **D: consegna** | Merge di `feature/agente` in `dev`, contratti definitivi nel README principale | — | | |
+| 13 | *(facoltativo)* | Revisore ([Estensioni future](#estensioni-future)), ottimizzazioni di velocità (router senza ragionamento, prompt con procedure, MoE) | `agente/grafo/` | | |
+
+### Regole per lavorare in due sulla parte Agente
+- **Un branch per persona e per feature**, sempre creato da `feature/agente` (`feature/agente-<cosa>`). I branch durano poco: si unisce appena un pezzo funziona e i test passano.
+- **Ogni mattina** porta nel tuo branch quello che l'altro ha già unito: `git pull origin feature/agente`.
+- **Merge in `feature/agente` tramite pull request su GitHub, rivista dall'altro.** Evita sorprese, e così entrambi sanno spiegare tutto il codice alla lavagna.
+- **Un change OpenSpec per persona.** Due change aperti insieme non modificano la stessa capability.
+- **Contratti interni**: la firma di `esegui_turno(cronologia)` e il formato dei risultati degli strumenti (contratti 2 e 3) non si cambiano senza avvisare l'altro.
+- **File "caldi"**:
+  - `requirements.txt`: si aggiungono righe in fondo; in caso di conflitto si tengono entrambe;
+  - `.env.example`: ognuno nella propria sezione commentata;
+  - `config/mcp_server.json`: una persona alla volta;
+  - `grafo/prompt.py`: si modifica solo dopo averne parlato, e poi si rifanno i casi di prova;
+  - questo diario: **si aggiungono voci, non si riscrivono** quelle degli altri;
+  - `CLAUDE.md` e `docs/contratti.md`: si avvisa il gruppo.
+- **Catalogo**: lo genera **una sola persona** (l'IP dell'aula è condiviso) e passa il file `data/catalogo.db` all'altra.
+- **LM Studio**: ognuno usa il proprio, con le stesse impostazioni di `.env.example`.
 
 ## Estensioni future
 

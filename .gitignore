@@ -4,6 +4,7 @@ materiali/
 # Istruzioni personali per Claude Code
 CLAUDE.local.md
 .claude/settings.local.json
+docs/HANDOFF.md
 
 # Segreti e ambiente
 .env

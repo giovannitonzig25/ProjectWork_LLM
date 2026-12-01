@@ -167,7 +167,7 @@ Da completare quando esistono `docker-compose.yml`, gli script e i test. Servono
 - prova manuale dell'agente con LM Studio, dalla cartella `agente/` con `LLM_MODELLO` impostata: `python -m grafo.prova "domanda" ["domanda successiva" ...]`;
 - servizio HTTP dell'agente in locale, dalla cartella `agente/` con `LLM_MODELLO` impostata: `uvicorn api.app:app --port 8001` (`/health`, `/chat`, `/docs`);
 - immagine dell'agente, dalla radice: `docker build -f agente/Dockerfile -t projectwork-agente .` (al primo avvio il container genera il catalogo sul volume `/dati`);
-- esecuzione dei casi di prova.
+- esecuzione dei casi di prova, dalla cartella `agente/` con `LLM_MODELLO` impostata: `python -m casi_di_prova.esegui` (`--solo id1,id2` per alcuni casi; tabella e risposte in `casi_di_prova/risultati/`).
 
 ---
 

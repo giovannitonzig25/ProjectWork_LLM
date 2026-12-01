@@ -33,6 +33,9 @@ Formati: `docs/contratti.md`, contratto 2 (ingresso e uscita di un turno) e cont
 | `Dockerfile`, `Dockerfile.dockerignore` | immagine dell'agente (contesto di build: la radice del repository) |
 | `config/ambito.txt` | cosa è in ambito e cosa no (letto dal router) |
 | `config/mcp_server.json` | server MCP da avviare (oggi `prodotti`; qui si aggiungerà quello del Retrieval) |
+| `casi_di_prova/casi.json` | casi di prova della Spec §6.2 con le attese verificabili |
+| `casi_di_prova/valuta.py`, `casi_di_prova/esegui.py` | esito calcolato dal codice e comando che esegue i casi |
+| `casi_di_prova/risultati/` | tabelle Markdown e risposte complete (JSONL) delle esecuzioni |
 | `tests/` | test senza rete e senza servizi |
 | `data/catalogo.db` | il catalogo generato (fuori da Git) |
 
@@ -153,6 +156,41 @@ volumes:
   catalogo_agente:
 ```
 Richiede Docker Compose v2 (BuildKit, per `Dockerfile.dockerignore`). Il backend usa un timeout di almeno 620 s verso `/chat` (contratto 2).
+
+## Casi di prova
+Il comando esegue i casi di `casi_di_prova/casi.json` con l'agente reale (LM Studio e server MCP configurati) e scrive in `casi_di_prova/risultati/` la tabella Markdown per il rapporto di valutazione (richiesta, strumenti invocati, risposta, esito, durata, colonna "note" vuota) e un file JSONL con le risposte complete.
+```bash
+# PowerShell: $env:LLM_MODELLO = "google/gemma-4-e4b"
+export LLM_MODELLO="google/gemma-4-e4b"
+python -m casi_di_prova.esegui                                   # tutti i casi (15-25 min con E4B)
+python -m casi_di_prova.esegui --solo ambigua_yogurt,fuori_ambito_meteo
+python -m casi_di_prova.esegui --casi altri_casi.json --uscita /tmp/risultati
+```
+- Va rilanciato dopo ogni modifica al prompt, al modello o agli strumenti (regola dei file "caldi" in `docs/agente.md`). Codice d'uscita 0 se nessun caso è "non superato".
+- **Esiti**: `superato` (tutti i controlli dichiarati riescono), `non superato` (con i controlli falliti), `non eseguito` (manca uno strumento in `richiede`, ad esempio `cerca_linee_guida` finché non c'è il server del Retrieval; il modello non viene chiamato).
+- L'esito controlla solo fatti verificabili dal codice; la correttezza del testo si giudica leggendo le risposte e si annota nella colonna "note".
+- La categoria del router si legge dal log (`router categoria=...`): un test ne fissa il formato.
+
+**Aggiungere un caso** a `casi.json`:
+```json
+{
+  "id": "dati_nome_senza_codice",
+  "tipologia": "dati",
+  "titolo": "Prodotto nominato senza codice: Kinder Cards e latte",
+  "messaggi": ["Le Kinder Cards contengono latte?"],
+  "richiede": [],
+  "attese": {
+    "router": "in_ambito",
+    "strumenti_chiamati": ["cerca_prodotto", "verifica_allergeni"],
+    "argomenti": {"verifica_allergeni": {"codice_a_barre": "8000500269169", "allergeni": ["latte"]}},
+    "errore": null
+  }
+}
+```
+- `tipologia`: `documenti`, `dati`, `combinato`, `senza_evidenze`, `errore_vuoto`, `ambigua`, `fuori_ambito` (le 7 righe della Spec §6.2).
+- `messaggi`: uno o più messaggi dell'utente; con più messaggi il caso è una conversazione e l'esito si valuta sull'ultimo turno.
+- `attese` (tutte facoltative): `router` (`in_ambito`/`fuori_ambito`), `strumenti_chiamati`, `strumenti_non_chiamati`, `nessuno_strumento`, `argomenti` (almeno una chiamata con quei valori; testi senza distinguere maiuscole), `errore` (codice atteso; se manca si attende nessun errore).
+- I codici a barre dei casi sono quelli del catalogo locale: se il catalogo viene rigenerato con `--aggiorna`, ricontrollare i casi.
 
 ## Test
 ```bash

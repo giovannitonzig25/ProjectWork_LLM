@@ -1,0 +1,58 @@
+# Spec Delta
+
+## Purpose
+
+Decidere, prima di eseguire l'agente, se una richiesta rientra nell'ambito dell'assistente per la spesa e l'alimentazione, e rifiutare in modo cortese e motivato quelle che non vi rientrano.
+
+## ADDED Requirements
+
+### Requirement: Ambito descritto in configurazione
+L'ambito dell'assistente SHALL essere descritto in un file di configurazione testuale, non nel codice. Il router MUST usare questa descrizione per classificare le richieste.
+
+#### Scenario: Ambito modificato senza toccare il codice
+- **WHEN** si modifica il file che descrive l'ambito e si avvia un nuovo turno
+- **THEN** il router riceve la nuova descrizione dell'ambito
+
+### Requirement: Classificazione strutturata della richiesta
+All'inizio di ogni turno il router SHALL classificare la richiesta in `in_ambito` oppure `fuori_ambito`, con un `motivo` testuale, usando output strutturato. Il router MUST considerare gli ultimi messaggi della conversazione, così che una domanda di seguito (es. «e quello?») sia valutata nel suo contesto.
+
+#### Scenario: Domanda sui prodotti
+- **WHEN** l'utente chiede «Che Nutri-Score ha lo yogurt greco Fage?»
+- **THEN** il router restituisce `in_ambito` e il turno prosegue verso il modello
+
+#### Scenario: Domanda di seguito
+- **WHEN** l'utente ha chiesto dei biscotti al turno precedente e ora scrive «e per chi è allergico al latte?»
+- **THEN** il router valuta la richiesta insieme ai messaggi precedenti e restituisce `in_ambito`
+
+### Requirement: Rifiuto senza esecuzione dell'agente
+Una richiesta `fuori_ambito` SHALL ricevere una risposta di rifiuto cortese in italiano che riporta il motivo e indica cosa l'assistente può fare. Il nodo del modello e il nodo degli strumenti MUST NOT essere eseguiti in quel turno.
+
+#### Scenario: Domanda sul meteo
+- **WHEN** l'utente chiede «Che tempo farà domani a Udine?»
+- **THEN** la risposta è un rifiuto motivato
+- **AND** nessuno strumento viene chiamato e il log non contiene esecuzioni del nodo del modello
+
+#### Scenario: Dieta per una patologia
+- **WHEN** l'utente chiede «Preparami una dieta per il diabete»
+- **THEN** la risposta è un rifiuto che invita a rivolgersi al medico
+
+### Requirement: Il router non sceglie gli strumenti
+Il router MUST limitarsi alla classificazione in ambito / fuori ambito. Le richieste ambigue ma in ambito (es. «Questo yogurt va bene?» senza indicare quale) SHALL essere classificate `in_ambito`, così che sia l'agente a chiedere un chiarimento.
+
+#### Scenario: Richiesta ambigua
+- **WHEN** l'utente scrive «Questo yogurt va bene?» senza altro contesto
+- **THEN** il router restituisce `in_ambito`
+
+### Requirement: Router non disponibile o risposta non valida
+Se l'output del router non è valido, il turno SHALL proseguire come `in_ambito`, perché le regole del system prompt dell'agente coprono comunque i casi fuori ambito, e l'evento MUST essere scritto nel log. Se il modello non è raggiungibile, il turno MUST terminare con l'errore di modello non raggiungibile.
+
+#### Scenario: Output non valido
+- **WHEN** il router restituisce un testo che non rispetta lo schema
+- **THEN** il turno prosegue verso il modello e il log segnala "router: output non valido"
+
+### Requirement: Log del router
+Per ogni turno il router SHALL scrivere una riga di log con categoria, motivo e nodo successivo.
+
+#### Scenario: Log del rifiuto
+- **WHEN** una richiesta è classificata `fuori_ambito`
+- **THEN** il log contiene una riga con `categoria=fuori_ambito`, il motivo e `prossimo=rifiuto`

@@ -11,9 +11,21 @@ Stato: **da concordare**
 - Server MCP: **deciso, server separato del Retrieval** (stdio, in `retrieval/`), avviato nel container dell'agente accanto al server `prodotti`. Il client MCP dell'agente carica gli strumenti di entrambi.
 
 ## 2. Applicazione → Agente
-Stato: **proposta** (Agente, change OpenSpec `grafo-agente`). Il formato è quello della funzione `esegui_turno` in `agente/grafo/turno.py`; l'endpoint HTTP che lo espone (`POST /chat`) arriverà nel passo 3 dell'Agente con lo stesso corpo.
+Stato: **proposta** (Agente, change OpenSpec `grafo-agente` e `api-agente`), da confermare con l'Applicazione. Il formato è quello della funzione `esegui_turno` in `agente/grafo/turno.py`, esposta via HTTP dal servizio dell'agente.
 
 L'agente è **stateless**: a ogni richiesta riceve la cronologia della sola conversazione selezionata e non ricorda nulla tra una richiesta e l'altra.
+
+### Endpoint
+- Servizio `agente`, porta **8000**, solo nella rete interna di compose (nessuna porta pubblicata): `http://agente:8000`.
+- `POST /chat`: un turno di conversazione (ingresso e uscita qui sotto).
+- `GET /health`: stato del servizio (vedi [Stato del servizio](#stato-del-servizio-get-health)).
+- Documentazione OpenAPI generata: `/docs` e `/openapi.json`.
+
+### Tempi (decisione D19)
+- Una richiesta a `/chat` può durare **fino a 10 minuti**: con il modello scelto (Gemma 4 E4B su CPU) un turno dura in genere 100–310 s.
+- L'agente interrompe il turno dopo `TURNO_TIMEOUT` (600 s) e risponde con `tempo_scaduto`: non resta mai appeso.
+- Il backend usa un timeout verso l'agente di **almeno 620 s**.
+- Durante l'attesa l'interfaccia mostra l'indicatore e blocca l'invio di altri messaggi (Spec §5.1).
 
 ### Ingresso
 ```json
@@ -47,15 +59,34 @@ Esempio reale (modello simulato, strumento e catalogo reali):
 | `strumenti` | strumenti eseguiti nel turno, in ordine: `nome`, `argomenti`, `esito` (`ok`, `nessun_risultato`, `troppi_risultati`, `errore`), `durata_ms`. Utile per il pannello facoltativo "strumenti utilizzati" |
 | `errore` | `null` se il turno è riuscito; altrimenti `{"codice", "messaggio"}` con `risposta` vuota |
 
-Codici di `errore` (il `messaggio` è già in italiano e si può mostrare all'utente nella conversazione):
-| Codice | Quando |
-|---|---|
-| `richiesta_non_valida` | cronologia vuota, ruolo sconosciuto, contenuto vuoto, ultimo messaggio non dell'utente |
-| `modello_non_raggiungibile` | LM Studio spento, nessun modello caricato, timeout |
-| `strumenti_non_disponibili` | un server MCP non si avvia |
-| `errore_interno` | configurazione mancante (es. `LLM_MODELLO`) o errore imprevisto |
+Codici di `errore` e stato HTTP di `POST /chat` (il `messaggio` è già in italiano e si può mostrare all'utente nella conversazione). Il **corpo ha sempre il formato qui sopra**, anche in caso di errore e anche per un JSON malformato:
+| Codice | HTTP | Quando |
+|---|---|---|
+| — (`errore: null`) | 200 | turno riuscito, comprese le richieste fuori ambito |
+| `richiesta_non_valida` | 422 | JSON non leggibile, `messaggi` mancante, cronologia vuota, ruolo sconosciuto, contenuto vuoto, ultimo messaggio non dell'utente |
+| `modello_non_raggiungibile` | 503 | LM Studio spento, nessun modello caricato, timeout di una chiamata al modello (`LLM_TIMEOUT`) |
+| `strumenti_non_disponibili` | 503 | un server MCP non si avvia |
+| `tempo_scaduto` | 504 | il turno intero ha superato `TURNO_TIMEOUT` |
+| `errore_interno` | 500 | configurazione mancante (es. `LLM_MODELLO`) o errore imprevisto |
+
+Esempio di errore (HTTP 503):
+```json
+{"risposta": "", "fonti": [], "strumenti": [],
+ "errore": {"codice": "modello_non_raggiungibile",
+            "messaggio": "Il modello linguistico non risponde. Verificare che LM Studio sia avviato e che il modello sia caricato, poi riprovare."}}
+```
 
 Le richieste fuori ambito (es. meteo, diete per patologie) **non** sono errori: hanno `errore: null` e una `risposta` di rifiuto motivato.
+
+### Stato del servizio: `GET /health`
+Risponde **sempre HTTP 200** (il processo è vivo); `stato` vale `ok` solo se strumenti, modello e catalogo sono tutti disponibili, altrimenti `degradato`. Non genera testo con il modello. Utile al backend per mostrare un avviso prima di inviare messaggi.
+```json
+{"stato": "degradato",
+ "strumenti": {"disponibili": true, "nomi": ["cerca_prodotto", "verifica_allergeni"], "messaggio": null},
+ "modello": {"disponibile": false, "nome": "google/gemma-4-e4b",
+             "messaggio": "Il server del modello non risponde (http://host.docker.internal:1234/v1): verificare che LM Studio sia avviato."},
+ "catalogo": {"completo": true, "prodotti": 60, "messaggio": null}}
+```
 
 ## 3. Catalogo prodotti e strumenti `cerca_prodotto` / `verifica_allergeni`
 Stato: **proposta** (Agente, change OpenSpec `catalogo-e-mcp-prodotti`)

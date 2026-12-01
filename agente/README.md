@@ -2,9 +2,10 @@
 
 Stato attuale:
 - catalogo prodotti locale e server MCP `prodotti` (change OpenSpec `catalogo-e-mcp-prodotti`);
-- grafo LangGraph dell'agente con router, strumenti MCP e controllo delle citazioni (change `grafo-agente`).
+- grafo LangGraph dell'agente con router, strumenti MCP e controllo delle citazioni (change `grafo-agente`);
+- servizio HTTP (`POST /chat`, `GET /health`) e container Docker (change `api-agente`).
 
-L'endpoint HTTP arriverà nel change `api-agente`. Diario e decisioni: [`docs/agente.md`](../docs/agente.md).
+Diario e decisioni: [`docs/agente.md`](../docs/agente.md).
 
 Formati: `docs/contratti.md`, contratto 2 (ingresso e uscita di un turno) e contratto 3 (catalogo e strumenti).
 
@@ -24,6 +25,12 @@ Formati: `docs/contratti.md`, contratto 2 (ingresso e uscita di un turno) e cont
 | `grafo/strumenti_mcp.py` | sessioni MCP e caricamento degli strumenti dai server configurati |
 | `grafo/configurazione.py` | lettura delle variabili d'ambiente |
 | `grafo/prova.py` | prova manuale con LM Studio |
+| `api/app.py` | servizio FastAPI: `POST /chat`, `GET /health`, codici HTTP, log delle richieste |
+| `api/sessioni.py` | sessioni MCP aperte all'avvio e condivise tra le richieste |
+| `api/stato.py` | controlli di `/health` (modello, catalogo, stato complessivo) |
+| `api/schemi.py` | schemi del contratto 2 per la documentazione OpenAPI |
+| `api/avvio.py` | punto d'ingresso del container: catalogo, poi servizio |
+| `Dockerfile`, `Dockerfile.dockerignore` | immagine dell'agente (contesto di build: la radice del repository) |
 | `config/ambito.txt` | cosa è in ambito e cosa no (letto dal router) |
 | `config/mcp_server.json` | server MCP da avviare (oggi `prodotti`; qui si aggiungerà quello del Retrieval) |
 | `tests/` | test senza rete e senza servizi |
@@ -54,7 +61,10 @@ Variabili d'ambiente, descritte in `.env.example` nella root:
 | `LLM_BASE_URL` | `http://localhost:1234/v1` | server del modello (nel container: `http://host.docker.internal:1234/v1`) |
 | `LLM_API_KEY` | `lm-studio` | richiesta dal client, LM Studio non la verifica |
 | `LLM_TEMPERATURA` | `0` | temperatura del modello |
-| `LLM_TIMEOUT` | `120` | secondi di attesa massima per una risposta |
+| `LLM_TIMEOUT` | `300` | secondi di attesa massima per una singola chiamata al modello |
+| `TURNO_TIMEOUT` | `600` | secondi massimi per un intero turno; superati, errore `tempo_scaduto` |
+| `HEALTH_TIMEOUT` | `5` | secondi massimi per il controllo del modello in `/health` |
+| `AGENTE_PORTA` | `8000` | porta del servizio nel container |
 | `LLM_REASONING` | vuoto | `reasoning_effort` del modello dell'agente; vuoto = non inviato (ragionamento attivo, configurazione scelta per E4B); `none` lo spegne: più veloce ma peggiore con gli strumenti |
 | `LLM_REASONING_ROUTER` | come `LLM_REASONING` | `reasoning_effort` del solo router |
 | `MAX_PASSI` | `5` | esecuzioni massime del nodo strumenti per turno |
@@ -91,11 +101,64 @@ Ogni argomento è un turno della stessa conversazione. Stampa risposta, fonti e 
 
 Senza modello lo script non si blocca: stampa `ERRORE [modello_non_raggiungibile]` con un messaggio comprensibile (LM Studio spento, oppure acceso senza modello caricato).
 
+## Avviare il servizio HTTP
+```bash
+# PowerShell: $env:LLM_MODELLO = "google/gemma-4-e4b"
+export LLM_MODELLO="google/gemma-4-e4b"
+uvicorn api.app:app --port 8001
+```
+- All'avvio apre le sessioni con i server MCP (circa 6 s) e le riusa per tutte le richieste. Se un server non parte, il servizio parte comunque e riprova alla richiesta successiva.
+- `GET http://localhost:8001/health`: stato di strumenti, modello e catalogo (sempre HTTP 200, `stato` = `ok` o `degradato`).
+- `POST http://localhost:8001/chat` con la cronologia del contratto 2; un turno dura minuti con E4B su CPU.
+- Documentazione interattiva: `http://localhost:8001/docs`.
+- Formati, codici HTTP e tempi: contratto 2 in [`docs/contratti.md`](../docs/contratti.md).
+
+```bash
+curl -X POST http://localhost:8001/chat -H "Content-Type: application/json"   -d '{"messaggi": [{"ruolo": "utente", "contenuto": "Che Nutri-Score ha il prodotto 7622300336738?"}]}'
+```
+
+## Container Docker
+Dalla **radice del repository** (il contesto di build è la radice, così in futuro l'immagine potrà includere `retrieval/`):
+```bash
+docker build -f agente/Dockerfile -t projectwork-agente .
+docker run --rm -p 8001:8000 --env-file .env -v catalogo_agente:/dati projectwork-agente
+```
+(`-p` serve solo per provare da fuori; in compose la porta non si pubblica.)
+
+**Primo avvio** (decisione D18): il container lancia `python -m catalogo.acquisizione` prima del servizio.
+- Se il volume `/dati` contiene già un catalogo completo, nessuna richiesta parte verso Open Food Facts.
+- Altrimenti lo scarica: servono `OFF_USER_AGENT` nel `.env`, la rete e **alcuni minuti** (limiti di Open Food Facts). Nel frattempo il servizio non risponde ancora.
+- L'IP dell'aula è condiviso: meglio non fare il primo avvio su più macchine insieme. In alternativa si copia un `catalogo.db` già pronto nel volume:
+  `docker run --rm -v catalogo_agente:/dati -v "$PWD/agente/data:/sorgente" python:3.14-slim cp /sorgente/catalogo.db /dati/`
+  (PowerShell: `${PWD}` al posto di `$PWD`; Git Bash: anteporre `MSYS_NO_PATHCONV=1` e usare `$(pwd -W)`, altrimenti i percorsi `/dati` vengono riscritti.)
+- Se l'acquisizione fallisce il servizio parte comunque: il log lo spiega e `/health` riporta `catalogo` incompleto. Al riavvio successivo lo script riprende dalle categorie mancanti.
+
+**Blocco proposto per `docker-compose.yml`** (il file è dell'Applicazione):
+```yaml
+services:
+  agente:
+    build:
+      context: .
+      dockerfile: agente/Dockerfile
+    env_file: .env
+    environment:
+      LLM_BASE_URL: http://host.docker.internal:1234/v1
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # necessario su Linux; innocuo su Docker Desktop
+    volumes:
+      - catalogo_agente:/dati
+    # nessuna porta pubblicata: il backend lo raggiunge come http://agente:8000
+
+volumes:
+  catalogo_agente:
+```
+Richiede Docker Compose v2 (BuildKit, per `Dockerfile.dockerignore`). Il backend usa un timeout di almeno 620 s verso `/chat` (contratto 2).
+
 ## Test
 ```bash
 python -m pytest
 ```
-Usano un catalogo di prova costruito nei test, `httpx.MockTransport` al posto di Open Food Facts, il client fastmcp in memoria e un **modello finto** con risposte programmate (`tests/finti.py`): nessuna rete, nessun LM Studio. Alcuni test avviano il server `prodotti` reale via stdio, quindi la suite richiede circa 40 s.
+Usano un catalogo di prova costruito nei test, `httpx.MockTransport` al posto di Open Food Facts, il client fastmcp in memoria, un **modello finto** con risposte programmate (`tests/finti.py`) e `TestClient` di FastAPI per il servizio: nessuna rete, nessun LM Studio, nessun Docker. Alcuni test avviano il server `prodotti` reale via stdio, quindi la suite richiede circa 40 s.
 
 ## Prodotti del catalogo utili ai casi di prova
 Catalogo scaricato il 30/11/2026. I dati di Open Food Facts cambiano: dopo un `--aggiorna` ricontrollare.

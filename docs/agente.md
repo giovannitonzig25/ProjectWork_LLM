@@ -15,7 +15,7 @@ Riferimenti:
 |---|---|---|---|
 | 1. Catalogo prodotti e server MCP `prodotti` | `catalogo-e-mcp-prodotti` | `feature/agente-catalogo` | ✅ fatto (19/21 task, vedi [cosa manca](#cosa-manca-del-passo-1)), archiviato il 01/12 |
 | 2. Grafo dell'agente (LangGraph, router, system prompt, controlli) | `grafo-agente` | `feature/agente-grafo` | ✅ fatto, provato con il modello reale (Gemma 4 E4B, 7/7 casi), unito in `feature/agente` e archiviato il 01/12 |
-| 3. Agente come servizio HTTP e Dockerfile | `api-agente` | `feature/agente-api` | da iniziare; decisioni D18 e D19 prese (vedi [Da fare](#da-fare)) |
+| 3. Agente come servizio HTTP e Dockerfile | `api-agente` | `feature/agente-api` | ✅ implementato e provato (test, LM Studio, container); da unire in `feature/agente` |
 
 ---
 
@@ -293,6 +293,25 @@ Con circa 200 token di ragionamento a chiamata e da 3 a 5 chiamate per turno, tr
 - Il passo 1 è stato archiviato con **2 task aperti**, annotati nel suo `tasks.md`: il prodotto "non verificabile" (resta in [Da fare](#da-fare) #7) e il merge su `dev`, che per D13 avviene a fine parte (#12).
 - Prese le decisioni **D18** (catalogo al primo avvio del container) e **D19** (tempi). Si applicano nel change `api-agente`.
 
+### 01/12/2026: passo 3, servizio HTTP e container (`api-agente`)
+- **Servizio FastAPI** in `agente/api/`: `POST /chat` (contratto 2) e `GET /health`. Il servizio è sottile: chiama `esegui_turno` passandogli gli strumenti già caricati, quindi la firma del turno non cambia. Dettagli in `openspec/changes/api-agente/design.md`.
+- **Sessioni MCP aperte all'avvio** e condivise tra le richieste. Vivono in un **task di fondo** dedicato: le sessioni MCP (anyio) vanno chiuse nello stesso task che le ha aperte, e il servizio deve poterle riaprire durante una richiesta se all'avvio sono fallite. Aprirle con un semplice `async with` nel lifespan avrebbe dato l'errore "cancel scope in a different task" alla chiusura. Un test apre in un task e chiude in un altro.
+- **Limite di tempo del turno** (D19) dentro `esegui_turno`, quindi vale anche per `grafo.prova`. Nuovo codice `tempo_scaduto`. `LLM_TIMEOUT` passa da 120 a 300 s; nuove variabili `TURNO_TIMEOUT`, `HEALTH_TIMEOUT`, `AGENTE_PORTA`.
+- **Codici HTTP** legati al codice di errore (422, 503, 504, 500). Il corpo è sempre quello del contratto 2, anche per un JSON malformato: un gestore di `RequestValidationError` sostituisce il formato predefinito di FastAPI. Le regole sulla cronologia restano solo in `converti_cronologia`.
+- **`/health`** risponde sempre 200 con `stato` = `ok`/`degradato`. Il modello si controlla con `GET /v1/models` (nessuna generazione), il catalogo con i conteggi in sola lettura.
+- **Container** (D18): `agente/Dockerfile` (base `python:3.14-slim`, contesto di build = radice del repository) e `agente/Dockerfile.dockerignore`. Il punto d'ingresso `python -m api.avvio` lancia lo script del catalogo e poi uvicorn. È in Python per evitare i problemi di fine riga CRLF di uno script shell scritto su Windows.
+- **Dipendenze**: aggiunto `fastapi==0.165.0` (non era nel venv, al contrario di quanto scritto in prima stesura nel design) e fissato `uvicorn==0.55.0`. Nessun'altra versione cambia, `pip check` pulito.
+- **Contratto 2** aggiornato: endpoint, codici HTTP, `tempo_scaduto`, tempi (backend ≥ 620 s), formato di `/health`. **Va segnalato all'Applicazione.** Il blocco compose proposto è in `agente/README.md`.
+- **Verifiche**:
+  - suite completa senza servizi: 173 test verdi (erano 126);
+  - servizio locale con Gemma 4 E4B: `/health` ok, due turni con HTTP 200 (123 s e 84 s), server MCP avviato una sola volta;
+  - immagine costruita, senza `.env`, `.venv` né catalogo;
+  - container con catalogo copiato nel volume: nessuna richiesta a Open Food Facts, `/health` ok, modello raggiunto via `host.docker.internal`, turno reale con HTTP 200 in 82 s;
+  - riavvio senza richieste;
+  - volume vuoto, senza `OFF_USER_AGENT` e con LM Studio irraggiungibile: il servizio parte, `/health` degradato, `/chat` risponde 503 con un messaggio chiaro.
+- **Non provato di proposito**: il primo download reale del catalogo dentro il container, per non consumare i limiti dell'IP dell'aula. Lo script è lo stesso già usato in locale.
+- **Osservazione dalla prova reale** (non riguarda l'API): alla domanda «Sono allergico alla frutta a guscio: posso mangiare i Baiocchi?» E4B ha **chiesto il codice a barre** invece di cercarlo con `cerca_prodotto`. È lo stesso difetto di concatenazione visto nella gara con i modelli senza ragionamento. Conferma che conviene un system prompt con le procedure esplicite (compito #13, da fare dopo averne parlato, perché `prompt.py` è un file "caldo").
+
 ---
 
 ## Da fare
@@ -305,10 +324,10 @@ I **blocchi** raggruppano compiti che toccano gli stessi file: un blocco intero 
 |---|---|---|---|---|---|
 | 1 | — | Merge di `feature/agente-grafo` in `feature/agente` | — | — | ✅ 01/12/2026 |
 | 2 | — | Archiviare i change OpenSpec `catalogo-e-mcp-prodotti` e `grafo-agente` (`/openspec-archive-change`) | `openspec/` | Alberto | ✅ 01/12/2026 |
-| 3 | **A: servizio** | Decidere come arriva il catalogo nel container su una macchina nuova (Spec §6.3) | `docs/contratti.md`, Dockerfile | Alberto | deciso (D18), da realizzare in `api-agente` |
-| 4 | **A: servizio** | Concordare con l'Applicazione il timeout del backend (un turno con E4B può durare circa 5 min) e scriverlo nel contratto 2 | `docs/contratti.md` | Alberto | deciso (D19), da scrivere nel contratto 2 in `api-agente` |
-| 5 | **A: servizio** | Change `api-agente`: FastAPI `POST /chat` (contratto 2) e `GET /health`, sessioni MCP aperte all'avvio, test con grafo simulato | `agente/api/` (nuovo) | | |
-| 6 | **A: servizio** | Dockerfile dell'agente (`LLM_BASE_URL` verso `host.docker.internal`) | `agente/Dockerfile` (nuovo) | | |
+| 3 | **A: servizio** | Decidere come arriva il catalogo nel container su una macchina nuova (Spec §6.3) | `docs/contratti.md`, Dockerfile | Alberto | ✅ 01/12/2026 (`api-agente`) |
+| 4 | **A: servizio** | Concordare con l'Applicazione il timeout del backend (un turno con E4B può durare circa 5 min) e scriverlo nel contratto 2 | `docs/contratti.md` | Alberto | ✅ 01/12/2026 (`api-agente`) |
+| 5 | **A: servizio** | Change `api-agente`: FastAPI `POST /chat` (contratto 2) e `GET /health`, sessioni MCP aperte all'avvio, test con grafo simulato | `agente/api/` (nuovo) | Alberto | ✅ 01/12/2026 (`api-agente`) |
+| 6 | **A: servizio** | Dockerfile dell'agente (`LLM_BASE_URL` verso `host.docker.internal`) | `agente/Dockerfile` (nuovo) | Alberto | ✅ 01/12/2026 (`api-agente`) |
 | 7 | **B: strumenti e prove** | Aggiungere al catalogo un prodotto reale con allergeni "non verificabili" | `agente/catalogo/codici_extra.txt` | | |
 | 8 | **B: strumenti e prove** | Comando per eseguire i casi di prova (Spec §6.2) e salvare la tabella dei risultati | `agente/casi_di_prova/` (nuovo) | | |
 | 9 | **B: strumenti e prove** | *(facoltativo)* Strumento `confronta_prodotti` (Spec §4.4) | `agente/mcp_prodotti/` | | |
@@ -362,3 +381,8 @@ L'elenco aggiornato è in [`agente/README.md`](../agente/README.md#prodotti-del-
 - I dati di Open Food Facts sono inseriti da volontari: alcuni tag allergeni sono "sporchi" (es. `fr:Avoine`) e alcuni prodotti hanno il nome in un'altra lingua.
 - Una lista di tracce vuota può voler dire "tracce non inserite". L'esito `assente` è relativo ai dati disponibili, e per questo ogni risultato raccomanda di verificare l'etichetta.
 - La ricerca di Open Food Facts è poco affidabile (503 frequenti), ma serve solo una volta, alla creazione del catalogo.
+- Se scade `TURNO_TIMEOUT`, LM Studio può continuare a generare la risposta abbandonata, e il turno successivo è più lento.
+- Il primo avvio del container su una macchina nuova richiede rete e alcuni minuti (limiti di Open Food Facts), e il servizio risponde solo dopo. Con l'IP dell'aula condiviso conviene copiare un `catalogo.db` già pronto nel volume.
+- `/v1/models` di LM Studio elenca anche i modelli scaricati ma non caricati: `/health` dice "disponibile", non "caricato". Se nessun modello è caricato, se ne accorge il turno (`modello_non_raggiungibile`).
+- Un server MCP che si interrompe a servizio avviato non viene riaperto automaticamente: si riavvia il container.
+- Il modello a volte non concatena `cerca_prodotto` → `verifica_allergeni` e chiede il codice a barre all'utente (vedi il diario del passo 3).

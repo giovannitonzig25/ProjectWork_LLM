@@ -4,6 +4,7 @@ Le classi fake di langchain-core non supportano bind_tools, quindi qui c'è un m
 minimo con risposte programmate.
 """
 
+import asyncio
 import json
 
 import httpx
@@ -66,6 +67,18 @@ class ModelloFinto:
         if isinstance(risposta, Exception):
             raise risposta
         return risposta
+
+
+class ModelloLento(ModelloFinto):
+    """Come ModelloFinto, ma ogni risposta arriva dopo `attesa` secondi (limite del turno)."""
+
+    def __init__(self, attesa: float, risposte=(), esiti_router=()):
+        super().__init__(risposte, esiti_router)
+        self.attesa = attesa
+
+    async def ainvoke(self, messaggi):
+        await asyncio.sleep(self.attesa)
+        return await super().ainvoke(messaggi)
 
 
 # --- strumenti finti --------------------------------------------------------

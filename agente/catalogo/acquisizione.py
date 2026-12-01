@@ -197,13 +197,25 @@ def acquisisci(conn, client: ClientOFF, per_categoria: int, codici_extra: list[t
             if salvati >= per_categoria or not prodotti:
                 break
         print(f"  {categoria}: {salvati} prodotti salvati", file=sys.stderr)
-    for codice, categoria in codici_extra:
+    scarica_codici(conn, client, codici_extra, oggi)
+
+
+def scarica_codici(conn, client: ClientOFF, codici: list[tuple[str, str]], oggi: str) -> None:
+    """Scarica i prodotti indicati per codice (una richiesta "prodotto" ciascuno)."""
+    for codice, categoria in codici:
         prodotto_off = client.prodotto(codice)
         riga = converti(prodotto_off, categoria, oggi) if prodotto_off else None
         if riga is None:
             print(f"  codice extra {codice}: non trovato o senza nome", file=sys.stderr)
             continue
         db.upsert(conn, riga)
+        print(f"  codice extra {codice}: salvato ({riga['nome']})", file=sys.stderr)
+
+
+def codici_mancanti(conn, codici_extra: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """I codici extra non ancora presenti nel catalogo."""
+    return [(codice, categoria) for codice, categoria in codici_extra
+            if db.per_codice(conn, codice) is None]
 
 
 def stampa_riepilogo(conteggi: dict) -> None:
@@ -229,23 +241,38 @@ def main(argv: list[str] | None = None, http: httpx.Client | None = None,
         return 2
 
     conn = db.connetti(db.percorso_predefinito())
-    if not opzioni.aggiorna and catalogo_completo(db.conteggi(conn)):
-        print("Il catalogo è già presente e completo: nessuna richiesta a Open Food Facts. "
-              "Usare --aggiorna per riscaricarlo.")
-        stampa_riepilogo(db.conteggi(conn))
-        return 0
-
+    try:
+        codici_extra = leggi_codici_extra(CODICI_EXTRA)
+    except ErroreAcquisizione as errore:
+        print(f"Acquisizione non avviata: {errore}", file=sys.stderr)
+        return 1
     client = ClientOFF(
         user_agent,
         Limitatore(float(os.environ.get("OFF_MARGINE_SECONDI", "1")), orologio, dormi),
         int(os.environ.get("OFF_MAX_TENTATIVI", "3")),
         http,
     )
+    if not opzioni.aggiorna and catalogo_completo(db.conteggi(conn)):
+        mancanti = codici_mancanti(conn, codici_extra)
+        if not mancanti:
+            print("Il catalogo è già presente e completo: nessuna richiesta a Open Food Facts. "
+                  "Usare --aggiorna per riscaricarlo.")
+        else:
+            # solo i codici extra nuovi: nessuna ricerca, il resto del catalogo non cambia
+            print(f"Catalogo completo: scarico solo i codici extra mancanti ({len(mancanti)}).")
+            try:
+                scarica_codici(conn, client, mancanti, datetime.date.today().isoformat())
+            except ErroreAcquisizione as errore:
+                print(f"Acquisizione interrotta: {errore}", file=sys.stderr)
+                return 1
+        stampa_riepilogo(db.conteggi(conn))
+        return 0
+
     try:
         acquisisci(
             conn, client,
             int(os.environ.get("CATALOGO_PRODOTTI_PER_CATEGORIA", "15")),
-            leggi_codici_extra(CODICI_EXTRA),
+            codici_extra,
             datetime.date.today().isoformat(),
             opzioni.aggiorna,
         )

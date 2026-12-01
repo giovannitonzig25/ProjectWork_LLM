@@ -386,6 +386,13 @@ Osservazioni:
   - il caso della reazione allergica è rifiutato (43 s), e meteo e dieta per il diabete restano fuori ambito.
 - Con un difetto intermittente, 4 successi su 4 non sono una prova assoluta: il caso resta nella serie e verrà rieseguito a ogni modifica.
 
+### 01/12/2026: prodotto "non verificabile" nel catalogo (`catalogo-codici-extra`, chiuso)
+- La ricerca dell'API di Open Food Facts rispondeva sempre HTTP 503. Il candidato si è trovato nelle **esportazioni dei dati**, l'altra fonte indicata dalla Spec §4.3: un file delta giornaliero (19 MB, file statico senza i limiti dell'API), filtrato per Italia, 4 categorie e ingredienti non completati. Sono risultati 6 candidati.
+- Scelto **Yogurt fior fiore Coop** (`8001120743220`): lista allergeni vuota ma ingredienti non completati. È il caso più insidioso, perché fidandosi della lista vuota si risponderebbe «latte: assente».
+- `python -m catalogo.acquisizione` ha fatto **una sola richiesta** "prodotto": il catalogo passa da 60 a 61 prodotti, 1 non verificabile, e gli altri restano invariati. `verifica_allergeni` risponde «non verificabile» per latte e frutta a guscio.
+- **Nuovo caso di prova** `dati_non_verificabile`, superato con E4B (160 s). La risposta dice che non si può verificare la presenza del latte e raccomanda l'etichetta.
+- **Limite trovato**: con la domanda «...lo Yogurt fior fiore **della** Coop?» il modello ha cercato `"Yogurt fior fiore della Coop"` e `cerca_prodotto` ha risposto `nessun_risultato`, perché la ricerca richiede che **tutte** le parole compaiano nel nome o nella marca. Il modello non ha inventato nulla. Per ora il caso è formulato senza preposizione; la correzione dello strumento (ignorare articoli e preposizioni) sarà il prossimo change.
+
 ---
 
 ## Da fare
@@ -402,13 +409,14 @@ I **blocchi** raggruppano compiti che toccano gli stessi file: un blocco intero 
 | 4 | **A: servizio** | Concordare con l'Applicazione il timeout del backend (un turno con E4B può durare circa 5 min) e scriverlo nel contratto 2 | `docs/contratti.md` | Alberto | ✅ 01/12/2026 (`api-agente`) |
 | 5 | **A: servizio** | Change `api-agente`: FastAPI `POST /chat` (contratto 2) e `GET /health`, sessioni MCP aperte all'avvio, test con grafo simulato | `agente/api/` (nuovo) | Alberto | ✅ 01/12/2026 (`api-agente`) |
 | 6 | **A: servizio** | Dockerfile dell'agente (`LLM_BASE_URL` verso `host.docker.internal`) | `agente/Dockerfile` (nuovo) | Alberto | ✅ 01/12/2026 (`api-agente`) |
-| 7 | **B: strumenti e prove** | Aggiungere al catalogo un prodotto reale con allergeni "non verificabili" | `agente/catalogo/codici_extra.txt` | Alberto | ⏳ script pronto, manca il codice (ricerca Open Food Facts in 503) |
+| 7 | **B: strumenti e prove** | Aggiungere al catalogo un prodotto reale con allergeni "non verificabili" | `agente/catalogo/codici_extra.txt` | Alberto | ✅ 01/12/2026 (`catalogo-codici-extra`) |
 | 8 | **B: strumenti e prove** | Comando per eseguire i casi di prova (Spec §6.2) e salvare la tabella dei risultati | `agente/casi_di_prova/` (nuovo) | Alberto | ✅ 01/12/2026 (`casi-di-prova`) |
 | 9 | **B: strumenti e prove** | *(facoltativo)* Strumento `confronta_prodotti` (Spec §4.4) | `agente/mcp_prodotti/` | | |
 | 10 | **C: integrazione** (quando parte il Retrieval) | Aggiungere il server di `cerca_linee_guida` a `config/mcp_server.json`, confermare il formato dei passaggi, provare i casi "documenti" e "senza evidenze" | `agente/config/`, `agente/grafo/grafo.py` (solo se il formato cambia) | | |
 | 11 | **D: consegna** | Parte Agente del rapporto di valutazione (casi di prova, limiti noti) | `docs/` | | |
 | 12 | **D: consegna** | Merge di `feature/agente` in `dev`, contratti definitivi nel README principale | — | | |
 | 14 | **B: strumenti e prove** | Router: la verifica degli allergeni dichiarati in un turno precedente non è un'indicazione medica (caso `combinato_due_turni` non superato) | `config/ambito.txt`, `grafo/prompt.py` (router) | Alberto | ✅ 01/12/2026 (D21) |
+| 15 | **B: strumenti e prove** | `cerca_prodotto`: ignorare articoli e preposizioni nella ricerca per nome («lo yogurt della Coop» oggi non trova nulla) | `mcp_prodotti/strumenti.py` | | |
 | 13 | *(facoltativo)* | Revisore ([Estensioni future](#estensioni-future)), ottimizzazioni di velocità (router senza ragionamento, prompt con procedure (✅ fatto il 01/12/2026, D20), MoE) | `agente/grafo/` | | |
 
 ### Regole per lavorare in due sulla parte Agente
@@ -452,6 +460,8 @@ L'elenco aggiornato è in [`agente/README.md`](../agente/README.md#prodotti-del-
 - **Kinder Cards** (`8000500269169`): la frutta a guscio compare solo nelle tracce;
 - **Oreo** (`7622300336738`): la frutta a guscio non c'è.
 
+Per il caso "dati allergeni mancanti" (Spec §4.4): **Yogurt fior fiore Coop** (`8001120743220`). Ha gli ingredienti non completati e la lista allergeni vuota, quindi `verifica_allergeni` risponde «non verificabile» anche per il latte, che in uno yogurt c'è di sicuro.
+
 ## Limiti noti (per il rapporto di valutazione)
 - I dati di Open Food Facts sono inseriti da volontari: alcuni tag allergeni sono "sporchi" (es. `fr:Avoine`) e alcuni prodotti hanno il nome in un'altra lingua.
 - Una lista di tracce vuota può voler dire "tracce non inserite". L'esito `assente` è relativo ai dati disponibili, e per questo ogni risultato raccomanda di verificare l'etichetta.
@@ -464,3 +474,4 @@ L'elenco aggiornato è in [`agente/README.md`](../agente/README.md#prodotti-del-
 - Con più prodotti trovati la risposta verifica tutti i candidati: è più completa ma più lunga, e il turno dura di più (circa 5 minuti con E4B su CPU).
 - Il router poteva scambiare per indicazione medica una domanda su un prodotto fatta dopo aver dichiarato un'allergia in un turno precedente (1 volta su 3): corretto con D21 (4/4 dopo la modifica). Resta un comportamento probabilistico.
 - L'esito dei casi di prova controlla fatti verificabili (strumenti, argomenti, router, errori), non la correttezza del testo: le risposte vanno lette e annotate nella colonna "note".
+- `cerca_prodotto` per nome richiede che tutte le parole compaiano nel nome o nella marca: articoli e preposizioni («della», «di», «lo») fanno fallire la ricerca (compito #15).

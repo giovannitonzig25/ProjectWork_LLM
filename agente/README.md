@@ -55,7 +55,8 @@ Variabili d'ambiente, descritte in `.env.example` nella root:
 | `LLM_API_KEY` | `lm-studio` | richiesta dal client, LM Studio non la verifica |
 | `LLM_TEMPERATURA` | `0` | temperatura del modello |
 | `LLM_TIMEOUT` | `120` | secondi di attesa massima per una risposta |
-| `LLM_REASONING_ROUTER` | vuoto | `reasoning_effort` per il router (es. `none`); vuoto = non inviato |
+| `LLM_REASONING` | vuoto | `reasoning_effort` del modello dell'agente; vuoto = non inviato (ragionamento attivo, configurazione scelta per E4B); `none` lo spegne: più veloce ma peggiore con gli strumenti |
+| `LLM_REASONING_ROUTER` | come `LLM_REASONING` | `reasoning_effort` del solo router |
 | `MAX_PASSI` | `5` | esecuzioni massime del nodo strumenti per turno |
 | `MCP_CONFIG`, `AMBITO_PATH` | `config/mcp_server.json`, `config/ambito.txt` | file di configurazione |
 | `NOME_STRUMENTO_RICERCA` | `cerca_linee_guida` | strumento i cui passaggi servono a verificare le citazioni |
@@ -78,10 +79,11 @@ python -m mcp_prodotti.server
 Il server parla MCP su stdin/stdout; i log (una riga per chiamata con strumento, argomenti, esito e durata) vanno su stderr. Normalmente lo avvia il client MCP dell'agente, non si lancia a mano.
 
 ## Provare l'agente con LM Studio
-Avviare LM Studio, caricare il modello e avviare il server (porta 1234). Poi:
+Modello scelto: **Gemma 4 E4B** (gara del 01/12/2026, vedi `docs/agente.md`). Avviare LM Studio e il suo server (porta 1234), poi caricare il modello con contesto ridotto:
 ```bash
-# PowerShell: $env:LLM_MODELLO = "qwen3.5-4b"
-export LLM_MODELLO="qwen3.5-4b"
+lms load google/gemma-4-e4b --context-length 8192
+# PowerShell: $env:LLM_MODELLO = "google/gemma-4-e4b"
+export LLM_MODELLO="google/gemma-4-e4b"
 python -m grafo.prova "Che Nutri-Score ha l'Oreo Original?"
 python -m grafo.prova "Sono allergico alla frutta a guscio." "Posso mangiare le Kinder Cards?"
 ```

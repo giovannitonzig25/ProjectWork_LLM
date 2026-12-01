@@ -217,7 +217,7 @@ Proprietario: *da indicare*. Contenuto: grafo LangGraph, system prompt e control
 - **Citazioni sconosciute**: non si tolgono dal testo; si aggiunge una nota in fondo alla risposta e l'esito va nel log (Lez. 8 p.19). Le fonti mostrate includono solo gli id verificati.
 - **Allergeni dichiarati dall'utente**: li ricava il modello dalla cronologia e li passa a `verifica_allergeni`; il confronto resta nel codice.
 - **Endpoint HTTP dell'agente**: lo realizza questa parte (FastAPI, `POST /chat` e `GET /health`).
-- **Modello LLM**: ancora da scegliere tra i due candidati; nome e URL si leggono da `.env`.
+- **Modello LLM**: **Gemma 4 E4B** (`google/gemma-4-e4b`, contesto 8192, ragionamento attivo), scelto il 01/12/2026 con una gara su 7 casi di prova (dettagli in `docs/agente.md`). Si cambia solo da `.env`.
 
 - **Server MCP**: due server separati, `prodotti` (questa parte) e quello del Retrieval con `cerca_linee_guida`. Entrambi stdio, avviati nel container dell'agente; il client MCP dell'agente li carica insieme.
 

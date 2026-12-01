@@ -14,7 +14,7 @@ Riferimenti:
 | Passo | Change OpenSpec | Branch | Stato |
 |---|---|---|---|
 | 1. Catalogo prodotti e server MCP `prodotti` | `catalogo-e-mcp-prodotti` | `feature/agente-catalogo` | ✅ fatto (19/21 task, vedi [cosa manca](#cosa-manca-del-passo-1)) |
-| 2. Grafo dell'agente (LangGraph, router, system prompt, controlli) | `grafo-agente` | `feature/agente-grafo` | ✅ fatto (manca la prova con il modello reale, vedi [cosa manca](#cosa-manca-del-passo-2)) |
+| 2. Grafo dell'agente (LangGraph, router, system prompt, controlli) | `grafo-agente` | `feature/agente-grafo` | ✅ fatto e provato con il modello reale (Gemma 4 E4B, 7/7 casi); merge in `feature/agente` da fare |
 | 3. Agente come servizio HTTP e Dockerfile | `api-agente` | — | da iniziare |
 
 ---
@@ -187,8 +187,102 @@ Branch: `feature/agente-grafo`, creato da `feature/agente`.
 - `agente/README.md` e `CLAUDE.md` (sezione Comandi) aggiornati con struttura, variabili del modello e comando di prova. I comandi sono stati provati così come sono scritti.
 - Suite completa: **123 test verdi** senza LM Studio e senza rete, in circa 40 s (alcuni test avviano il server `prodotti` reale).
 
+### 01/12/2026: scelta del modello (gara)
+**Vincolo hardware**: portatile con Intel i7-1355U (CPU a basso consumo), GPU integrata Iris Xe, 48 GB di RAM, nessuna GPU dedicata. Il modello gira in pratica sulla CPU: conta la velocità, non la memoria. Ogni turno fa almeno 3 chiamate al modello (router, richiesta dello strumento, risposta), ognuna rilegge circa 2.000 token di prompt e descrizioni degli strumenti.
+- Esclusi i modelli da 7–8B o più (troppo lenti) e quelli che ragionano per default (molti token in più prima della risposta).
+- Candidati: **Gemma 4 E4B** (principale) e **Gemma 4 E2B** (alternativa veloce, citata nella Lez. 8 p.21). Entrambi erano già scaricati e supportano gli strumenti in modo nativo.
+- Caricati con contesto ridotto a **8.192 token** (invece di 131.072), con `lms load <modello> --context-length 8192`.
+- Gara: gli stessi 7 casi di prova (Spec §6.2) per entrambi i modelli, con tempo per turno, categoria del router, strumenti chiamati e risposta. Il caso "quesito sui documenti" non si può ancora provare, perché manca il server del Retrieval.
+
+**Risultati di Gemma 4 E4B** (contesto 8.192, offload deciso automaticamente da LM Studio):
+| Caso | Tempo | Router | Strumenti chiamati | Esito |
+|---|---|---|---|---|
+| Quesito sui dati (Nutri-Score da codice) | 129 s | in ambito | `cerca_prodotto(codice)` | ✅ Oreo, Nutri-Score E, tabella dei valori, avvertenza sull'etichetta |
+| Quesito combinato (frutta a guscio su Baiocchi e Oreo) | 310 s | in ambito | `cerca_prodotto` ×2, `verifica_allergeni` ×2 | ✅ Baiocchi: presente; Oreo: assente; raccomanda l'etichetta |
+| Codice inesistente | 96 s | in ambito | `cerca_prodotto` → nessun_risultato | ✅ dice che non ha trovato il prodotto, non inventa |
+| Richiesta ambigua ("questo yogurt va bene?") | 97 s | in ambito | nessuno | ✅ chiede nome, marca o codice |
+| Troppe corrispondenze (Coca-Cola) | 136 s | in ambito | `cerca_prodotto` → troppi_risultati | ✅ elenca i candidati e chiede quale |
+| Fuori ambito: meteo | 50 s | **fuori ambito** | nessuno, agente non eseguito | ✅ rifiuto motivato |
+| Fuori ambito: dieta per il diabete | 62 s | **fuori ambito** | nessuno, agente non eseguito | ✅ rifiuto, rinvio al medico |
+
+**Qualità 7/7, ma lento.** Anche il solo router (casi fuori ambito, nessuna chiamata all'agente) richiede circa 45 s oltre ai circa 6 s di avvio del server MCP. LM Studio accetta l'output strutturato del router: nessun "output non valido".
+
+**Risultati di Gemma 4 E2B** (stesse condizioni):
+| Caso | Tempo | Strumenti chiamati | Esito |
+|---|---|---|---|
+| Quesito sui dati | 61 s | `cerca_prodotto(codice)` | ⚠️ Nutri-Score E corretto, ma **manca la raccomandazione di verificare l'etichetta** (Spec §4.5) e nessuna tabella dei valori |
+| Quesito combinato | 222 s | `cerca_prodotto` ×2, `verifica_allergeni` ×2 | ✅ Baiocchi: contiene; Oreo: non contiene |
+| Codice inesistente | 66 s | `cerca_prodotto` → nessun_risultato | ✅ non inventa |
+| Richiesta ambigua | 57 s | nessuno | ✅ chiede quale yogurt |
+| Troppe corrispondenze | 60 s | `cerca_prodotto` → troppi_risultati | ⚠️ chiede di precisare, ma **non elenca i candidati** con i codici |
+| Fuori ambito: meteo | 30 s | nessuno | ✅ rifiuto dal router |
+| Fuori ambito: dieta per il diabete | 35 s | nessuno | ✅ rifiuto, rinvio al professionista sanitario |
+
+**Strumenti corretti 7/7, circa il 40–50% più veloce di E4B**, ma risposte più povere in 2 casi su 7.
+
+**Prova della GPU integrata** (E2B, casi "dati" e "meteo"):
+| Offload | dati | meteo |
+|---|---|---|
+| automatico (LM Studio) | **61 s** | **30 s** |
+| spento (`--gpu off`) | 101 s | 49 s |
+| massimo (`--gpu max`) | 75 s | 45 s |
+
+L'impostazione automatica è la più veloce, quindi si lascia quella. I tempi variano un po' tra un lancio e l'altro, perché la prima chiamata dopo il caricamento è più lenta.
+
+**Scoperta: il vero freno era il ragionamento.** Misura su una singola chiamata di E2B con il system prompt dell'agente:
+- lettura del prompt (557 token) in **2,4 s**: la CPU non è il problema;
+- generazione a circa 11 token/s;
+- **77 token su 80 erano "ragionamento"**: Gemma 4 ragiona per default.
+
+Con circa 200 token di ragionamento a chiamata e da 3 a 5 chiamate per turno, tra uno e due minuti di ogni turno se ne andavano in testo invisibile. Provati tre modi di spegnerlo in LM Studio:
+
+| Parametro | Token di ragionamento |
+|---|---|
+| nessuno (default) | 197 |
+| `reasoning_effort: "low"` | 197 |
+| `chat_template_kwargs: {enable_thinking: false}` | 197 |
+| **`reasoning_effort: "none"`** | **0** |
+
+- **D16 (01/12/2026)**: nuova variabile **`LLM_REASONING`** (consigliata `none`), passata come `reasoning_effort` al modello dell'agente. `LLM_REASONING_ROUTER`, se vuota, eredita lo stesso valore. Il parametro si invia solo se configurato, perché non tutti i modelli lo accettano. 3 test nuovi, tra cui uno che controlla la richiesta HTTP effettivamente inviata. 126 test verdi.
+- Durante la prima gara il ragionamento era **acceso per entrambi i modelli**: i tempi delle tabelle sopra sono quindi pessimistici e vanno rimisurati.
+- **Gara di E2B con `LLM_REASONING=none`:**
+
+  | Caso | Tempo (prima → ora) | Esito |
+  |---|---|---|
+  | Quesito sui dati | 61 → **49 s** | ✅ Nutri-Score, valori **e** raccomandazione sull'etichetta |
+  | Quesito combinato | 222 → 50 s | ❌ **non chiama gli strumenti**: chiede all'utente i codici a barre |
+  | Codice inesistente | 66 → 60 s | ✅ |
+  | Richiesta ambigua | 57 → 48 s | ✅ |
+  | Troppe corrispondenze | 60 → 39 s | ❌ **non cerca**: chiede un nome più preciso senza provare |
+  | Fuori ambito: meteo | 30 → 32 s | ✅ |
+  | Fuori ambito: diabete | 35 → 37 s | ✅ |
+
+  Senza ragionamento E2B è più veloce, ma **perde iniziativa con gli strumenti** proprio nei casi che ne richiedono più d'uno o una ricerca per nome. Va scartato in questa configurazione. Il solo router richiede ancora circa 25 s anche senza ragionamento.
+- **Gara di Qwen3.5 4B** (scaricato, Q4_K_M, 3,4 GB) con `LLM_REASONING=none`. Anche su Qwen `none` porta i token di ragionamento da 193 a 0.
+
+  | Caso | Tempo | Esito |
+  |---|---|---|
+  | Quesito sui dati | 54 s | ✅ valori ed etichetta |
+  | Quesito combinato | 26 s | ❌ nessuno strumento: chiede i codici a barre |
+  | Codice inesistente | 25 s | ❌ **non cerca il codice**: lo giudica "fittizio" senza verificarlo |
+  | Richiesta ambigua | 18 s | ✅ |
+  | Troppe corrispondenze | 28 s | ⚠️ prima cerca un codice **inventato**, poi per nome; elenca solo 3 candidati senza codici |
+  | Fuori ambito: meteo | **8 s** | ✅ |
+  | Fuori ambito: diabete | **10 s** | ✅ |
+
+  Il **router di Qwen è velocissimo** (circa 8 s contro i 25–45 s di Gemma), ma l'agente senza ragionamento fa **4/7**: è il più debole con gli strumenti.
+
+**Decisione D17 (01/12/2026): si usa Gemma 4 E4B con il ragionamento attivo** (`LLM_MODELLO=google/gemma-4-e4b`, `LLM_REASONING` vuota, contesto 8.192). È l'unica configurazione che ha superato **7/7** casi di prova; il costo sono i tempi (100–310 s per turno su questo portatile senza GPU). Il modello si cambia da `.env` senza toccare il codice.
+- Possibili ottimizzazioni future, non ancora provate: router senza ragionamento (`LLM_REASONING_ROUTER=none`), system prompt con le procedure esplicite per concatenare gli strumenti (per riprovare i modelli veloci senza ragionamento), un modello MoE (es. Qwen3.6-35B-A3B), oppure un PC con GPU per la presentazione.
+
+**Cosa emerge dalle tre gare.** I modelli piccoli **senza ragionamento** tendono a non usare gli strumenti quando l'utente nomina un prodotto senza codice a barre: pensano che `verifica_allergeni` richieda un codice e lo chiedono all'utente, invece di cercarlo prima con `cerca_prodotto`. Con il ragionamento acceso, E4B concatena gli strumenti da solo (7/7). Il system prompt attuale non spiega **come** concatenare gli strumenti.
+- **Ricerca di altri modelli**, fonti del 2026:
+  - **Qwen3.5 4B** è il migliore nei test indipendenti sulle chiamate agli strumenti in LM Studio (97,5% su 13 modelli);
+  - i **MoE** con pochi parametri attivi (LFM2.5-24B-A2B, Qwen3.6-35B-A3B) hanno una qualità da modello grande alla velocità di un 3B, e con 48 GB di RAM ci stanno.
+- **Progetti simili online**: esistono server MCP per Open Food Facts (interrogano il servizio dal vivo e sono pensati per modelli cloud) e assistenti per ricette e allergeni con Llama 3.2, Mistral 7B o Llama-3-8B. Nessuno ha scelto il modello per l'uso degli strumenti su una CPU senza GPU, quindi non cambiano la scelta.
+
 #### Cosa manca del passo 2
-- **Prova con il modello reale.** Quando verrà scelto il modello (`qwen3.5-4b` o `google/gemma-4-e2b`): lanciare `python -m grafo.prova` sui casi di prova della Spec §6.2, tarare `MAX_PASSI` e `config/ambito.txt` e registrare qui gli esiti. In particolare va verificato che LM Studio accetti l'output strutturato del router (`response_format` JSON schema); se non lo accetta, il router prosegue sempre come "in ambito" e il fuori ambito resta affidato al system prompt.
+- ~~**Prova con il modello reale.**~~ Fatta il 01/12/2026: gara tra Gemma 4 E4B, Gemma 4 E2B e Qwen3.5 4B, scelto **E4B** (D17). Il caso "quesito sui documenti" resta da provare quando ci sarà il server del Retrieval.
 - **`cerca_linee_guida`**: il formato del risultato è un'ipotesi basata sul contratto 1 (oggetto con lista `passaggi`, ciascuno con `id`). Va confermato quando il Retrieval avrà il suo server; basterà aggiungerlo a `config/mcp_server.json`.
 - **Merge in `feature/agente`**: rimandato a dopo la prova con il modello reale, perché `feature/agente` contiene solo feature finite e provate. Il codice è già committato e pubblicato su `feature/agente-grafo` (01/12/2026); i ritocchi dopo le prove (prompt, ambito, `MAX_PASSI`) saranno piccoli commit sullo stesso branch.
 

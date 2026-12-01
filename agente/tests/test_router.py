@@ -82,6 +82,17 @@ def test_router_riceve_ambito_e_ultimi_messaggi(config):
     ]
 
 
+def test_ambito_allergeni_dichiarati_e_richieste_mediche(config):
+    """Change router-allergeni-dichiarati: la verifica degli allergeni dichiarati (anche in un
+    turno precedente) è in ambito; sintomi, reazioni e farmaci restano fuori."""
+    testo = config.testo_ambito()
+    in_ambito, fuori_ambito = testo.split("FUORI AMBITO:")
+    assert "anche in un messaggio precedente" in in_ambito
+    assert "non un'indicazione medica" in in_ambito
+    assert "sintomi e reazioni (anche allergiche)" in fuori_ambito
+    assert "farmaci" in fuori_ambito
+
+
 def test_ambito_letto_dal_file(monkeypatch, tmp_path):
     file_ambito = tmp_path / "ambito.txt"
     file_ambito.write_text("AMBITO MODIFICATO", encoding="utf-8")

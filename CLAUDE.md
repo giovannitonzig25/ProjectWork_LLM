@@ -140,15 +140,32 @@ browser → frontend → backend (FastAPI) → agente (HTTP, stateless) → serv
 In presentazione si espongono i limiti riscontrati, con riferimento ai casi di prova, e le soluzioni adottate o tentate.
 
 ## Git
-- Branch: `main` (consegna) ← `dev` (integrazione) ← `feature/<parte>-<cosa>` (es. `feature/agente-grafo`).
-- Si lavora sempre su un branch feature e si fa merge su `dev`. Il merge su `main` si fa solo per le versioni stabili.
+- Branch su tre livelli: `main` (consegna) ← `dev` (integrazione) ← `feature/<parte>` (la parte) ← `feature/<parte>-<cosa>` (una feature).
+  - Parti: `feature/agente`, `feature/retrieval`, `feature/app`. Esempi di feature: `feature/agente-grafo`, `feature/app-backend`.
+  ```
+  main               ●───────────────────────────────●  consegna
+                      \                             /
+  dev                  ●──────────●(app)──────●(agente)   integrazione
+                        \        /  \         /
+  feature/app            ●──────●    ●─ ...  /           parte
+                          \    /             /
+  feature/app-backend      ●─●              /            feature
+  feature/agente  ─────────────────────────●
+  ```
+- Ogni `feature/<parte>-<cosa>` nasce da `feature/<parte>`, dura poco e torna nella parte con una **pull request** quando i test passano.
+- La parte si aggiorna spesso da `dev` (`git merge origin/dev`), per accorgersi presto delle modifiche degli altri.
+- La parte va su `dev` con una pull request **a ogni traguardo stabile**, non solo alla fine: su `dev` si verifica che il lavoro si integri con quello dei colleghi.
+- Le modifiche comuni (`CLAUDE.md` parte comune, `docs/contratti.md`, file in root) vanno su `dev` con un branch e una PR dedicati, avvisando il gruppo.
+- Su `main` si fa il merge di `dev` solo quando tutto funziona, cioè quando `docker compose up` avvia il sistema completo.
 - Messaggi di commit nello stile **Conventional Commits** (Lez. 7, 8), un commit per ogni incremento verificato.
 - Non fare commit di: `materiali/`, file `.env`, chiavi, database locali, dati scaricati, `CLAUDE.local.md`.
 
 ## Come lavorare con Claude in questo progetto
 - Rispondere e scrivere la documentazione **in italiano**. Codice e identificatori possono essere in inglese o in italiano, purché coerenti all'interno della stessa parte.
 - **Prima il design, poi il codice**: brainstorming → specifica approvata → piano → implementazione con test → verifica (Lez. 6–8).
-  - Le design doc vanno in `docs/superpowers/specs/AAAA-MM-GG-<tema>-design.md`.
+  - Il gruppo usa **OpenSpec** per queste fasi. Ogni modifica è un *change* in `openspec/changes/<nome>/` con `proposal.md` (perché e cosa), `specs/` (requisiti e scenari), `design.md` (come, con le alternative) e `tasks.md` (passi verificabili).
+  - Comandi in Claude Code: `/openspec-explore` (ragionare su un'idea), `/openspec-propose` (creare il change), `/openspec-apply-change` (implementare i task), `/openspec-archive-change` (archiviare dopo il merge su `dev`). Le spec archiviate vivono in `openspec/specs/`.
+  - Gli artefatti si scrivono in italiano (vedi `openspec/config.yaml`). Ogni change resta nella cartella del proprio proprietario: chi tocca la parte di un altro si accorda prima.
 - Uno step per volta: estendere ciò che funziona senza riscriverlo e senza anticipare gli step successivi (Lez. 6).
 - Preferire i pattern visti a lezione rispetto a soluzioni più sofisticate.
 - Non inventare API delle librerie: se non sei sicuro, verificalo nelle slide o nella documentazione ufficiale.

@@ -26,7 +26,8 @@ class Configurazione:
     llm_modello: str
     llm_temperatura: float
     llm_timeout: float
-    llm_reasoning_router: str | None
+    llm_reasoning: str | None          # reasoning_effort del modello dell'agente
+    llm_reasoning_router: str | None   # reasoning_effort del router (default: come l'agente)
     max_passi: int
     mcp_config: Path
     ambito_path: Path
@@ -44,13 +45,16 @@ def carica(richiedi_modello: bool = True) -> Configurazione:
             "Modello non configurato: impostare la variabile LLM_MODELLO "
             "(es. qwen3.5-4b oppure google/gemma-4-e2b)."
         )
+    # vuoto = parametro non inviato; "none" spegne il ragionamento (Lez. 8 p.16)
+    reasoning = os.environ.get("LLM_REASONING", "").strip() or None
     return Configurazione(
         llm_base_url=os.environ.get("LLM_BASE_URL", "http://localhost:1234/v1"),
         llm_api_key=os.environ.get("LLM_API_KEY", "lm-studio"),
         llm_modello=modello,
         llm_temperatura=float(os.environ.get("LLM_TEMPERATURA", "0")),
         llm_timeout=float(os.environ.get("LLM_TIMEOUT", "120")),
-        llm_reasoning_router=os.environ.get("LLM_REASONING_ROUTER", "").strip() or None,
+        llm_reasoning=reasoning,
+        llm_reasoning_router=os.environ.get("LLM_REASONING_ROUTER", "").strip() or reasoning,
         max_passi=int(os.environ.get("MAX_PASSI", "5")),
         mcp_config=_percorso(os.environ.get("MCP_CONFIG", "config/mcp_server.json")),
         ambito_path=_percorso(os.environ.get("AMBITO_PATH", "config/ambito.txt")),

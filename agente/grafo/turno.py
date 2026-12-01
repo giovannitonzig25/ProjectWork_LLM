@@ -63,15 +63,20 @@ def converti_cronologia(cronologia) -> list | None:
 
 
 def crea_modelli(config: configurazione.Configurazione):
-    """Modello dell'agente e modello del router (stesso modello, router senza ragionamento)."""
+    """Modello dell'agente e modello del router: stesso modello, livello di ragionamento
+    configurabile separatamente (LLM_REASONING, LLM_REASONING_ROUTER)."""
     comuni = dict(
         base_url=config.llm_base_url, api_key=config.llm_api_key, model=config.llm_modello,
         temperature=config.llm_temperatura, timeout=config.llm_timeout, max_retries=1,
     )
-    modello = ChatOpenAI(**comuni)
-    if config.llm_reasoning_router:
-        return modello, ChatOpenAI(**comuni, reasoning_effort=config.llm_reasoning_router)
-    return modello, modello
+    def con_reasoning(livello: str | None) -> ChatOpenAI:
+        # reasoning_effort si invia solo se configurato: non tutti i modelli lo accettano
+        return ChatOpenAI(**comuni, reasoning_effort=livello) if livello else ChatOpenAI(**comuni)
+
+    modello = con_reasoning(config.llm_reasoning)
+    if config.llm_reasoning_router == config.llm_reasoning:
+        return modello, modello
+    return modello, con_reasoning(config.llm_reasoning_router)
 
 
 async def _esegui(messaggi, modello, modello_router, strumenti, config) -> dict:

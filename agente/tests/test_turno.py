@@ -2,12 +2,13 @@
 
 import asyncio
 import json
+import time
 
 import pytest
 from langchain_core.messages import AIMessage
 
 from grafo.turno import esegui_turno
-from tests.finti import ModelloFinto, cerca_linee_guida, chiamata, errore_connessione
+from tests.finti import ModelloFinto, ModelloLento, cerca_linee_guida, chiamata, errore_connessione
 
 
 @pytest.fixture
@@ -106,3 +107,15 @@ def test_due_turni_indipendenti(ambiente):
     # nel secondo turno non c'è stata ricerca: [12.3] non è verificata e non diventa fonte
     assert secondo["strumenti"] == [] and secondo["fonti"] == []
     assert "non risulta" in secondo["risposta"]
+
+
+def test_turno_troppo_lungo(ambiente):
+    ambiente.setenv("TURNO_TIMEOUT", "0.5")
+    modello = ModelloLento(5, [AIMessage("risposta che arriva troppo tardi")])
+    inizio = time.monotonic()
+    risultato = _turno([_utente("Che Nutri-Score ha l'Oreo?")], modello=modello, strumenti=[])
+    assert time.monotonic() - inizio < 3
+    assert risultato["errore"]["codice"] == "tempo_scaduto"
+    assert "troppo tempo" in risultato["errore"]["messaggio"]
+    assert risultato["risposta"] == "" and risultato["strumenti"] == []
+    assert "Traceback" not in json.dumps(risultato)

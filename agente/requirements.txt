@@ -4,3 +4,5 @@ pytest==9.2.0
 langgraph==1.2.24
 langchain-openai==1.8.5
 langchain-mcp-adapters==0.3.2
+fastapi==0.165.0
+uvicorn==0.55.0

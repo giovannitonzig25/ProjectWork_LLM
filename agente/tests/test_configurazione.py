@@ -4,7 +4,7 @@ from grafo import configurazione
 
 VARIABILI = [
     "LLM_BASE_URL", "LLM_API_KEY", "LLM_MODELLO", "LLM_TEMPERATURA", "LLM_TIMEOUT",
-    "LLM_REASONING", "LLM_REASONING_ROUTER", "MAX_PASSI", "MCP_CONFIG", "AMBITO_PATH", "NOME_STRUMENTO_RICERCA",
+    "LLM_REASONING", "LLM_REASONING_ROUTER", "MAX_PASSI", "TURNO_TIMEOUT", "HEALTH_TIMEOUT", "MCP_CONFIG", "AMBITO_PATH", "NOME_STRUMENTO_RICERCA",
 ]
 
 
@@ -22,6 +22,7 @@ def test_default(ambiente_pulito):
     assert c.llm_temperatura == 0
     assert c.llm_reasoning_router is None
     assert c.max_passi == 5
+    assert (c.llm_timeout, c.turno_timeout, c.health_timeout) == (300, 600, 5)
     assert c.nome_strumento_ricerca == "cerca_linee_guida"
     assert c.mcp_config == configurazione.CARTELLA_AGENTE / "config" / "mcp_server.json"
     assert "IN AMBITO" in c.testo_ambito()
@@ -43,6 +44,15 @@ def test_valori_da_ambiente(ambiente_pulito, tmp_path):
     ambiente_pulito.setenv("AMBITO_PATH", str(tmp_path / "a.txt"))
     c = configurazione.carica()
     assert (c.max_passi, c.llm_reasoning_router, c.ambito_path) == (3, "none", tmp_path / "a.txt")
+
+
+def test_timeout_da_ambiente(ambiente_pulito):
+    ambiente_pulito.setenv("LLM_MODELLO", "m")
+    ambiente_pulito.setenv("LLM_TIMEOUT", "30")
+    ambiente_pulito.setenv("TURNO_TIMEOUT", "1.5")
+    ambiente_pulito.setenv("HEALTH_TIMEOUT", "2")
+    c = configurazione.carica()
+    assert (c.llm_timeout, c.turno_timeout, c.health_timeout) == (30, 1.5, 2)
 
 
 def test_reasoning_router_eredita_quello_dell_agente(ambiente_pulito):

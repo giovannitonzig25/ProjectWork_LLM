@@ -25,7 +25,9 @@ class Configurazione:
     llm_api_key: str
     llm_modello: str
     llm_temperatura: float
-    llm_timeout: float
+    llm_timeout: float                 # secondi per una singola chiamata al modello
+    turno_timeout: float               # secondi per l'intero turno (router + modello + strumenti)
+    health_timeout: float              # secondi per il controllo del modello in /health
     llm_reasoning: str | None          # reasoning_effort del modello dell'agente
     llm_reasoning_router: str | None   # reasoning_effort del router (default: come l'agente)
     max_passi: int
@@ -52,7 +54,9 @@ def carica(richiedi_modello: bool = True) -> Configurazione:
         llm_api_key=os.environ.get("LLM_API_KEY", "lm-studio"),
         llm_modello=modello,
         llm_temperatura=float(os.environ.get("LLM_TEMPERATURA", "0")),
-        llm_timeout=float(os.environ.get("LLM_TIMEOUT", "120")),
+        llm_timeout=float(os.environ.get("LLM_TIMEOUT", "300")),
+        turno_timeout=float(os.environ.get("TURNO_TIMEOUT", "600")),
+        health_timeout=float(os.environ.get("HEALTH_TIMEOUT", "5")),
         llm_reasoning=reasoning,
         llm_reasoning_router=os.environ.get("LLM_REASONING_ROUTER", "").strip() or reasoning,
         max_passi=int(os.environ.get("MAX_PASSI", "5")),

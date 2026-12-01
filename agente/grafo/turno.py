@@ -6,6 +6,7 @@ L'agente è stateless: ogni chiamata riceve tutta la cronologia della conversazi
 e non conserva nulla. Nessuna eccezione esce da qui: gli errori diventano `errore`.
 """
 
+import asyncio
 import logging
 
 import openai
@@ -33,11 +34,15 @@ MESSAGGI_ERRORE = {
     "strumenti_non_disponibili": (
         "Gli strumenti dell'assistente non sono disponibili in questo momento. Riprovare più tardi."
     ),
+    "tempo_scaduto": (
+        "L'assistente ha impiegato troppo tempo a rispondere. Riprovare, magari con una "
+        "domanda più semplice."
+    ),
     "errore_interno": "Si è verificato un errore interno dell'assistente. Riprovare più tardi.",
 }
 
 
-def _errore(codice: str, messaggio: str | None = None) -> dict:
+def risultato_errore(codice: str, messaggio: str | None = None) -> dict:
     return {
         "risposta": "", "fonti": [], "strumenti": [],
         "errore": {"codice": codice, "messaggio": messaggio or MESSAGGI_ERRORE[codice]},
@@ -98,35 +103,43 @@ async def esegui_turno(cronologia, *, modello=None, modello_router=None, strumen
     da configurazione: ChatOpenAI verso LM Studio e sessioni MCP aperte per questo turno."""
     messaggi = converti_cronologia(cronologia)
     if messaggi is None:
-        return _errore("richiesta_non_valida")
+        return risultato_errore("richiesta_non_valida")
     try:
         config = configurazione.carica(richiedi_modello=modello is None)
     except configurazione.ConfigurazioneMancante as errore:
         log.error("configurazione: %s", errore)
-        return _errore("errore_interno", str(errore))
+        return risultato_errore("errore_interno", str(errore))
 
-    try:
+    async def turno() -> dict:
+        nonlocal modello, modello_router
         if modello is None:
             modello, modello_router = crea_modelli(config)
         if strumenti is not None:
             return await _esegui(messaggi, modello, modello_router, strumenti, config)
         async with strumenti_mcp(config) as caricati:
             return await _esegui(messaggi, modello, modello_router, caricati, config)
+
+    try:
+        # limite sull'intero turno (D19): superato, il turno si interrompe con un errore chiaro
+        return await asyncio.wait_for(turno(), timeout=config.turno_timeout)
+    except TimeoutError:
+        log.error("turno interrotto: superato TURNO_TIMEOUT di %s s", config.turno_timeout)
+        return risultato_errore("tempo_scaduto")
     except openai.APIConnectionError as errore:  # comprende il timeout
         log.error("modello non raggiungibile: %s: %s", type(errore).__name__, errore)
-        return _errore("modello_non_raggiungibile")
+        return risultato_errore("modello_non_raggiungibile")
     except openai.APIStatusError as errore:
         log.error("il server del modello ha risposto HTTP %s: %s", errore.status_code, errore)
-        return _errore("modello_non_raggiungibile", (
+        return risultato_errore("modello_non_raggiungibile", (
             f"Il server del modello ha risposto con un errore (HTTP {errore.status_code}). "
             "Verificare che il modello indicato in LLM_MODELLO sia caricato in LM Studio."
         ))
     except StrumentiNonDisponibili as errore:
         log.error("strumenti non disponibili: %s", errore)
-        return _errore("strumenti_non_disponibili")
+        return risultato_errore("strumenti_non_disponibili")
     except GraphRecursionError:
         log.error("limite di ricorsione del grafo superato")
-        return _errore("errore_interno")
+        return risultato_errore("errore_interno")
     except Exception:
         log.exception("errore imprevisto nel turno")  # traceback solo nel log
-        return _errore("errore_interno")
+        return risultato_errore("errore_interno")

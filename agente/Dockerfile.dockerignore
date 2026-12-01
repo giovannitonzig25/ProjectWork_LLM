@@ -1,0 +1,17 @@
+# Esclusioni per la build di agente/Dockerfile (contesto = radice del repository).
+# Nell'immagine non devono finire segreti, dati scaricati, ambienti virtuali o materiali del corso.
+**/.git
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.env
+**/.env.*
+!**/.env.example
+agente/data/
+**/*.db
+materiali/
+docs/
+openspec/
+.claude/
+.agents/

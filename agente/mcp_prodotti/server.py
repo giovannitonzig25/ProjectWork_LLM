@@ -81,6 +81,9 @@ def cerca_prodotto(
 
 DESCRIZIONE_VERIFICA = f"""Verifica, in modo deterministico, gli allergeni dichiarati dall'utente su un prodotto.
 
+Serve il codice a barre: se l'utente nomina il prodotto senza codice, ricavalo prima con
+`cerca_prodotto` (per nome); non chiederlo all'utente.
+
 Nomi validi degli allergeni: {", ".join(ALLERGENI_UE)}.
 Per ogni allergene l'esito è: presente (in allergens_tags) | tracce (in traces_tags) |
 assente | non verificabile (dati del prodotto incompleti), con il campo da cui deriva.

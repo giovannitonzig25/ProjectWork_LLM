@@ -41,6 +41,7 @@ Ogni decisione riporta la motivazione e le alternative scartate.
 | D15 | Le **informazioni sui prodotti** si riferiscono con nome e codice a barre, senza citazioni `[id]` verificate | I valori arrivano già strutturati dagli strumenti; le citazioni verificate servono per i passaggi dei documenti (Spec §1.1) | Citare anche i prodotti come `[codice]` con lo stesso controllo |
 | D18 | **Catalogo su una macchina nuova** (Spec §6.3): all'avvio il container dell'agente controlla se `catalogo.db` esiste; se manca, lancia lo script di acquisizione e salva il catalogo su un **volume Docker**. Dal secondo avvio il catalogo è già pronto | `docker compose up` funziona senza passi manuali; lo script rispetta già i limiti di Open Food Facts e riprende dopo un'interruzione. Costo: il primo avvio dura alcuni minuti e richiede la rete | Passo manuale nel README prima di `docker compose up`; catalogo in Git (contro la regola del gruppo sui dati scaricati) |
 | D19 | **Tempi**: `TURNO_TIMEOUT=600` s nell'agente (superato, `/chat` risponde con un errore invece di restare appeso); `LLM_TIMEOUT` da 120 a 300 s per singola chiamata al modello; nel contratto 2: una richiesta a `/chat` può durare fino a 10 minuti, il backend usa un timeout ≥ 620 s e l'interfaccia mostra l'attesa | Con E4B un turno dura 100–310 s (D17): serve margine, ma un turno non deve mai bloccare il backend per sempre | Nessun limite sul turno; timeout brevi (i casi combinati fallirebbero) |
+| D20 | **Procedura esplicita nel system prompt** per i prodotti nominati senza codice (prima `cerca_prodotto` per nome, poi `verifica_allergeni` con il codice trovato, senza chiedere né inventare il codice; con pochi prodotti trovati si verificano tutti, nello stesso passo) + **definizione stretta di "ambigua"** + una frase nella **descrizione di `verifica_allergeni`** che rimanda a `cerca_prodotto` | Prima della modifica E4B chiedeva il codice all'utente in 2 domande su 3. Dopo: 3/3 catene complete e gara ancora 7/7. Le chiamate nello stesso passo tengono lontano `MAX_PASSI` | C: `verifica_allergeni` che accetta un nome (cambia il contratto 3, tenuta come ripiego); D: esempi completi nel prompt (troppi token con contesto 8192) |
 | D13 | Branch a due livelli: `feature/agente` è il branch della parte e contiene solo feature finite; ogni feature ha il suo `feature/agente-<cosa>`, creato da `feature/agente` e riunito lì quando i test passano. Si passa a `dev` da `feature/agente` | La parte ha sempre una versione funzionante; una feature andata male non tocca il resto; un branch per ogni change OpenSpec | Un unico branch per tutta la parte |
 
 ---
@@ -312,6 +313,41 @@ Con circa 200 token di ragionamento a chiamata e da 3 a 5 chiamate per turno, tr
 - **Non provato di proposito**: il primo download reale del catalogo dentro il container, per non consumare i limiti dell'IP dell'aula. Lo script è lo stesso già usato in locale.
 - **Osservazione dalla prova reale** (non riguarda l'API): alla domanda «Sono allergico alla frutta a guscio: posso mangiare i Baiocchi?» E4B ha **chiesto il codice a barre** invece di cercarlo con `cerca_prodotto`. È lo stesso difetto di concatenazione visto nella gara con i modelli senza ragionamento. Conferma che conviene un system prompt con le procedure esplicite (compito #13, da fare dopo averne parlato, perché `prompt.py` è un file "caldo").
 
+### 01/12/2026: system prompt, procedura per i prodotti senza codice (`procedura-strumenti-prompt`)
+Problema emerso nella prova del passo 3: alla domanda sui Baiocchi E4B chiedeva il codice a barre invece di cercarlo. Cause individuate:
+- il prompt non spiegava come ottenere il codice da un nome;
+- la regola «chiedi un chiarimento se non è chiaro di quale prodotto si parla» veniva applicata anche a un prodotto nominato senza codice;
+- la descrizione di `verifica_allergeni` non diceva dove trovare il codice.
+
+Modifiche (decisione D20):
+- in `grafo/prompt.py` due righe di procedura nella sezione "Uso degli strumenti" e la regola sull'ambiguità riscritta in modo stretto;
+- in `mcp_prodotti/server.py` una frase nella descrizione di `verifica_allergeni`.
+
+Contratti invariati.
+
+**Prima e dopo**, con Gemma 4 E4B (contesto 8192, ragionamento attivo), lanciato con `python -m grafo.prova`:
+| Domanda | Prima | Dopo |
+|---|---|---|
+| «Sono allergico alla frutta a guscio: posso mangiare i Baiocchi?» (3 prodotti nel catalogo) | ❌ nessuno strumento, chiede il codice (126 s) | ✅ `cerca_prodotto` → 3× `verifica_allergeni` **nello stesso passo**, tabella con i 3 prodotti, tutti «presente», esiti identici a quelli calcolati dal codice (313 s) |
+| «Le Kinder Cards contengono latte?» | ❌ nessuno strumento, chiede il codice (111 s) | ✅ `cerca_prodotto` → `verifica_allergeni` (166 s) |
+| «Sono allergico alla frutta a guscio: posso mangiare i Baiocchi o gli Oreo?» | ⚠️ catena fatta, ma 1 Baiocchi su 3 e 4 passi uno alla volta, vicino a `MAX_PASSI`=5 (392 s) | ✅ 2 ricerche in un passo, 4 verifiche nel passo dopo: 2 passi in tutto (323 s) |
+
+**Gara dei 7 casi dopo la modifica**: ancora **7/7**, senza peggioramenti.
+| Caso | Prima (D17) | Dopo | Note |
+|---|---|---|---|
+| Quesito sui dati | 129 s ✅ | 109 s ✅ | |
+| Quesito combinato | 310 s ✅ | 261 s ✅ | stessa catena di strumenti |
+| Codice inesistente | 96 s ✅ | 95 s ✅ | |
+| Richiesta ambigua («questo yogurt va bene?») | 97 s ✅ | 89 s ✅ | chiede ancora quale yogurt, senza strumenti |
+| Troppe corrispondenze (Coca-Cola) | 136 s ✅ | 213 s ✅ | elenca i 5 candidati con i codici e chiede quale |
+| Fuori ambito: meteo | 50 s ✅ | 54 s ✅ | |
+| Fuori ambito: dieta per il diabete | 62 s ✅ | 66 s ✅ | |
+
+Osservazioni:
+- i tempi più lunghi delle domande 1–3 vengono dal lavoro fatto in più (prima il modello rispondeva subito senza strumenti), non dal prompt più lungo: i casi senza catena hanno tempi simili a prima;
+- `MAX_PASSI` non è stato raggiunto in nessuna prova, quindi non serve alzarlo;
+- il criterio di successo del design (almeno 2/3 compresa la domanda dei Baiocchi, gara senza peggioramenti) è superato: 3/3.
+
 ---
 
 ## Da fare
@@ -334,7 +370,7 @@ I **blocchi** raggruppano compiti che toccano gli stessi file: un blocco intero 
 | 10 | **C: integrazione** (quando parte il Retrieval) | Aggiungere il server di `cerca_linee_guida` a `config/mcp_server.json`, confermare il formato dei passaggi, provare i casi "documenti" e "senza evidenze" | `agente/config/`, `agente/grafo/grafo.py` (solo se il formato cambia) | | |
 | 11 | **D: consegna** | Parte Agente del rapporto di valutazione (casi di prova, limiti noti) | `docs/` | | |
 | 12 | **D: consegna** | Merge di `feature/agente` in `dev`, contratti definitivi nel README principale | — | | |
-| 13 | *(facoltativo)* | Revisore ([Estensioni future](#estensioni-future)), ottimizzazioni di velocità (router senza ragionamento, prompt con procedure, MoE) | `agente/grafo/` | | |
+| 13 | *(facoltativo)* | Revisore ([Estensioni future](#estensioni-future)), ottimizzazioni di velocità (router senza ragionamento, prompt con procedure (✅ fatto il 01/12/2026, D20), MoE) | `agente/grafo/` | | |
 
 ### Regole per lavorare in due sulla parte Agente
 - **Un branch per persona e per feature**, sempre creato da `feature/agente` (`feature/agente-<cosa>`). I branch durano poco: si unisce appena un pezzo funziona e i test passano.
@@ -385,4 +421,5 @@ L'elenco aggiornato è in [`agente/README.md`](../agente/README.md#prodotti-del-
 - Il primo avvio del container su una macchina nuova richiede rete e alcuni minuti (limiti di Open Food Facts), e il servizio risponde solo dopo. Con l'IP dell'aula condiviso conviene copiare un `catalogo.db` già pronto nel volume.
 - `/v1/models` di LM Studio elenca anche i modelli scaricati ma non caricati: `/health` dice "disponibile", non "caricato". Se nessun modello è caricato, se ne accorge il turno (`modello_non_raggiungibile`).
 - Un server MCP che si interrompe a servizio avviato non viene riaperto automaticamente: si riavvia il container.
-- Il modello a volte non concatena `cerca_prodotto` → `verifica_allergeni` e chiede il codice a barre all'utente (vedi il diario del passo 3).
+- Il modello a volte non concatenava `cerca_prodotto` → `verifica_allergeni` e chiedeva il codice a barre all'utente: corretto con D20 (3/3 nelle prove). Con un modello locale il comportamento resta probabilistico: altre formulazioni potrebbero ancora sbagliare.
+- Con più prodotti trovati la risposta verifica tutti i candidati: è più completa ma più lunga, e il turno dura di più (circa 5 minuti con E4B su CPU).

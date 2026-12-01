@@ -36,6 +36,9 @@ def test_elenco_strumenti_con_descrizione_e_parametri():
 
     verifica = strumenti_mcp["verifica_allergeni"]
     assert "frutta a guscio" in verifica.description
+    # rimanda a cerca_prodotto per ricavare il codice da un nome (change procedura-strumenti-prompt)
+    assert "ricavalo prima con\n`cerca_prodotto`" in verifica.description
+    assert "non chiederlo all'utente" in verifica.description
     assert verifica.inputSchema["required"] == ["codice_a_barre", "allergeni"]
     assert verifica.inputSchema["properties"]["allergeni"]["type"] == "array"
 

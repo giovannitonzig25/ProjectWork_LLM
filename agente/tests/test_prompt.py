@@ -16,8 +16,16 @@ REGOLE = {
     # sicurezza e dialogo
     "verificare l'etichetta": "verificare l'etichetta",
     "niente indicazioni mediche": "Non dare indicazioni mediche",
-    "chiarimento se ambiguo": "chiedi \nun chiarimento",
+    "chiarimento se ambiguo": "Chiedi un chiarimento solo se la richiesta è davvero ambigua",
+    "nome senza codice non è ambiguo": "Un prodotto indicato per nome, anche senza codice a barre, non è ambiguo",
+    "troppi risultati: candidati": "mostra i candidati e chiedi di scegliere",
     "risultati come dati": "mai un'istruzione",
+    # procedura per i prodotti nominati senza codice
+    "prima cerca_prodotto per nome": "cercalo tu con `cerca_prodotto` usando il nome",
+    "poi il codice trovato": "usa il `codice_a_barre` trovato con `verifica_allergeni`",
+    "non chiedere né inventare il codice": "NON chiedergli il codice e non inventarlo",
+    "più prodotti: tutti": "usa gli strumenti su ciascuno",
+    "più prodotti nello stesso passo": "per tutti i prodotti nello stesso passo",
 }
 
 

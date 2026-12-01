@@ -13,9 +13,9 @@ Riferimenti:
 
 | Passo | Change OpenSpec | Branch | Stato |
 |---|---|---|---|
-| 1. Catalogo prodotti e server MCP `prodotti` | `catalogo-e-mcp-prodotti` | `feature/agente-catalogo` | ✅ fatto (19/21 task, vedi [cosa manca](#cosa-manca-del-passo-1)) |
-| 2. Grafo dell'agente (LangGraph, router, system prompt, controlli) | `grafo-agente` | `feature/agente-grafo` | ✅ fatto, provato con il modello reale (Gemma 4 E4B, 7/7 casi) e unito in `feature/agente` |
-| 3. Agente come servizio HTTP e Dockerfile | `api-agente` | — | da iniziare (vedi [Da fare](#da-fare)) |
+| 1. Catalogo prodotti e server MCP `prodotti` | `catalogo-e-mcp-prodotti` | `feature/agente-catalogo` | ✅ fatto (19/21 task, vedi [cosa manca](#cosa-manca-del-passo-1)), archiviato il 01/12 |
+| 2. Grafo dell'agente (LangGraph, router, system prompt, controlli) | `grafo-agente` | `feature/agente-grafo` | ✅ fatto, provato con il modello reale (Gemma 4 E4B, 7/7 casi), unito in `feature/agente` e archiviato il 01/12 |
+| 3. Agente come servizio HTTP e Dockerfile | `api-agente` | `feature/agente-api` | da iniziare; decisioni D18 e D19 prese (vedi [Da fare](#da-fare)) |
 
 ---
 
@@ -39,6 +39,8 @@ Ogni decisione riporta la motivazione e le alternative scartate.
 | D12 | Ogni branch di lavoro è **personale**; su `dev` si passa solo a lavoro finito | Organizzazione del gruppo | — |
 | D14 | Una citazione `[id]` che **non compare nei risultati** della ricerca del turno **non viene tolta**: si aggiunge in fondo alla risposta una nota (es. «⚠ La fonte [7.1] non risulta dalla ricerca: verificare») e l'esito va nel log (verificate, sconosciute, ricerche). Le fonti mostrate sotto la risposta includono solo gli id verificati. *Rivista il 30/11: prima la citazione veniva tolta* | Rispetta la Lez. 8 p.19 (l'host "osserva e registra", non corregge il testo) e avvisa comunque l'utente; zero chiamate in più | Solo log (l'utente non è avvisato); togliere la citazione (contrasta con la slide); rimandare la risposta al modello (una chiamata in più) |
 | D15 | Le **informazioni sui prodotti** si riferiscono con nome e codice a barre, senza citazioni `[id]` verificate | I valori arrivano già strutturati dagli strumenti; le citazioni verificate servono per i passaggi dei documenti (Spec §1.1) | Citare anche i prodotti come `[codice]` con lo stesso controllo |
+| D18 | **Catalogo su una macchina nuova** (Spec §6.3): all'avvio il container dell'agente controlla se `catalogo.db` esiste; se manca, lancia lo script di acquisizione e salva il catalogo su un **volume Docker**. Dal secondo avvio il catalogo è già pronto | `docker compose up` funziona senza passi manuali; lo script rispetta già i limiti di Open Food Facts e riprende dopo un'interruzione. Costo: il primo avvio dura alcuni minuti e richiede la rete | Passo manuale nel README prima di `docker compose up`; catalogo in Git (contro la regola del gruppo sui dati scaricati) |
+| D19 | **Tempi**: `TURNO_TIMEOUT=600` s nell'agente (superato, `/chat` risponde con un errore invece di restare appeso); `LLM_TIMEOUT` da 120 a 300 s per singola chiamata al modello; nel contratto 2: una richiesta a `/chat` può durare fino a 10 minuti, il backend usa un timeout ≥ 620 s e l'interfaccia mostra l'attesa | Con E4B un turno dura 100–310 s (D17): serve margine, ma un turno non deve mai bloccare il backend per sempre | Nessun limite sul turno; timeout brevi (i casi combinati fallirebbero) |
 | D13 | Branch a due livelli: `feature/agente` è il branch della parte e contiene solo feature finite; ogni feature ha il suo `feature/agente-<cosa>`, creato da `feature/agente` e riunito lì quando i test passano. Si passa a `dev` da `feature/agente` | La parte ha sempre una versione funzionante; una feature andata male non tocca il resto; un branch per ogni change OpenSpec | Un unico branch per tutta la parte |
 
 ---
@@ -286,6 +288,11 @@ Con circa 200 token di ragionamento a chiamata e da 3 a 5 chiamate per turno, tr
 - **`cerca_linee_guida`**: il formato del risultato è un'ipotesi basata sul contratto 1 (oggetto con lista `passaggi`, ciascuno con `id`). Va confermato quando il Retrieval avrà il suo server; basterà aggiungerlo a `config/mcp_server.json`.
 - ~~**Merge in `feature/agente`**~~ fatto il 01/12/2026, dopo la prova con il modello reale. Era stato rimandato, perché `feature/agente` contiene solo feature finite e provate. Il codice è già committato e pubblicato su `feature/agente-grafo` (01/12/2026); i ritocchi dopo le prove (prompt, ambito, `MAX_PASSI`) saranno piccoli commit sullo stesso branch.
 
+### 01/12/2026: archiviazione dei passi 1 e 2, decisioni per il passo 3
+- **Change archiviati** con `openspec archive`: `openspec/changes/archive/2026-12-01-catalogo-e-mcp-prodotti/` e `.../2026-12-01-grafo-agente/`. I requisiti sono ora nelle spec principali `openspec/specs/` (5 capability: `catalogo-prodotti`, `strumenti-prodotti`, `ciclo-agente`, `controllo-citazioni`, `router-ambito`), validate senza errori.
+- Il passo 1 è stato archiviato con **2 task aperti**, annotati nel suo `tasks.md`: il prodotto "non verificabile" (resta in [Da fare](#da-fare) #7) e il merge su `dev`, che per D13 avviene a fine parte (#12).
+- Prese le decisioni **D18** (catalogo al primo avvio del container) e **D19** (tempi). Si applicano nel change `api-agente`.
+
 ---
 
 ## Da fare
@@ -297,9 +304,9 @@ I **blocchi** raggruppano compiti che toccano gli stessi file: un blocco intero 
 | # | Blocco | Compito | File principali | Responsabile | Stato |
 |---|---|---|---|---|---|
 | 1 | — | Merge di `feature/agente-grafo` in `feature/agente` | — | — | ✅ 01/12/2026 |
-| 2 | — | Archiviare i change OpenSpec `catalogo-e-mcp-prodotti` e `grafo-agente` (`/openspec-archive-change`) | `openspec/` | | |
-| 3 | **A: servizio** | Decidere come arriva il catalogo nel container su una macchina nuova (Spec §6.3) | `docs/contratti.md`, Dockerfile | | |
-| 4 | **A: servizio** | Concordare con l'Applicazione il timeout del backend (un turno con E4B può durare circa 5 min) e scriverlo nel contratto 2 | `docs/contratti.md` | | |
+| 2 | — | Archiviare i change OpenSpec `catalogo-e-mcp-prodotti` e `grafo-agente` (`/openspec-archive-change`) | `openspec/` | Alberto | ✅ 01/12/2026 |
+| 3 | **A: servizio** | Decidere come arriva il catalogo nel container su una macchina nuova (Spec §6.3) | `docs/contratti.md`, Dockerfile | Alberto | deciso (D18), da realizzare in `api-agente` |
+| 4 | **A: servizio** | Concordare con l'Applicazione il timeout del backend (un turno con E4B può durare circa 5 min) e scriverlo nel contratto 2 | `docs/contratti.md` | Alberto | deciso (D19), da scrivere nel contratto 2 in `api-agente` |
 | 5 | **A: servizio** | Change `api-agente`: FastAPI `POST /chat` (contratto 2) e `GET /health`, sessioni MCP aperte all'avvio, test con grafo simulato | `agente/api/` (nuovo) | | |
 | 6 | **A: servizio** | Dockerfile dell'agente (`LLM_BASE_URL` verso `host.docker.internal`) | `agente/Dockerfile` (nuovo) | | |
 | 7 | **B: strumenti e prove** | Aggiungere al catalogo un prodotto reale con allergeni "non verificabili" | `agente/catalogo/codici_extra.txt` | | |

@@ -35,7 +35,7 @@
 - [x] 5.2 Aggiornare il **contratto 2** in `docs/contratti.md` con il formato concreto di ingresso (`messaggi` con `ruolo` e `contenuto`) e uscita (`risposta`, `fonti`, `strumenti`, `errore` con `codice` e `messaggio`), con un esempio preso dall'output reale del test di turno completo; stato "proposta"
 - [x] 5.3 Aggiornare `agente/README.md` (struttura di `grafo/` e `config/`, variabili del modello, comando di prova, comportamento senza modello) e la sezione "Comandi" di `CLAUDE.md`; verificare i comandi così come scritti
 - [x] 5.4 Eseguire l'intera suite con `python -m pytest` da `agente/` senza LM Studio né rete e verificare che passi
-- [ ] 5.5 Aggiornare `docs/agente.md` (passo 2 completato, decisioni emerse in implementazione, cosa manca), commit su `feature/agente-grafo`, merge in `feature/agente` e push, previa conferma dell'utente
+- [x] 5.5 Aggiornare `docs/agente.md` (passo 2 completato, decisioni emerse in implementazione, cosa manca), commit su `feature/agente-grafo`, merge in `feature/agente` e push, previa conferma dell'utente
 
 ## Workflow follow-up
 

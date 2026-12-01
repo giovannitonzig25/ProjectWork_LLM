@@ -30,14 +30,14 @@
 - [x] 5.2 Implementare il download per categoria (D3), la conversione dei campi Open Food Facts nello schema D2 (valori mancanti → NULL, `allergeni_verificabili` da `states_tags` come in D5), lo scarto dei risultati senza nome o codice, `codici_extra.txt` facoltativo; test con `httpx.MockTransport` e risposte JSON finte
 - [x] 5.3 Implementare il comportamento una tantum (uscita senza richieste se il catalogo è completo, opzione `--aggiorna` senza duplicati) e il riepilogo finale per categoria e allergeni; test dei due scenari e del riepilogo; verificare con `pytest tests/test_acquisizione.py`
 - [x] 5.4 Eseguire **una sola volta** lo script reale (`python -m catalogo.acquisizione` da `agente/`, con `OFF_USER_AGENT` impostato) e verificare dal riepilogo: almeno 50 prodotti, almeno 10 per categoria; rilanciarlo e verificare che termini senza richieste
-- [ ] 5.5 Controllare la copertura per i casi di prova: almeno un biscotto con `en:nuts` in `allergens_tags`, uno con `en:nuts` solo in `traces_tags`, uno senza (verificabile), un prodotto non verificabile, due prodotti dal nome simile; se mancano, aggiungere codici in `codici_extra.txt` e rilanciare con `--aggiorna`; annotare i codici trovati in `agente/README.md` per i casi di prova
+- [ ] 5.5 Controllare la copertura per i casi di prova: almeno un biscotto con `en:nuts` in `allergens_tags`, uno con `en:nuts` solo in `traces_tags`, uno senza (verificabile), un prodotto non verificabile, due prodotti dal nome simile; se mancano, aggiungere codici in `codici_extra.txt` e rilanciare con `--aggiorna`; annotare i codici trovati in `agente/README.md` per i casi di prova — *Aperto al momento dell'archiviazione (01/12/2026): manca solo il prodotto non verificabile, vedi `docs/agente.md` "Da fare" #7.*
 
 ## 6. Documentazione e integrazione
 
 - [x] 6.1 Aggiornare il contratto 3 in `docs/contratti.md` con lo schema del catalogo (D2) e il formato dei risultati di `cerca_prodotto` e `verifica_allergeni` (D8); verificare che lo stato passi a "proposta" e avvisare il gruppo
 - [x] 6.2 Scrivere `agente/README.md` con: prerequisiti, variabili d'ambiente, comando di acquisizione del catalogo, comando di avvio del server MCP, comando dei test; verificare eseguendo i comandi così come scritti
 - [x] 6.3 Aggiornare la sezione "Agente e strumenti" e la sezione "Comandi" di `CLAUDE.md` con le decisioni prese (SQLite nel container dell'agente, script di acquisizione in `agente/`) e verificare che non restino in "Ancora da decidere"
-- [ ] 6.4 Eseguire l'intera suite con `pytest` da `agente/` e verificare che passi senza accesso alla rete; fare commit con Conventional Commits e merge su `dev`
+- [ ] 6.4 Eseguire l'intera suite con `pytest` da `agente/` e verificare che passi senza accesso alla rete; fare commit con Conventional Commits e merge su `dev` — *Test e commit fatti; il merge su `dev` avviene a fine parte (D13), vedi `docs/agente.md` "Da fare" #12.*
 
 ## Workflow follow-up
 

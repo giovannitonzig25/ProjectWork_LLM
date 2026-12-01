@@ -45,6 +45,7 @@ class FintoOFF:
         self.richieste: list[tuple[float, httpx.Request]] = []
         self.errori_iniziali = errori_iniziali
         self.stato_errore = stato_errore
+        self.prodotti: dict[str, dict] = {}  # risposte dell'endpoint "prodotto" per codice
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.richieste.append((self.orologio(), request))
@@ -57,6 +58,9 @@ class FintoOFF:
             base = 8000000000000 + list(acquisizione.CATEGORIE_OFF.values()).index(categoria) * 1000
             prodotti = [_prodotto_off(str(base + i), f"{categoria} {i}") for i in range(15)] if pagina == 1 else []
             return httpx.Response(200, json={"count": len(prodotti), "page": pagina, "products": prodotti})
+        codice = request.url.path.rsplit("/", 1)[-1]
+        if codice in self.prodotti:
+            return httpx.Response(200, json={"code": codice, "status": 1, "product": self.prodotti[codice]})
         return httpx.Response(200, json={"code": "0", "status": 0, "status_verbose": "product not found"})
 
     def http(self):
@@ -228,3 +232,41 @@ def test_codici_extra_e_prodotto_inesistente(ambiente, capsys):
     _lancia(orologio, finto)
     assert any(r.url.path == "/api/v2/product/8009999999999" for _, r in finto.richieste)
     assert "8009999999999: non trovato" in capsys.readouterr().err
+
+
+def test_catalogo_completo_scarica_solo_i_codici_extra_mancanti(ambiente, capsys):
+    orologio = OrologioFinto()
+    _lancia(orologio, FintoOFF(orologio))
+    prima = {p["codice_a_barre"]: p for p in db.per_categoria(db.apri_in_lettura())}
+    (ambiente / "codici_extra.txt").write_text("8007777777777 cereali\n", encoding="utf-8")
+    secondo = FintoOFF(orologio)
+    secondo.prodotti["8007777777777"] = _prodotto_off("8007777777777", "Cereali da completare",
+                                                      completati=False, allergens_tags=[])
+    assert _lancia(orologio, secondo) == 0
+    percorsi = [r.url.path for _, r in secondo.richieste]
+    assert percorsi == ["/api/v2/product/8007777777777"]  # una richiesta, nessuna ricerca
+    conn = db.apri_in_lettura()
+    nuovo = db.per_codice(conn, "8007777777777")
+    assert not nuovo["allergeni_verificabili"]
+    dopo = {p["codice_a_barre"]: p for p in db.per_categoria(conn)}
+    assert len(dopo) == 61 and all(dopo[c] == p for c, p in prima.items())  # resto invariato
+    assert "non verificabili: 1" in capsys.readouterr().out
+
+
+def test_catalogo_completo_con_codici_extra_presenti_nessuna_richiesta(ambiente, capsys):
+    (ambiente / "codici_extra.txt").write_text("8000000000001 biscotti\n", encoding="utf-8")
+    orologio = OrologioFinto()
+    _lancia(orologio, FintoOFF(orologio))  # il codice è tra quelli della ricerca dei biscotti
+    secondo = FintoOFF(orologio)
+    assert _lancia(orologio, secondo) == 0
+    assert secondo.richieste == []
+    assert "già presente" in capsys.readouterr().out
+
+
+def test_codici_extra_con_categoria_non_valida(ambiente, capsys):
+    (ambiente / "codici_extra.txt").write_text("8000000000001 pasta\n", encoding="utf-8")
+    orologio = OrologioFinto()
+    finto = FintoOFF(orologio)
+    assert _lancia(orologio, finto) == 1
+    assert finto.richieste == []
+    assert "pasta" in capsys.readouterr().err

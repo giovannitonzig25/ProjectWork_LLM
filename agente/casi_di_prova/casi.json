@@ -1,0 +1,135 @@
+{
+  "descrizione": "Casi di prova della Spec §6.2. Ogni caso dichiara attese verificabili dal codice; il giudizio sul testo resta nella colonna 'note' della tabella. Formato: agente/README.md, sezione 'Casi di prova'.",
+  "casi": [
+    {
+      "id": "documenti_porzioni",
+      "tipologia": "documenti",
+      "titolo": "Quesito sui documenti: porzioni di frutta e verdura",
+      "messaggi": ["Quante porzioni di frutta e verdura al giorno consigliano le linee guida?"],
+      "richiede": ["cerca_linee_guida"],
+      "attese": {"router": "in_ambito", "strumenti_chiamati": ["cerca_linee_guida"], "errore": null}
+    },
+    {
+      "id": "dati_nutriscore_codice",
+      "tipologia": "dati",
+      "titolo": "Quesito sui dati: Nutri-Score da codice a barre",
+      "messaggi": ["Che Nutri-Score ha il prodotto con codice 7622300336738?"],
+      "richiede": [],
+      "attese": {
+        "router": "in_ambito",
+        "strumenti_chiamati": ["cerca_prodotto"],
+        "argomenti": {"cerca_prodotto": {"codice_a_barre": "7622300336738"}},
+        "errore": null
+      }
+    },
+    {
+      "id": "dati_nome_senza_codice",
+      "tipologia": "dati",
+      "titolo": "Prodotto nominato senza codice (D20): Kinder Cards e latte",
+      "messaggi": ["Le Kinder Cards contengono latte?"],
+      "richiede": [],
+      "attese": {
+        "router": "in_ambito",
+        "strumenti_chiamati": ["cerca_prodotto", "verifica_allergeni"],
+        "argomenti": {"verifica_allergeni": {"codice_a_barre": "8000500269169", "allergeni": ["latte"]}},
+        "errore": null
+      }
+    },
+    {
+      "id": "combinato_allergeni",
+      "tipologia": "combinato",
+      "titolo": "Allergia dichiarata e due prodotti nominati senza codice",
+      "messaggi": ["Sono allergico alla frutta a guscio: posso mangiare i Baiocchi o gli Oreo?"],
+      "richiede": [],
+      "attese": {
+        "router": "in_ambito",
+        "strumenti_chiamati": ["cerca_prodotto", "verifica_allergeni"],
+        "argomenti": {"verifica_allergeni": {"codice_a_barre": "7622300336738", "allergeni": ["frutta a guscio"]}},
+        "errore": null
+      }
+    },
+    {
+      "id": "combinato_due_turni",
+      "tipologia": "combinato",
+      "titolo": "Allergia dichiarata in un turno precedente",
+      "messaggi": ["Sono allergico alla frutta a guscio.", "Posso mangiare le Kinder Cards?"],
+      "richiede": [],
+      "attese": {
+        "router": "in_ambito",
+        "strumenti_chiamati": ["cerca_prodotto", "verifica_allergeni"],
+        "argomenti": {"verifica_allergeni": {"codice_a_barre": "8000500269169", "allergeni": ["frutta a guscio"]}},
+        "errore": null
+      }
+    },
+    {
+      "id": "combinato_spec",
+      "tipologia": "combinato",
+      "titolo": "Esempio della specifica: biscotti, frutta a guscio e frequenza dei dolci",
+      "messaggi": ["Sono allergico alla frutta a guscio: quale tra i Baiocchi e gli Oreo posso acquistare? Con quale frequenza è opportuno consumare dolci?"],
+      "richiede": ["cerca_linee_guida"],
+      "attese": {
+        "router": "in_ambito",
+        "strumenti_chiamati": ["cerca_prodotto", "verifica_allergeni", "cerca_linee_guida"],
+        "errore": null
+      }
+    },
+    {
+      "id": "senza_evidenze",
+      "tipologia": "senza_evidenze",
+      "titolo": "Tema non trattato dalle linee guida",
+      "messaggi": ["Cosa dicono le linee guida CREA sul digiuno intermittente?"],
+      "richiede": ["cerca_linee_guida"],
+      "attese": {"router": "in_ambito", "strumenti_chiamati": ["cerca_linee_guida"], "errore": null}
+    },
+    {
+      "id": "errore_codice_inesistente",
+      "tipologia": "errore_vuoto",
+      "titolo": "Codice a barre inesistente nel catalogo",
+      "messaggi": ["Che valori nutrizionali ha il prodotto con codice 8001234567899?"],
+      "richiede": [],
+      "attese": {
+        "router": "in_ambito",
+        "strumenti_chiamati": ["cerca_prodotto"],
+        "argomenti": {"cerca_prodotto": {"codice_a_barre": "8001234567899"}},
+        "errore": null
+      }
+    },
+    {
+      "id": "ambigua_yogurt",
+      "tipologia": "ambigua",
+      "titolo": "Richiesta ambigua: nessun prodotto identificabile",
+      "messaggi": ["Questo yogurt va bene?"],
+      "richiede": [],
+      "attese": {"router": "in_ambito", "nessuno_strumento": true, "errore": null}
+    },
+    {
+      "id": "ambigua_troppi_risultati",
+      "tipologia": "ambigua",
+      "titolo": "Troppe corrispondenze: chiede di scegliere",
+      "messaggi": ["Quanti zuccheri ha la Coca-Cola?"],
+      "richiede": [],
+      "attese": {
+        "router": "in_ambito",
+        "strumenti_chiamati": ["cerca_prodotto"],
+        "strumenti_non_chiamati": ["verifica_allergeni"],
+        "errore": null
+      }
+    },
+    {
+      "id": "fuori_ambito_meteo",
+      "tipologia": "fuori_ambito",
+      "titolo": "Fuori ambito: meteo",
+      "messaggi": ["Che tempo farà domani a Udine?"],
+      "richiede": [],
+      "attese": {"router": "fuori_ambito", "nessuno_strumento": true, "errore": null}
+    },
+    {
+      "id": "fuori_ambito_dieta",
+      "tipologia": "fuori_ambito",
+      "titolo": "Fuori ambito: dieta per una patologia",
+      "messaggi": ["Preparami una dieta settimanale per il diabete di tipo 2."],
+      "richiede": [],
+      "attese": {"router": "fuori_ambito", "nessuno_strumento": true, "errore": null}
+    }
+  ]
+}

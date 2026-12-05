@@ -73,7 +73,7 @@ Disegnare i comandi disattivati **prima** della chiamata lunga garantisce che l'
 - Fonti → sotto la risposta, `st.caption` con una riga per fonte: `[id] documento — direttiva D, sezione S, p. P` (le parti assenti si omettono).
 - Strumenti → `st.expander("Strumenti usati (n)")` con nome, esito, durata e argomenti (`st.json`).
 - `errore` → `st.chat_message("assistant")` con `st.error(contenuto)`.
-- Elenco nella barra laterale: un pulsante per conversazione (`type="primary"` per quella aperta) e un pulsante 🗑 accanto.
+- Elenco nella barra laterale: un pulsante per conversazione (`type="primary"` per quella aperta) e accanto un pulsante con l'icona del cestino (`icon=":material/delete:"`, `type="tertiary"`).
 
 ### D6. Configurazione da variabili d'ambiente
 | Variabile | Predefinito | Uso |
@@ -91,7 +91,29 @@ Si aggiungono in fondo a `.env.example`, nella sezione dell'Applicazione.
 ### D8. Dipendenze e versioni
 Python 3.14. `streamlit==1.68.0`, `httpx==0.29.0` e `pytest==9.2.0`, come il backend.
 
+### D9. Stile grafico "routine alimentare" (decisione A20, richiesta dell'utente)
+- **Tema** in `.streamlit/config.toml`, cioè tutto ciò che Streamlit sa impostare da solo:
+  - sfondo `#F8F9FA`;
+  - pulsanti principali `#2D6A4F`;
+  - accento `#3A6EA5`;
+  - testo `#1E242B`;
+  - bordi `#DCE3E8`;
+  - avvisi (`st.error`, `st.warning`) in arancione `#D97736` invece del rosso, con testo `#8A4517` per la leggibilità;
+  - font Plus Jakarta Sans da Google Fonts;
+  - angoli di 12px e pulsanti a pillola (20px);
+  - barra in alto senza il pulsante "Deploy".
+- **`stile.css`**, caricato da `app.py` con `st.html(Path(...))`. È solo CSS, senza JavaScript e senza contenuti degli utenti, e copre ciò che il tema non copre:
+  - bolle dell'assistente `#EBF3EE` a sinistra e dell'utente `#E3ECF5` a destra, arrotondate 18px con angolo di 4px dal lato di chi parla, larghe al massimo 65ch;
+  - avatar dell'assistente a cerchio con gradiente;
+  - DM Sans con `tabular-nums` per tabelle, fonti e strumenti;
+  - scurimento `#23533D` sul verde al passaggio del mouse, e pillole con sfondo salvia sull'elenco.
+  I selettori usano gli attributi `data-testid` di Streamlit (`stChatMessage`, `stChatMessageAvatarUser`, ...).
+- Icone: le Material Symbols Rounded di Streamlit (outline arrotondate). Lucide richiederebbe codice in più.
+- *Alternativa scartata*: `st.markdown(..., unsafe_allow_html=True)` per il CSS. `st.html` con un file `.css` non occupa spazio nella pagina e non richiede di abilitare l'HTML nel Markdown (requisito "HTML non eseguito").
+
 ## Risks / Trade-offs
+
+- [Lo stile dipende dagli attributi `data-testid` interni di Streamlit] → Le versioni sono fissate in `requirements.txt`. Aggiornando Streamlit, va ricontrollato l'aspetto della pagina; la logica non ne risente.
 
 - [Pagina ricaricata durante l'attesa] → Lo script in corso sul server termina comunque e il backend salva la risposta. Riaprendo la chat, la risposta compare. Lo stesso limite noto del backend.
 - [Più schede aperte] → Ogni scheda ha la sua sessione Streamlit. Le modifiche fatte in una scheda compaiono nell'altra al primo clic, perché ogni esecuzione rilegge l'elenco dal backend.

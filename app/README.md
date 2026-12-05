@@ -20,6 +20,8 @@ Formati: `docs/contratti.md`, contratto 2 (backend → agente). Il contratto ver
 | `frontend/backend.py` | `ClienteBackend`: le cinque chiamate al backend, errori → `ErroreBackend` con messaggio in italiano |
 | `frontend/configurazione.py` | lettura delle variabili d'ambiente |
 | `frontend/tests/` | test senza browser e senza backend (`finti.py`: backend finto; pagina con `AppTest`) |
+| `frontend/.streamlit/config.toml` | configurazione di Streamlit: tema (colori, font, angoli), niente email al primo avvio, niente statistiche d'uso |
+| `frontend/stile.css` | stile che il tema non copre: bolle della chat, avatar, numeri, pulsanti |
 
 ## API
 | Operazione | Endpoint | Risposta |
@@ -37,11 +39,12 @@ Formati: `docs/contratti.md`, contratto 2 (backend → agente). Il contratto ver
 - Il titolo diventa l'inizio del primo messaggio dell'utente (al massimo 50 caratteri, poi "…").
 
 ## Frontend
-- **Barra laterale**: "+ Nuova conversazione", elenco dalla più recente con la conversazione aperta evidenziata, 🗑 per eliminarne una.
-- **Conversazione**: messaggi dell'utente e dell'agente con icone diverse; risposte in Markdown (l'HTML non viene eseguito); fonti sotto la risposta; riquadro espandibile "Strumenti usati"; messaggi di errore in rosso.
+- **Barra laterale**: pulsante "Nuova conversazione", elenco dalla più recente con la conversazione aperta evidenziata, icona del cestino per eliminarne una.
+- **Conversazione**: messaggi dell'agente in bolle verde salvia a sinistra, dell'utente in bolle blu ardesia a destra; risposte in Markdown (l'HTML non viene eseguito); fonti sotto la risposta; riquadro espandibile "Strumenti usati"; messaggi di errore in arancione.
 - **Invio** con il tasto Invio. Se nessuna conversazione è aperta, il primo messaggio ne crea una.
 - **Attesa**: fino alla risposta (anche minuti) la domanda resta visibile con uno spinner e **tutti i comandi sono disattivati**.
-- **Backend o database spenti**: avviso rosso con il messaggio in italiano; la pagina resta utilizzabile.
+- **Backend o database spenti**: avviso arancione con il messaggio in italiano; la pagina resta utilizzabile.
+- **Stile**: colori, font (Plus Jakarta Sans; numeri in DM Sans con cifre allineate) e angoli nel tema di `.streamlit/config.toml`; bolle, avatar e pulsanti in `stile.css`, caricato da `app.py` con `st.html` (solo CSS). Le modifiche al tema richiedono il riavvio di `streamlit run`.
 - Streamlit riesegue `app.py` dall'inizio a ogni clic: lo stato (conversazione aperta, domanda in attesa) sta in `st.session_state`. La chiamata lunga al backend la fa il server Streamlit, non il browser, quindi non ci sono timeout del browser.
 
 ## Prerequisiti

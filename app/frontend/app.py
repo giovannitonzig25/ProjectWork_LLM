@@ -11,6 +11,8 @@ Attesa bloccante (design D3): premendo Invio, la funzione `invia` salva la doman
 domanda e lo spinner, chiama il backend (fino a qualche minuto) e poi riparte con st.rerun().
 """
 
+from pathlib import Path
+
 import streamlit as st
 
 import configurazione
@@ -21,6 +23,7 @@ BENVENUTO = ("Scrivi una domanda per iniziare una nuova conversazione, oppure sc
              "nella barra a sinistra.")
 
 st.set_page_config(page_title="Assistente spesa e alimentazione", page_icon="🛒", layout="wide")
+st.html(Path(__file__).with_name("stile.css"))  # bolle, avatar e numeri (colori e font: config.toml)
 
 stato = st.session_state
 if "cliente" not in stato:  # nei test c'è già un backend finto
@@ -109,8 +112,8 @@ if stato.avviso:
 
 with st.sidebar:
     st.header("Conversazioni")
-    st.button("+ Nuova conversazione", key="nuova", on_click=nuova_conversazione,
-              disabled=bloccato, width="stretch")
+    st.button("Nuova conversazione", key="nuova", icon=":material/add:", type="primary",
+              on_click=nuova_conversazione, disabled=bloccato, width="stretch")
     try:
         conversazioni = backend.elenca()
     except ErroreBackend as errore:
@@ -122,8 +125,9 @@ with st.sidebar:
         colonna_titolo.button(conversazione["titolo"], key=f"apri-{cid}", on_click=apri, args=(cid,),
                               type="primary" if cid == stato.chat_aperta else "secondary",
                               disabled=bloccato, width="stretch")
-        colonna_elimina.button("🗑", key=f"elimina-{cid}", on_click=elimina, args=(cid,),
-                               help="Elimina la conversazione", disabled=bloccato)
+        colonna_elimina.button("", icon=":material/delete:", type="tertiary", key=f"elimina-{cid}",
+                               on_click=elimina, args=(cid,), help="Elimina la conversazione",
+                               disabled=bloccato)
 
 # --- conversazione aperta -------------------------------------------------------------------
 

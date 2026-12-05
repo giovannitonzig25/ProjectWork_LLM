@@ -8,3 +8,34 @@ headless = true
 [browser]
 # nessuna statistica d'uso inviata a Streamlit
 gatherUsageStats = false
+
+[client]
+# barra in alto senza il pulsante "Deploy" e il menu per sviluppatori
+toolbarMode = "minimal"
+
+# Tema per un assistente sulla routine alimentare. Le regole che il tema non copre
+# (bolle della chat, avatar, numeri) sono in stile.css.
+[theme]
+base = "light"
+primaryColor = "#2D6A4F"             # pulsanti principali, spinner, elementi attivi
+backgroundColor = "#F8F9FA"          # sfondo dell'app
+secondaryBackgroundColor = "#FFFFFF" # campo di testo e superfici secondarie
+textColor = "#1E242B"                # testo principale
+borderColor = "#DCE3E8"              # bordi sottili
+linkColor = "#3A6EA5"
+blueColor = "#3A6EA5"                # accenti secondari
+greenColor = "#2D6A4F"
+# avvisi in arancione invece del rosso puro (st.error e st.warning)
+redColor = "#D97736"
+redBackgroundColor = "#FBEFE6"
+redTextColor = "#8A4517"
+yellowColor = "#D97736"
+yellowBackgroundColor = "#FBEFE6"
+yellowTextColor = "#8A4517"
+font = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+headingFont = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+baseRadius = "12px"
+buttonRadius = "20px"                # pulsanti a pillola
+
+[theme.sidebar]
+backgroundColor = "#FFFFFF"

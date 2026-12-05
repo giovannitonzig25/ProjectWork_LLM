@@ -1,0 +1,123 @@
+/* Stile della chat: ciò che il tema di .streamlit/config.toml non copre.
+   Caricato da app.py con st.html (solo CSS: nessun JavaScript, nessun contenuto degli utenti). */
+
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;700&display=swap");
+
+:root {
+  --sfondo: #F8F9FA;
+  --bolla-bot: #EBF3EE;        /* verde salvia tenue */
+  --bolla-utente: #E3ECF5;     /* blu ardesia tenue */
+  --cta: #2D6A4F;
+  --cta-hover: #23533D;
+  --accento: #3A6EA5;
+  --testo: #1E242B;
+  --testo-secondario: #5A6572;
+  --avviso: #D97736;
+  --bordo: #DCE3E8;
+}
+
+/* --- bolle della chat ------------------------------------------------------------------- */
+
+[data-testid="stChatMessage"] {
+  background: transparent;
+  padding: 0.25rem 0;
+  gap: 0.6rem;
+  align-items: flex-start;
+}
+
+[data-testid="stChatMessageContent"] {
+  flex: 0 1 auto;
+  width: fit-content;
+  max-width: 65ch;
+  padding: 0.7rem 1rem;
+  border-radius: 18px;
+  color: var(--testo);
+}
+
+/* assistente: a sinistra, angolo acuto in alto a sinistra (dal lato dell'avatar) */
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) [data-testid="stChatMessageContent"] {
+  background: var(--bolla-bot);
+  border-top-left-radius: 4px;
+}
+
+/* utente: a destra, angolo acuto in alto a destra */
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
+  flex-direction: row-reverse;
+}
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
+  background: var(--bolla-utente);
+  border-top-right-radius: 4px;
+}
+
+/* --- avatar -------------------------------------------------------------------------------- */
+
+/* assistente: cerchio astratto con gradiente morbido, senza icona */
+[data-testid="stChatMessageAvatarAssistant"] {
+  background: linear-gradient(135deg, var(--bolla-bot), var(--bolla-utente));
+  border: 1px solid var(--bordo);
+  border-radius: 50%;
+}
+[data-testid="stChatMessageAvatarAssistant"] > * {
+  display: none;  /* l'icona predefinita (carattere del font delle icone) */
+}
+
+/* utente: cerchio con l'accento secondario */
+[data-testid="stChatMessageAvatarUser"] {
+  background: var(--accento);
+  border-radius: 50%;
+}
+
+/* --- testo secondario e numeri ----------------------------------------------------------- */
+
+/* fonti sotto la risposta */
+[data-testid="stCaptionContainer"] {
+  color: var(--testo-secondario);
+}
+
+/* numeri e dati nutrizionali: tabelle, fonti (pagine), strumenti (durate), argomenti */
+[data-testid="stMarkdownContainer"] table,
+[data-testid="stCaptionContainer"],
+[data-testid="stExpander"] [data-testid="stMarkdownContainer"],
+[data-testid="stJson"] {
+  font-family: "DM Sans", "Plus Jakarta Sans", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+[data-testid="stMarkdownContainer"] th {
+  font-weight: 700;
+}
+[data-testid="stMarkdownContainer"] td {
+  font-weight: 500;
+}
+
+/* --- pulsanti ------------------------------------------------------------------------------- */
+
+/* principali: verde, più scuro al passaggio del mouse */
+[data-testid="stBaseButton-primary"]:hover {
+  background-color: var(--cta-hover);
+  border-color: var(--cta-hover);
+}
+
+/* secondari (elenco delle chat, eliminazione): pillola con bordo sottile, salvia al passaggio */
+[data-testid="stBaseButton-secondary"] {
+  border: 1px solid var(--bordo);
+  background: #FFFFFF;
+  color: var(--testo);
+}
+[data-testid="stBaseButton-secondary"]:hover {
+  background: var(--bolla-bot);
+  border-color: var(--bordo);
+  color: var(--cta);
+}
+
+/* eliminazione: solo l'icona, grigia; arancione (avviso) al passaggio del mouse */
+[data-testid="stBaseButton-tertiary"] {
+  color: var(--testo-secondario);
+}
+[data-testid="stBaseButton-tertiary"]:hover {
+  color: var(--avviso);
+}
+
+/* icone Material (outline arrotondate) con tratto più leggero */
+[data-testid="stIconMaterial"] {
+  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 20;
+}

@@ -154,7 +154,8 @@ In presentazione si espongono i limiti riscontrati, con riferimento ai casi di p
   ```
 - Ogni `feature/<parte>-<cosa>` nasce da `feature/<parte>`, dura poco e torna nella parte con una **pull request** quando i test passano.
 - La parte si aggiorna spesso da `dev` (`git merge origin/dev`), per accorgersi presto delle modifiche degli altri.
-- La parte va su `dev` con una pull request **a ogni traguardo stabile**, non solo alla fine: su `dev` si verifica che il lavoro si integri con quello dei colleghi.
+- La parte va su `dev` con una pull request **quando è finita e provata**: su `dev` si verifica che il lavoro si integri con quello dei colleghi.
+- Per non scoprire i problemi solo alla fine: prove di merge in locale con i branch dei colleghi (`git merge --no-commit --no-ff origin/feature/<parte>`, poi `git merge --abort`) e avviso al gruppo prima di cambiare un contratto.
 - Le modifiche comuni (`CLAUDE.md` parte comune, `docs/contratti.md`, file in root) vanno su `dev` con un branch e una PR dedicati, avvisando il gruppo.
 - Su `main` si fa il merge di `dev` solo quando tutto funziona, cioè quando `docker compose up` avvia il sistema completo.
 - Messaggi di commit nello stile **Conventional Commits** (Lez. 7, 8), un commit per ogni incremento verificato.

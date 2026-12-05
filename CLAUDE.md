@@ -180,6 +180,10 @@ Da completare quando esistono `docker-compose.yml`, gli script e i test. Servono
 - test;
 - esecuzione dei casi di prova.
 
+Backend dell'Applicazione, dalla cartella `app/backend/` (dettagli in `app/README.md`):
+- avvio locale: `uvicorn api:crea_app --factory --port 8080`, con `DATABASE_URL` impostata (e `AGENTE_URL` se l'agente non è su `http://agente:8000`);
+- test senza servizi: `python -m pytest`; anche su PostgreSQL reale con `TEST_DATABASE_URL` impostata (database usa e getta: i test cancellano le tabelle).
+
 ---
 
 # SEZIONI PER PARTE
@@ -320,10 +324,15 @@ Una pagina con due aree: **a sinistra l'elenco delle conversazioni, a destra la 
 - Streaming della risposta, lungo tutta la catena fino al browser, ad es. con Server-Sent Events.
 - Ridenominazione ed eliminazione delle conversazioni.
 
+### Decisioni prese (change `backend-chat`)
+- **Backend tutto sincrono** (endpoint `def`, psycopg e httpx sincroni), codice in `app/backend/`. L'invio di un messaggio è una sola richiesta che dura quanto il turno dell'agente (fino a ~10 min); timeout verso l'agente `AGENTE_TIMEOUT` = 620 s.
+- **Schema**: tabelle `conversazioni` e `messaggi`; fonti e strumenti in colonne `jsonb`, salvati come arrivano dall'agente; eliminazione a cascata.
+- **Errori dell'agente salvati come messaggi** con ruolo `errore` (invio sempre HTTP 201); esclusi dalla cronologia inviata all'agente.
+- **Titolo**: i primi 50 caratteri del primo messaggio dell'utente, senza modello.
+- Endpoint: `POST/GET /conversazioni`, `GET/DELETE /conversazioni/{id}`, `POST /conversazioni/{id}/messaggi` (vedi `app/README.md` e `/docs`).
+
 ### Ancora da decidere
 - Tecnologia del frontend.
-- Schema delle tabelle, in particolare come si salvano fonti e strumenti di ogni risposta.
-- Come si genera il titolo della conversazione.
 
 ---
 

@@ -47,8 +47,11 @@ POST /conversazioni/{id}/messaggi
 La connessione al database si apre e si chiude in ogni passo: l'attesa di minuti avviene senza connessioni aperte.
 *Alternativa scartata*: invio asincrono con polling, cioè uno stato "in elaborazione", un task in background e richieste ripetute del frontend. Funziona anche se si ricarica la pagina, ma ha più parti in movimento e la Spec non lo chiede.
 
-### D3. Accesso al database: SQL diretto con psycopg 3, async, una connessione per operazione (decisione A9)
-Ogni metodo di `Archivio` apre una `psycopg.AsyncConnection`, esegue una o due query con parametri (`%s`, mai testo concatenato) e chiude. Le righe tornano come dizionari (`dict_row`). Le colonne `jsonb` si scrivono con `psycopg.types.json.Jsonb`.
+### D3. Accesso al database: SQL diretto con psycopg 3, sincrono, una connessione per operazione (decisione A9)
+Ogni metodo di `Archivio` apre una connessione `psycopg.connect`, esegue una o due query con parametri (`%s`, mai testo concatenato) e chiude. Le righe tornano come dizionari (`dict_row`). Le colonne `jsonb` si scrivono con `psycopg.types.json.Jsonb`.
+
+**Backend tutto sincrono**: endpoint `def`, psycopg e `httpx.Client` sincroni. FastAPI esegue le funzioni `def` in un gruppo di thread, quindi un'attesa di minuti per l'agente occupa un solo thread e le altre richieste (elenco, lettura) restano servite. È la forma più semplice da leggere e spiegare, e funziona uguale su ogni sistema.
+*Alternativa scartata*: endpoint `async` con `psycopg.AsyncConnection`. Su Windows psycopg asincrono non funziona con il ciclo di eventi predefinito (`ProactorEventLoop`), verificato il 05/12. Avrebbe richiesto una correzione per test e avvio locali, senza vantaggi per un prototipo con pochi utenti. In Docker funzionerebbero entrambi.
 *Alternative scartate*: SQLAlchemy, una libreria in più da spiegare e con differenze se testata su SQLite (jsonb, date); un pool di connessioni (`psycopg_pool`), non necessario con un solo utente alla volta.
 
 ### D4. Schema (decisione A6)
@@ -111,7 +114,7 @@ Si aggiungono a `.env.example` con un commento. Se `DATABASE_URL` manca, all'avv
 Una riga per ogni invio, con l'id della conversazione, l'esito (`ok` o il codice di errore) e la durata in ms. Il contenuto dei messaggi non compare nel log, come nell'agente.
 
 ### D10. Dipendenze e versioni (decisione A10)
-Python 3.14. Stesse versioni della parte Agente: `fastapi==0.165.0`, `uvicorn==0.55.0`, `httpx==0.29.0`, `pytest==9.2.0`. In più `psycopg[binary]`, con la versione esatta fissata in `requirements.txt` al momento dell'installazione (l'ultima 3.x compatibile con Python 3.14).
+Python 3.14 nell'immagine Docker (tappa 3), come l'agente; in locale funziona anche Python 3.13, perché il codice non usa funzioni specifiche della 3.14. Stesse versioni della parte Agente: `fastapi==0.165.0`, `uvicorn==0.55.0`, `httpx==0.29.0`, `pytest==9.2.0`. In più `psycopg[binary]`, con la versione esatta fissata in `requirements.txt` al momento dell'installazione (l'ultima 3.x compatibile con Python 3.14).
 
 ### D11. Contratto 2 confermato
 Il backend usa il contratto 2 così com'è. Si avvisa Alberto, che può passarlo da "proposta" a "concordato" in `docs/contratti.md` con la sua procedura (merge su `dev`).

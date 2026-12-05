@@ -1,0 +1,10 @@
+# Configurazione di Streamlit per il frontend (letta lanciando "streamlit run app.py" da questa cartella)
+
+[server]
+# niente domanda dell'email al primo avvio e nessuna apertura automatica del browser
+# (necessario anche nel container): la pagina è su http://localhost:8501
+headless = true
+
+[browser]
+# nessuna statistica d'uso inviata a Streamlit
+gatherUsageStats = false

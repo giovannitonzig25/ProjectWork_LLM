@@ -26,7 +26,7 @@
 ## 5. Verifica d'integrazione
 
 - [x] 5.1 Avviare in locale PostgreSQL (Docker), il backend e il frontend, e con `AppTest` puntato al backend vero verificare il giro completo: nuova conversazione, invio con l'agente spento (messaggio di errore nella chat), rilettura, eliminazione
-- [ ] 5.2 Prova manuale nel browser da parte dell'utente: aspetto delle due colonne, Markdown, tasto Invio, comandi disattivati durante l'attesa, avviso con il backend spento
+- [x] 5.2 Prova manuale nel browser da parte dell'utente: aspetto delle due colonne, Markdown, tasto Invio, comandi disattivati durante l'attesa, avviso con il backend spento
 
 ## Workflow follow-up
 

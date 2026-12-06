@@ -59,7 +59,9 @@ DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/$
 AGENTE_URL: http://agente:8000
 BACKEND_URL: http://backend:8000
 LLM_BASE_URL: http://host.docker.internal:1234/v1     # blocco dell'agente
+CATALOGO_DB_PATH: /dati/catalogo.db                   # aggiunta al blocco dell'agente (vedi sotto)
 ```
+**`CATALOGO_DB_PATH` (scoperto nella prova del 06/12).** Il `.env` contiene il percorso per l'avvio in locale (`data/catalogo.db`), che prevale sull'`ENV` del Dockerfile dell'agente (`/dati/catalogo.db`). Il catalogo finiva così nel disco del container e spariva a ogni `docker compose down`. Fissarlo nel compose lo mette sul volume `catalogo_agente`. Va segnalato alla parte Agente, perché il blocco proposto in `agente/README.md` non lo contiene.
 `${POSTGRES_...}` viene sostituito da Docker Compose con i valori del `.env`. In `.env.example` si aggiungono `POSTGRES_USER=chat`, `POSTGRES_PASSWORD=chat` e `POSTGRES_DB=chat`, che vanno bene per un prototipo locale e vanno cambiati se il sistema esce dal PC.
 *Alternativa scartata*: un `.env` diverso per Docker. Sarebbero due file da tenere allineati.
 

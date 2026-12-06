@@ -41,6 +41,9 @@ services:
     env_file: .env
     environment:
       LLM_BASE_URL: http://host.docker.internal:1234/v1
+      # catalogo sul volume: senza questa riga varrebbe il percorso locale del .env
+      # (data/catalogo.db) e il catalogo sparirebbe a ogni "docker compose down"
+      CATALOGO_DB_PATH: /dati/catalogo.db
     extra_hosts:
       - "host.docker.internal:host-gateway"   # necessario su Linux; innocuo su Docker Desktop
     volumes:

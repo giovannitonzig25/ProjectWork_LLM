@@ -13,15 +13,15 @@
 
 ## 3. Prova del sistema completo (branch temporaneo `prova-compose`, design D6)
 
-- [ ] 3.1 Creare il branch locale `prova-compose` unendo `feature/app-compose` e `origin/feature/agente` (conflitto su `.env.example` risolto tenendo entrambe le sezioni), copiare `.env.example` in `.env` ed eseguire `docker compose up --build`; verificare con `docker compose ps` che i cinque servizi siano attivi
-- [ ] 3.2 Verificare la rete: `http://localhost:8501` e `http://localhost:8080/docs` rispondono, l'agente e PostgreSQL non sono raggiungibili dall'host, il backend raggiunge l'agente (`/health` chiamato da dentro il container del backend)
+- [x] 3.1 Creare il branch locale `prova-compose` unendo `feature/app-compose` e `origin/feature/agente` (conflitto su `.env.example` risolto tenendo entrambe le sezioni), copiare `.env.example` in `.env` ed eseguire `docker compose up --build`; verificare con `docker compose ps` che i cinque servizi siano attivi
+- [x] 3.2 Verificare la rete: `http://localhost:8501` e `http://localhost:8080/docs` rispondono, l'agente e PostgreSQL non sono raggiungibili dall'host, il backend raggiunge l'agente (`/health` chiamato da dentro il container del backend)
 - [ ] 3.3 Con LM Studio acceso e il modello caricato, verificare che `/health` dell'agente riporti il modello disponibile; poi dal browser (Playwright) creare una conversazione, inviare una domanda e vedere la risposta (o, se il catalogo non è ancora pronto, un errore chiaro)
-- [ ] 3.4 Senza il modello (LM Studio spento o modello non caricato), inviare una domanda dal browser e verificare che compaia l'errore nella conversazione e che l'interfaccia resti utilizzabile
-- [ ] 3.5 Eseguire `docker compose down` e poi `docker compose up`, e verificare che le conversazioni create siano ancora presenti
+- [x] 3.4 Senza il modello (LM Studio spento o modello non caricato), inviare una domanda dal browser e verificare che compaia l'errore nella conversazione e che l'interfaccia resti utilizzabile
+- [x] 3.5 Eseguire `docker compose down` e poi `docker compose up`, e verificare che le conversazioni create siano ancora presenti
 
 ## 4. Documentazione
 
-- [ ] 4.1 Aggiornare `app/README.md` con l'avvio tramite Docker Compose: prerequisiti (Docker Desktop, LM Studio con il modello), `cp .env.example .env`, `docker compose up --build`, porte, primo avvio lento del catalogo, `down` e `down -v`, LM Studio sulla rete locale se necessario; verificare che i comandi documentati siano quelli usati nella prova
+- [x] 4.1 Aggiornare `app/README.md` con l'avvio tramite Docker Compose: prerequisiti (Docker Desktop, LM Studio con il modello), `cp .env.example .env`, `docker compose up --build`, porte, primo avvio lento del catalogo, `down` e `down -v`, LM Studio sulla rete locale se necessario; verificare che i comandi documentati siano quelli usati nella prova
 
 ## Workflow follow-up
 

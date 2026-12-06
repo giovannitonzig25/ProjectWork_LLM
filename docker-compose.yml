@@ -1,0 +1,76 @@
+# Avvio dell'intero sistema (Spec §1.1 punto 8, Lez. 6 step 9, Lez. 7):
+#   cp .env.example .env
+#   docker compose up --build
+# Pagina: http://localhost:8501   Documentazione del backend: http://localhost:8080/docs
+# LM Studio resta sul PC (host): l'agente lo raggiunge con host.docker.internal.
+#
+# Gli indirizzi tra i servizi sono fissati qui sotto in "environment" e prevalgono sul .env,
+# che può così contenere i valori per l'esecuzione in locale (localhost).
+
+services:
+
+  frontend:
+    build: ./app/frontend
+    env_file: .env
+    environment:
+      BACKEND_URL: http://backend:8000
+    ports:
+      - "8501:8501"          # la pagina, l'unico servizio pensato per il browser
+    depends_on:
+      - backend
+
+  backend:
+    build: ./app/backend
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      AGENTE_URL: http://agente:8000
+    ports:
+      - "8080:8000"          # solo per consultare la documentazione su /docs
+    depends_on:
+      postgres:
+        condition: service_healthy   # parte quando PostgreSQL accetta connessioni
+      agente:
+        condition: service_started
+
+  # blocco proposto dalla parte Agente (agente/README.md)
+  agente:
+    build:
+      context: .
+      dockerfile: agente/Dockerfile
+    env_file: .env
+    environment:
+      LLM_BASE_URL: http://host.docker.internal:1234/v1
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # necessario su Linux; innocuo su Docker Desktop
+    volumes:
+      - catalogo_agente:/dati
+    # nessuna porta pubblicata: il backend lo raggiunge come http://agente:8000
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - chat_postgres:/var/lib/postgresql/data
+    healthcheck:
+      # $$ : la variabile viene letta dentro il container, non sostituita da Compose
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # nessuna porta pubblicata: lo usa solo il backend (ed evita conflitti con un PostgreSQL già sul PC)
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.3
+    ports:
+      - "6333:6333"          # API e dashboard, per l'ingestion e l'ispezione dal PC (parte Retrieval)
+    volumes:
+      - qdrant_dati:/qdrant/storage
+
+volumes:
+  chat_postgres:
+  catalogo_agente:
+  qdrant_dati:

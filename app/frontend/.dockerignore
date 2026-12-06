@@ -1,0 +1,8 @@
+# Non entrano nell'immagine: ambienti virtuali, cache, test e segreti
+.venv/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+tests/
+.env
+.env.*

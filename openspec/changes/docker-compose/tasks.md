@@ -2,14 +2,14 @@
 
 ## 1. Immagini di backend e frontend
 
-- [ ] 1.1 Scrivere `app/backend/Dockerfile` e `app/backend/.dockerignore` (design D1), costruire l'immagine e verificare che il container parta e risponda su `/openapi.json` con un PostgreSQL di prova
-- [ ] 1.2 Scrivere `app/frontend/Dockerfile` e `app/frontend/.dockerignore` (design D1), costruire l'immagine e verificare che il container risponda su `/_stcore/health` e che nell'immagine non ci siano `.venv` né `tests/`
+- [x] 1.1 Scrivere `app/backend/Dockerfile` e `app/backend/.dockerignore` (design D1), costruire l'immagine e verificare che il container parta e risponda su `/openapi.json` con un PostgreSQL di prova
+- [x] 1.2 Scrivere `app/frontend/Dockerfile` e `app/frontend/.dockerignore` (design D1), costruire l'immagine e verificare che il container risponda su `/_stcore/health` e che nell'immagine non ci siano `.venv` né `tests/`
 
 ## 2. File compose e configurazione
 
-- [ ] 2.1 Aggiungere `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` a `.env.example` nella sezione dell'Applicazione (design D3) e verificare che i nomi coincidano con quelli usati nel compose
-- [ ] 2.2 Scrivere `docker-compose.yml` con i cinque servizi, gli indirizzi interni, il controllo di prontezza di PostgreSQL e i volumi (design D2–D5); verificare con `docker compose config` che sia valido e che agente e PostgreSQL non abbiano porte pubblicate
-- [ ] 2.3 Su `feature/app-compose`, verificare che `docker compose build frontend backend` riesca
+- [x] 2.1 Aggiungere `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` a `.env.example` nella sezione dell'Applicazione (design D3) e verificare che i nomi coincidano con quelli usati nel compose
+- [x] 2.2 Scrivere `docker-compose.yml` con i cinque servizi, gli indirizzi interni, il controllo di prontezza di PostgreSQL e i volumi (design D2–D5); verificare con `docker compose config` che sia valido e che agente e PostgreSQL non abbiano porte pubblicate
+- [x] 2.3 Su `feature/app-compose`, verificare che `docker compose build frontend backend` riesca
 
 ## 3. Prova del sistema completo (branch temporaneo `prova-compose`, design D6)
 

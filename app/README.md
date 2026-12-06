@@ -2,8 +2,8 @@
 
 Stato attuale:
 - backend FastAPI delle conversazioni, salvate in PostgreSQL, con inoltro delle domande all'agente (change OpenSpec `backend-chat`);
-- frontend Streamlit, l'interfaccia web della chat (change `frontend-chat`).
-- Prossima tappa: Dockerfile e `docker-compose.yml`.
+- frontend Streamlit, l'interfaccia web della chat (change `frontend-chat`);
+- Dockerfile di backend e frontend e `docker-compose.yml` nella radice: l'intero sistema parte con `docker compose up` (change `docker-compose`).
 
 Formati: `docs/contratti.md`, contratto 2 (backend → agente). Il contratto verso il frontend è il documento OpenAPI del backend (`/docs`, `/openapi.json`).
 
@@ -22,6 +22,8 @@ Formati: `docs/contratti.md`, contratto 2 (backend → agente). Il contratto ver
 | `frontend/tests/` | test senza browser e senza backend (`finti.py`: backend finto; pagina con `AppTest`) |
 | `frontend/.streamlit/config.toml` | configurazione di Streamlit: tema (colori, font, angoli), niente email al primo avvio, niente statistiche d'uso |
 | `frontend/stile.css` | stile che il tema non copre: bolle della chat, avatar, numeri, pulsanti |
+| `backend/Dockerfile`, `frontend/Dockerfile` | immagini dei due servizi (contesto di build: la loro cartella; esclusioni in `.dockerignore`) |
+| `../docker-compose.yml` | i cinque servizi del sistema: frontend, backend, agente, postgres, qdrant |
 
 ## API
 | Operazione | Endpoint | Risposta |
@@ -47,7 +49,39 @@ Formati: `docs/contratti.md`, contratto 2 (backend → agente). Il contratto ver
 - **Stile**: colori, font (Plus Jakarta Sans; numeri in DM Sans con cifre allineate) e angoli nel tema di `.streamlit/config.toml`; bolle, avatar e pulsanti in `stile.css`, caricato da `app.py` con `st.html` (solo CSS). Le modifiche al tema richiedono il riavvio di `streamlit run`.
 - Streamlit riesegue `app.py` dall'inizio a ogni clic: lo stato (conversazione aperta, domanda in attesa) sta in `st.session_state`. La chiamata lunga al backend la fa il server Streamlit, non il browser, quindi non ci sono timeout del browser.
 
-## Prerequisiti
+## Avvio con Docker Compose (intero sistema)
+Prerequisiti:
+- **Docker Desktop** (Docker Compose v2).
+- **LM Studio** sul PC, con il server avviato (porta 1234) e il modello `google/gemma-4-e4b` caricato con contesto 8192 (`lms load google/gemma-4-e4b --context-length 8192`, vedi `agente/README.md`).
+- Porte libere sul PC: 8501, 8080, 6333.
+
+Dalla radice del repository:
+```bash
+cp .env.example .env          # Windows PowerShell: Copy-Item .env.example .env
+docker compose up --build
+```
+
+| Indirizzo | Cosa |
+|---|---|
+| <http://localhost:8501> | l'interfaccia della chat |
+| <http://localhost:8080/docs> | la documentazione OpenAPI del backend |
+| <http://localhost:6333/dashboard> | Qdrant (database vettoriale della parte Retrieval) |
+
+| Servizio | Immagine | Porta sul PC | Note |
+|---|---|---|---|
+| `frontend` | `app/frontend/Dockerfile` | 8501 | parla solo con il backend (`http://backend:8000`) |
+| `backend` | `app/backend/Dockerfile` | 8080 | parte quando PostgreSQL è pronto; raggiunge l'agente come `http://agente:8000` |
+| `agente` | `agente/Dockerfile` | nessuna | raggiunge LM Studio con `host.docker.internal`; catalogo sul volume `catalogo_agente` |
+| `postgres` | `postgres:17` | nessuna | conversazioni sul volume `chat_postgres`; credenziali `POSTGRES_*` del `.env` |
+| `qdrant` | `qdrant/qdrant:v1.20.3` | 6333 | collezioni sul volume `qdrant_dati` |
+
+- Gli indirizzi tra i servizi sono fissati nel compose e prevalgono sul `.env`: lo stesso `.env` serve anche per l'avvio in locale.
+- **Primo avvio**: l'agente scarica il catalogo da Open Food Facts (alcuni minuti). Se Open Food Facts risponde spesso "503", lo script si ferma e il servizio parte comunque con il catalogo incompleto; `docker compose restart agente` riprende dalle categorie mancanti. Per evitarlo si può copiare nel volume un catalogo già pronto (vedi `agente/README.md`). Finché il catalogo non è completo, le risposte sui prodotti possono mancare.
+- **Senza LM Studio o senza modello** il sistema parte comunque: le domande ricevono un messaggio d'errore nella chat e l'interfaccia resta utilizzabile. Se l'agente non raggiunge LM Studio, attivare in LM Studio l'opzione per servire sulla rete locale.
+- **Stato e log**: `docker compose ps`, `docker compose logs -f backend` (o `agente`, `frontend`).
+- **Arresto**: `docker compose down`. Conversazioni, catalogo e collezioni restano nei volumi e ricompaiono al prossimo `docker compose up`. `docker compose down -v` cancella anche i volumi, cioè tutti i dati.
+
+## Prerequisiti (sviluppo in locale, senza Docker per backend e frontend)
 - Python 3.13 o successivo (immagini Docker con 3.14). Ogni parte ha il suo ambiente: i comandi si lanciano **dalla cartella `app/backend/`** o **`app/frontend/`**.
 - Docker, per avviare PostgreSQL in locale.
 

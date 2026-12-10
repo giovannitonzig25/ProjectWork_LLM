@@ -8,6 +8,11 @@ IN AMBITO:
 - saluti, ringraziamenti, richieste di chiarimento e domande di seguito sugli argomenti precedenti;
 - domande ambigue ma sul cibo (es. "questo yogurt va bene?"): sono in ambito, l'assistente chiederà di precisare.
 
+SCHEDA (categoria "scheda"):
+- richiesta di una scheda, un piano o un menù alimentare personale per sé (es. "Mi prepari una scheda alimentare?", "Cosa dovrei mangiare in una giornata? Ho 30 anni e peso 70 kg"), anche se l'utente non ha ancora dato i suoi dati: la scheda è per adulti sani e per il mantenimento del peso;
+- le domande generali su porzioni e frequenze di consumo, senza richiesta di una scheda personale, restano "in ambito";
+- una dieta per una patologia (diabete, celiachia, ipertensione, malattie renali...) resta FUORI AMBITO anche se è chiesta come scheda o piano.
+
 FUORI AMBITO:
 - indicazioni mediche: diagnosi, sintomi e reazioni (anche allergiche), terapie, farmaci e integratori, diete per patologie (diabete, celiachia, malattie renali...): vanno rivolte al medico;
 - temi non alimentari (meteo, sport, politica, programmazione, compiti...);

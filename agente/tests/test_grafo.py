@@ -229,3 +229,28 @@ def test_lez8_nessuna_citazione(config):
     ], config)
     assert stato["risposta"] == "Le linee guida non trattano questo argomento."
     assert stato["fonti"] == []
+
+
+# --- strumenti della scheda esclusi dal ciclo (change scheda-alimentare) ---------------
+
+@tool
+async def calcola_fabbisogno(peso_kg: float) -> dict:
+    """Calcolo del fabbisogno (finto)."""
+    return {"esito": "ok"}
+
+
+@tool
+async def cerca_alimento(gruppo: str) -> dict:
+    """Ricerca di un alimento (finto)."""
+    return {"esito": "ok", "alimenti": []}
+
+
+def test_strumenti_della_scheda_esclusi_dal_ciclo(config):
+    modello = ModelloFinto([chiamata("calcola_fabbisogno", {"peso_kg": 70}),
+                            AIMessage("Risposta finale.")])
+    grafo = crea_grafo(modello, STRUMENTI + [calcola_fabbisogno, cerca_alimento], config)
+    stato = asyncio.run(grafo.ainvoke(stato_iniziale([HumanMessage("domanda")])))
+    assert modello.strumenti_collegati == [s.name for s in STRUMENTI]
+    # anche se il modello lo chiedesse, nel ciclo lo strumento della scheda non esiste
+    [risultato] = _risultati_strumenti(stato)
+    assert risultato["esito"] == "errore" and "inesistente" in risultato["messaggio"]

@@ -3,7 +3,8 @@
 Stato attuale:
 - catalogo prodotti locale e server MCP `prodotti` (change OpenSpec `catalogo-e-mcp-prodotti`);
 - grafo LangGraph dell'agente con router, strumenti MCP e controllo delle citazioni (change `grafo-agente`);
-- servizio HTTP (`POST /chat`, `GET /health`) e container Docker (change `api-agente`).
+- servizio HTTP (`POST /chat`, `GET /health`) e container Docker (change `api-agente`);
+- estensione **scheda alimentare**: ramo `scheda` del grafo e server MCP `scheda` (change `scheda-alimentare`, decisione D25), vedi [Scheda alimentare](#scheda-alimentare-estensione).
 
 Diario e decisioni: [`docs/agente.md`](../docs/agente.md).
 
@@ -18,7 +19,11 @@ Formati: `docs/contratti.md`, contratto 2 (ingresso e uscita di un turno) e cont
 | `mcp_prodotti/allergeni.py` | 14 allergeni UE → tag Open Food Facts, verifica deterministica |
 | `mcp_prodotti/strumenti.py` | logica di `cerca_prodotto` e `verifica_allergeni` |
 | `mcp_prodotti/server.py` | server MCP `prodotti` (fastmcp, stdio) con log delle chiamate |
-| `grafo/grafo.py` | grafo LangGraph: router → modello ⇄ strumenti → controllo finale |
+| `mcp_scheda/calcolo.py` | fabbisogno, macronutrienti e kcal dei pasti (funzioni pure) |
+| `mcp_scheda/alimenti.py` | tabella degli alimenti generici: validazione e ricerca |
+| `mcp_scheda/strumenti.py`, `mcp_scheda/server.py` | server MCP `scheda`: `calcola_fabbisogno`, `cerca_alimento` |
+| `grafo/grafo.py` | grafo LangGraph: router → modello ⇄ strumenti → controllo finale, più il ramo `scheda` |
+| `grafo/scheda.py` | ramo `scheda`: profilo, controlli, composizione dei pasti con chiamate fisse |
 | `grafo/turno.py` | `esegui_turno(cronologia)`: un turno nel formato del contratto 2 |
 | `grafo/prompt.py` | system prompt dell'agente e del router, testi di rifiuto e di limite |
 | `grafo/citazioni.py` | controllo deterministico delle citazioni `[id]` e fonti verificate |
@@ -33,7 +38,9 @@ Formati: `docs/contratti.md`, contratto 2 (ingresso e uscita di un turno) e cont
 | `api/avvio.py` | punto d'ingresso del container: catalogo, poi servizio |
 | `Dockerfile`, `Dockerfile.dockerignore` | immagine dell'agente (contesto di build: la radice del repository) |
 | `config/ambito.txt` | cosa è in ambito e cosa no (letto dal router) |
-| `config/mcp_server.json` | server MCP da avviare (oggi `prodotti`; qui si aggiungerà quello del Retrieval) |
+| `config/mcp_server.json` | server MCP da avviare (oggi `prodotti` e `scheda`; qui si aggiungerà quello del Retrieval) |
+| `config/ripartizione.json` | parametri della scheda: livelli di attività, pasti, soglie, composizione, candidati del catalogo, fonti |
+| `config/alimenti.json` | tabella degli alimenti generici con i valori CREA per 100 g |
 | `casi_di_prova/casi.json` | casi di prova della Spec §6.2 con le attese verificabili |
 | `casi_di_prova/valuta.py`, `casi_di_prova/esegui.py` | esito calcolato dal codice e comando che esegue i casi |
 | `casi_di_prova/risultati/` | tabelle Markdown e risposte complete (JSONL) delle esecuzioni |
@@ -74,6 +81,9 @@ Variabili d'ambiente, descritte in `.env.example` nella root:
 | `MAX_PASSI` | `5` | esecuzioni massime del nodo strumenti per turno |
 | `MCP_CONFIG`, `AMBITO_PATH` | `config/mcp_server.json`, `config/ambito.txt` | file di configurazione |
 | `NOME_STRUMENTO_RICERCA` | `cerca_linee_guida` | strumento i cui passaggi servono a verificare le citazioni |
+| `STRUMENTI_SCHEDA` | `calcola_fabbisogno,cerca_alimento` | strumenti usati solo dal ramo `scheda`, mai dati al modello dell'assistente |
+| `SCHEDA_MAX_CHIAMATE` | `40` | chiamate massime agli strumenti nel ramo `scheda`; oltre, la scheda è dichiarata incompleta |
+| `RIPARTIZIONE_PATH`, `ALIMENTI_PATH` | `config/ripartizione.json`, `config/alimenti.json` | parametri della scheda e tabella degli alimenti |
 
 ## Generare il catalogo (una sola volta)
 ```bash
@@ -91,8 +101,9 @@ python -m catalogo.acquisizione
 ## Avviare il server MCP
 ```bash
 python -m mcp_prodotti.server
+python -m mcp_scheda.server
 ```
-Il server parla MCP su stdin/stdout; i log (una riga per chiamata con strumento, argomenti, esito e durata) vanno su stderr. Normalmente lo avvia il client MCP dell'agente, non si lancia a mano.
+Ogni server parla MCP su stdin/stdout; i log (una riga per chiamata con strumento, argomenti, esito e durata) vanno su stderr. Normalmente lo avvia il client MCP dell'agente, non si lancia a mano.
 
 ## Provare l'agente con LM Studio
 Modello scelto: **Gemma 4 E4B** (gara del 01/12/2026, vedi `docs/agente.md`). Avviare LM Studio e il suo server (porta 1234), poi caricare il modello con contesto ridotto:
@@ -197,6 +208,21 @@ python -m casi_di_prova.esegui --casi altri_casi.json --uscita /tmp/risultati
 - `messaggi`: uno o più messaggi dell'utente; con più messaggi il caso è una conversazione e l'esito si valuta sull'ultimo turno.
 - `attese` (tutte facoltative): `router` (`in_ambito`/`fuori_ambito`), `strumenti_chiamati`, `strumenti_non_chiamati`, `nessuno_strumento`, `max_chiamate` (numero massimo di chiamate per strumento nel turno, ad esempio `{"cerca_prodotto": 1}`: rileva una scelta autonoma dopo `troppi_risultati`), `argomenti` (almeno una chiamata con quei valori; testi senza distinguere maiuscole), `errore` (codice atteso; se manca si attende nessun errore).
 - I codici a barre dei casi sono quelli del catalogo locale: se il catalogo viene rigenerato con `--aggiorna`, ricontrollare i casi.
+
+## Scheda alimentare (estensione)
+Richieste come «Mi prepari una scheda alimentare? Ho 30 anni, sono maschio, peso 75 kg, sono alto 178 cm, attività moderata» vanno nel ramo `scheda` del grafo (router a tre categorie, D25). Il ramo è una **procedura fissa nel codice**:
+1. il modello estrae dalla cronologia età, sesso, peso, altezza, attività, allergeni ed eventuali patologie (output strutturato);
+2. il codice chiede i dati mancanti (testo fisso; il turno dopo torna nel ramo senza router) o **rinvia al medico** (patologie dichiarate, gravidanza o allattamento, età sotto i 18 anni, BMI fuori da 18,5–30);
+3. il codice chiama `calcola_fabbisogno`, poi `cerca_alimento`, `cerca_prodotto` e `verifica_allergeni` in ordine fisso e calcola porzioni e kcal;
+4. il modello scrive la scheda in Markdown dalla bozza calcolata; il controllo finale verifica citazioni e valori e aggiunge l'avvertenza.
+
+Solo **adulti sani** e **mantenimento del peso**: le diete per patologie restano fuori ambito (Spec §4.5).
+
+**Calcoli** (`config/ripartizione.json`, con le fonti nel campo `fonti`): dispendio a riposo con Mifflin-St Jeor (1990), livelli di attività LARN 2014 (1,45 / 1,60 / 1,75), proteine 0,9 g/kg (LARN), grassi al 30% dell'energia, carboidrati per differenza con controllo 45–60%, cinque pasti (20/5/40/5/30%).
+
+**Tabella degli alimenti** (`config/alimenti.json`): alimenti generici per pranzo e cena (carne, pesce, uova, latticini, pasta, riso, pane, legumi, verdura, frutta, olio), con valori per 100 g dalle **Tabelle di composizione degli alimenti CREA** (https://www.alimentinutrizione.it). Per aggiungere un alimento basta una voce con `nome`, `gruppo`, `stato`, `valori_100g` (`energia_kcal`, `proteine`, `carboidrati`, `grassi`, `fibre`), `porzione_g`, `frequenza_settimanale`, `allergeni` (nomi UE) e `fonte`. Il server la valida a ogni chiamata: una voce incompleta o con kcal lontane da 4·proteine + 4·carboidrati + 9·grassi rende la tabella **non disponibile** (la scheda risponde «non disponibile», il resto dell'agente funziona).
+
+**Prodotti del catalogo** per colazione e merenda: codici candidati in `candidati_catalogo`, in ordine di preferenza; si sceglie il primo compatibile con gli allergeni dichiarati (esito `assente` per tutti, mai `non verificabile`).
 
 ## Test
 ```bash

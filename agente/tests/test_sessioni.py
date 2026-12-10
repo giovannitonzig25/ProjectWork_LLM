@@ -38,7 +38,8 @@ def test_apre_una_volta_e_riusa_le_sessioni(ambiente):
         return stato, json.loads(risultato[0]["text"]), task
 
     stato, dati, task = asyncio.run(main())
-    assert stato == {"disponibili": True, "nomi": ["cerca_prodotto", "verifica_allergeni"],
+    assert stato == {"disponibili": True, "nomi": ["cerca_prodotto", "verifica_allergeni",
+                               "calcola_fabbisogno", "cerca_alimento"],
                      "messaggio": None}
     assert dati["prodotti"][0]["nome"] == "Yogurt greco bianco"
     assert task.done() and task.exception() is None
@@ -72,7 +73,8 @@ def test_riapre_quando_il_server_torna_disponibile(ambiente, config_rotta):
         await gestore.chiudi()
         return [s.name for s in strumenti]
 
-    assert asyncio.run(main()) == ["cerca_prodotto", "verifica_allergeni"]
+    assert asyncio.run(main()) == ["cerca_prodotto", "verifica_allergeni",
+                                   "calcola_fabbisogno", "cerca_alimento"]
 
 
 def test_aperte_in_un_task_e_chiuse_in_un_altro(ambiente, caplog):

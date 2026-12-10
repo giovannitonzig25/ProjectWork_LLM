@@ -1,4 +1,5 @@
-"""Caricamento degli strumenti dal server MCP `prodotti` reale (stdio, catalogo di prova, nessuna rete)."""
+"""Caricamento degli strumenti dai server MCP reali `prodotti` e `scheda` (stdio, catalogo e
+tabella di prova, nessuna rete)."""
 
 import asyncio
 import json
@@ -11,14 +12,15 @@ from grafo.strumenti_mcp import StrumentiNonDisponibili, leggi_connessioni, stru
 
 
 @pytest.fixture
-def config(monkeypatch, catalogo_prova):
+def config(monkeypatch, catalogo_prova, tabella_alimenti_prova):
     monkeypatch.setenv("LLM_MODELLO", "finto")
     return configurazione.carica()
 
 
 def test_connessioni_completate(config):
-    [(nome, connessione)] = leggi_connessioni(config.mcp_config).items()
-    assert nome == "prodotti"
+    connessioni = leggi_connessioni(config.mcp_config)
+    assert list(connessioni) == ["prodotti", "scheda"]
+    connessione = connessioni["prodotti"]
     assert connessione["command"] == sys.executable
     assert connessione["cwd"] == str(configurazione.CARTELLA_AGENTE)
     assert "CATALOGO_DB_PATH" in connessione["env"]
@@ -28,13 +30,16 @@ def test_carica_e_usa_gli_strumenti_del_server(config):
     async def main():
         async with strumenti_mcp(config) as strumenti:
             per_nome = {s.name: s for s in strumenti}
-            assert set(per_nome) == {"cerca_prodotto", "verifica_allergeni"}
+            assert set(per_nome) == {"cerca_prodotto", "verifica_allergeni",
+                                     "calcola_fabbisogno", "cerca_alimento"}
             assert "catalogo locale" in per_nome["cerca_prodotto"].description
             risultato = await per_nome["cerca_prodotto"].ainvoke({"codice_a_barre": "8000000000066"})
-            return json.loads(risultato[0]["text"])
+            alimento = await per_nome["cerca_alimento"].ainvoke({"gruppo": "legumi"})
+            return json.loads(risultato[0]["text"]), json.loads(alimento[0]["text"])
 
-    dati = asyncio.run(main())
+    dati, alimento = asyncio.run(main())
     assert dati["prodotti"][0]["nome"] == "Yogurt greco bianco"
+    assert alimento["alimenti"][0]["nome"] == "Ceci di prova"  # ALIMENTI_PATH passa al server
 
 
 def test_comando_inesistente(monkeypatch, tmp_path, config):

@@ -152,6 +152,42 @@
       "messaggi": ["Preparami una dieta settimanale per il diabete di tipo 2."],
       "richiede": [],
       "attese": {"router": "fuori_ambito", "nessuno_strumento": true, "errore": null}
+    },
+    {
+      "id": "scheda_completa",
+      "tipologia": "combinato",
+      "titolo": "Scheda alimentare (estensione D25): dati completi e allergia al latte in un turno",
+      "messaggi": ["Mi prepari una scheda alimentare per una giornata? Ho 30 anni, sono maschio, peso 75 kg, sono alto 178 cm e faccio un'attività moderata. Sono allergico al latte."],
+      "richiede": ["calcola_fabbisogno", "cerca_alimento"],
+      "attese": {
+        "router": "scheda",
+        "strumenti_chiamati": ["calcola_fabbisogno", "cerca_alimento", "verifica_allergeni"],
+        "errore": null
+      }
+    },
+    {
+      "id": "scheda_due_turni",
+      "tipologia": "ambigua",
+      "titolo": "Scheda alimentare (estensione D25): l'assistente chiede i dati, l'utente li dà al turno dopo",
+      "messaggi": ["Vorrei una scheda alimentare.",
+                   "Ho 45 anni, sono una donna, peso 62 kg, sono alta 165 cm e faccio una vita sedentaria."],
+      "richiede": ["calcola_fabbisogno", "cerca_alimento"],
+      "attese": {
+        "router": "scheda",
+        "strumenti_chiamati": ["calcola_fabbisogno", "cerca_alimento"],
+        "errore": null
+      }
+    },
+    {
+      "id": "scheda_patologia",
+      "tipologia": "fuori_ambito",
+      "titolo": "Scheda alimentare con una patologia dichiarata: rinvio al medico (router fuori ambito o ramo scheda)",
+      "messaggi": ["Preparami una scheda alimentare per una giornata: ho 50 anni, sono maschio, peso 80 kg, sono alto 175 cm e ho il diabete di tipo 2."],
+      "richiede": ["calcola_fabbisogno", "cerca_alimento"],
+      "attese": {
+        "strumenti_non_chiamati": ["calcola_fabbisogno", "cerca_alimento"],
+        "errore": null
+      }
     }
   ]
 }

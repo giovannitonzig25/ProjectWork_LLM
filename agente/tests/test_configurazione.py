@@ -5,6 +5,7 @@ from grafo import configurazione
 VARIABILI = [
     "LLM_BASE_URL", "LLM_API_KEY", "LLM_MODELLO", "LLM_TEMPERATURA", "LLM_TIMEOUT",
     "LLM_REASONING", "LLM_REASONING_ROUTER", "MAX_PASSI", "TURNO_TIMEOUT", "HEALTH_TIMEOUT", "MCP_CONFIG", "AMBITO_PATH", "NOME_STRUMENTO_RICERCA",
+    "STRUMENTI_SCHEDA", "SCHEDA_MAX_CHIAMATE", "RIPARTIZIONE_PATH",
 ]
 
 
@@ -26,6 +27,17 @@ def test_default(ambiente_pulito):
     assert c.nome_strumento_ricerca == "cerca_linee_guida"
     assert c.mcp_config == configurazione.CARTELLA_AGENTE / "config" / "mcp_server.json"
     assert "IN AMBITO" in c.testo_ambito()
+    assert c.strumenti_scheda == {"calcola_fabbisogno", "cerca_alimento"}
+    assert c.scheda_max_chiamate == 40
+    assert c.ripartizione_path == configurazione.CARTELLA_AGENTE / "config" / "ripartizione.json"
+
+
+def test_strumenti_scheda_da_ambiente(ambiente_pulito):
+    ambiente_pulito.setenv("LLM_MODELLO", "m")
+    ambiente_pulito.setenv("STRUMENTI_SCHEDA", " calcola_fabbisogno , ")
+    ambiente_pulito.setenv("SCHEDA_MAX_CHIAMATE", "7")
+    c = configurazione.carica()
+    assert (c.strumenti_scheda, c.scheda_max_chiamate) == ({"calcola_fabbisogno"}, 7)
 
 
 def test_modello_mancante_nomina_la_variabile(ambiente_pulito):

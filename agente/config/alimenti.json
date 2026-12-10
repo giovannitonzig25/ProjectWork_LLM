@@ -1,0 +1,685 @@
+{
+  "_istruzioni": [
+    "Valori per 100 g di parte edibile, nello stato indicato in 'stato' (crudo, secco...), dalle Tabelle di composizione degli alimenti CREA (https://www.alimentinutrizione.it/tabelle-nutrizionali/ricerca-per-alimento).",
+    "In 'fonte.voce' il codice o il nome esatto della voce CREA usata.",
+    "porzione_g: porzioni standard LARN 2014 (SINU), da verificare. frequenza_settimanale: porzioni a settimana indicate dalle linee guida CREA 2018, da compilare.",
+    "allergeni: nomi italiani dei 14 allergeni UE (es. glutine, latte, uova, pesce).",
+    "Per aggiungere un alimento basta una nuova voce con tutti i campi: il server la valida all'avvio (kcal coerenti con 4*proteine + 4*carboidrati + 9*grassi)."
+  ],
+  "alimenti": [
+    {
+      "nome": "Pasta di semola",
+      "gruppo": "cereali",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 80,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "glutine"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Pasta integrale",
+      "gruppo": "cereali",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 80,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "glutine"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Riso brillato",
+      "gruppo": "cereali",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 80,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Riso integrale",
+      "gruppo": "cereali",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 80,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Pane di frumento",
+      "gruppo": "cereali",
+      "stato": "tal quale",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 50,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "glutine"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Pane integrale",
+      "gruppo": "cereali",
+      "stato": "tal quale",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 50,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "glutine"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Fette biscottate",
+      "gruppo": "cereali",
+      "stato": "tal quale",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 30,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "glutine"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Fagioli borlotti secchi",
+      "gruppo": "legumi",
+      "stato": "secco, crudo",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 50,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Ceci secchi",
+      "gruppo": "legumi",
+      "stato": "secco, crudo",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 50,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Lenticchie secche",
+      "gruppo": "legumi",
+      "stato": "secco, crudo",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 50,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Petto di pollo",
+      "gruppo": "carne",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 100,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Fesa di tacchino",
+      "gruppo": "carne",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 100,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Manzo magro",
+      "gruppo": "carne",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 100,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Merluzzo",
+      "gruppo": "pesce",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 150,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "pesce"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Salmone",
+      "gruppo": "pesce",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 150,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "pesce"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Orata",
+      "gruppo": "pesce",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 150,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "pesce"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Tonno al naturale",
+      "gruppo": "pesce",
+      "stato": "sgocciolato",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 80,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "pesce"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Uovo di gallina intero",
+      "gruppo": "uova",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 50,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "uova"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Fiocchi di latte",
+      "gruppo": "latticini",
+      "stato": "tal quale",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 100,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "latte"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Ricotta vaccina",
+      "gruppo": "latticini",
+      "stato": "tal quale",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 100,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "latte"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Mozzarella vaccina",
+      "gruppo": "latticini",
+      "stato": "tal quale",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 100,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "latte"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Latte parzialmente scremato",
+      "gruppo": "latticini",
+      "stato": "tal quale",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 125,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "latte"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Zucchine",
+      "gruppo": "verdura",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 200,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Pomodori",
+      "gruppo": "verdura",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 200,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Lattuga",
+      "gruppo": "verdura",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 80,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Spinaci",
+      "gruppo": "verdura",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 200,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Carote",
+      "gruppo": "verdura",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 200,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Broccoli",
+      "gruppo": "verdura",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 200,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Mela",
+      "gruppo": "frutta",
+      "stato": "parte edibile",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 150,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Banana",
+      "gruppo": "frutta",
+      "stato": "parte edibile",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 150,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Arancia",
+      "gruppo": "frutta",
+      "stato": "parte edibile",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 150,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Pera",
+      "gruppo": "frutta",
+      "stato": "parte edibile",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 150,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Kiwi",
+      "gruppo": "frutta",
+      "stato": "parte edibile",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 150,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    },
+    {
+      "nome": "Olio extravergine di oliva",
+      "gruppo": "condimenti",
+      "stato": "tal quale",
+      "valori_100g": {
+        "energia_kcal": null,
+        "proteine": null,
+        "carboidrati": null,
+        "grassi": null,
+        "fibre": null
+      },
+      "porzione_g": 10,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": null
+      }
+    }
+  ]
+}

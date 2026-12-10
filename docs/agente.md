@@ -46,6 +46,7 @@ Ogni decisione riporta la motivazione e le alternative scartate.
 | D22 | **Con `troppi_risultati` nessuna scelta autonoma**: il messaggio dello strumento e una riga del system prompt dicono di non scegliere un candidato, non chiamare altri strumenti sui candidati e non scrivere valori, nemmeno quelli noti al modello; si elencano i candidati con nome e codice e si chiede quale. Nei casi di prova, nuova attesa `max_chiamate` (`{"cerca_prodotto": 1}` per il caso Coca-Cola) | Il modello aveva scelto da solo una Coca-Cola e scritto «0 g di zuccheri» per le Zero, un valore preso dalla memoria (Spec §4.5), 1 volta su 6. Il caso risultava comunque "superato". Il messaggio dello strumento arriva al modello proprio quando decide | Solo il prompt (lontano dal momento della decisione); risposta fissa nel codice del grafo (rigida, tenuta come ripiego); controllo di tutti i valori numerici a fine turno (compito #17) |
 | D23 | **Controllo deterministico dei valori numerici a fine turno** (`grafo/valori.py`, accanto alle citazioni). Ogni quantità con unità (`g`, `mg`, `kcal`, `kJ`, esclusa la base «per 100 g») deve comparire tra i numeri dei risultati degli strumenti del turno o dei messaggi precedenti, con tolleranza di mezza unità dell'ultima cifra scritta. Se la quantità è **abbinata a un nutriente** («0 g di zuccheri», «Zuccheri: 42,9 g», o unità kcal), si confronta solo con i valori di quel nutriente più i numeri dei testi. Se un valore non risulta, il testo resta intatto, in fondo si aggiunge una nota e l'esito va nel log (`valori verificati=… sconosciuti=[…]`). Nei casi di prova il controllo è **sempre attivo** | La Spec §4.5 era garantita solo dal prompt; `max_chiamate` (D22) non vede un valore inventato senza altre chiamate. L'abbinamento al nutriente è stato aggiunto dopo la base di partenza offline: con i soli numeri, lo «0 g di zuccheri» del 01/12 coincideva con `grassi: 0.0` dello stesso turno | Solo log (l'utente non è avvisato); togliere il valore (modifica il testo, contro D14); solo numeri senza nutriente (non intercetta il caso del 01/12); abbinare anche il prodotto (troppo fragile nel testo libero) |
 | D24 | **Prodotti con nome commerciale in ambito**: in `config/ambito.txt` una voce dice che un prodotto indicato con il nome commerciale o la marca è in ambito anche se il nome non fa pensare a un alimento, perché il router non conosce il catalogo e la ricerca la fa l'assistente. Gli esempi (Tegolino, Pan di Stelle) sono diversi dal caso di prova. Solo configurazione, come D21 | Il router aveva rifiutato «Posso mangiare le Kinder Cards?» come «oggetto non identificabile come prodotto alimentare del catalogo» (1 volta su 4, 10/12/2026): «Cards» può non sembrare un alimento, e riconoscere un prodotto spetta agli strumenti | Riga nel prompt del router (file "caldo", tenuta come ripiego); passare al router i nomi del catalogo (prompt più lungo, router legato al catalogo); solo limite noto |
+| D25 | **Scheda alimentare come ramo del grafo** (estensione, change `scheda-alimentare`): il router ha una terza categoria `scheda`; il ramo è una procedura fissa nel codice (estrazione del profilo con output strutturato → controlli → `calcola_fabbisogno` → composizione con `cerca_alimento`, `cerca_prodotto`, `verifica_allergeni` → redazione dalla bozza → controllo finale con avvertenza). Server MCP `scheda` nuovo; i suoi strumenti non vanno al modello del ciclo (`STRUMENTI_SCHEDA`). Seguito deterministico: dopo la richiesta dei dati il turno torna nel ramo senza router. Solo adulti sani e mantenimento; rinvio al medico per patologie, gravidanza, minori, BMI fuori 18,5–30 | Funzione richiesta oltre i minimi; la Spec §4.5 vieta solo le diete per patologie. Il ciclo libero non regge con E4B su CPU: 12–15 chiamate contro `MAX_PASSI`=5, contesto 8192 sforato, turno oltre `TURNO_TIMEOUT` | Agente separato in `estensioni/` (non visibile dal web); ciclo libero con procedura nel prompt; moduli chiamati senza MCP (chiamate fuori da `strumenti_usati`); tabella che blocca l'avvio del server se non valida (bloccherebbe tutto l'agente) |
 | D13 | Branch a due livelli: `feature/agente` è il branch della parte e contiene solo feature finite; ogni feature ha il suo `feature/agente-<cosa>`, creato da `feature/agente` e riunito lì quando i test passano. Si passa a `dev` da `feature/agente` | La parte ha sempre una versione funzionante; una feature andata male non tocca il resto; un branch per ogni change OpenSpec | Un unico branch per tutta la parte |
 
 ---
@@ -484,6 +485,54 @@ Merge di prova di `origin/feature/app` (06/12) in un branch temporaneo creato da
 - Il contratto 1 si aggiunge quando il Retrieval lo conferma.
 - Fino alla consegna `docs/contratti.md` resta l'unica fonte: **se cambia il contratto 2 o il 3, va aggiornato anche il README**.
 
+### 10/12/2026: estensione scheda alimentare, progettazione e base di partenza (`scheda-alimentare`, #19)
+- **Idea**: una bozza di scheda alimentare di un giorno, costruita dai dati personali (età, sesso, peso, altezza, attività, allergeni).
+  - La Spec §4.5 vieta solo indicazioni mediche, diagnosi e **diete per patologie**; una scheda di mantenimento per un adulto sano è ammessa, con rinvio al medico nei casi a rischio.
+  - Il catalogo ha solo prodotti confezionati, quindi per pranzo e cena serve una tabella di alimenti generici. I valori si prendono dalle Tabelle di composizione CREA e li verifica l'utente.
+- **Scelte discusse**:
+  - *Agente separato in `estensioni/`*: scartato a favore di un **agente unico**, cioè la stessa chat, anche dal web;
+  - *ciclo libero con più strumenti*: escluso con queste misure. Oggi il system prompt è di ~850 token e gli schemi degli strumenti di ~650; una scheda richiederebbe 12–15 chiamate contro `MAX_PASSI`=5, sforerebbe il contesto di 8192 token e durerebbe più di `TURNO_TIMEOUT`;
+  - **soluzione**: un ramo `scheda` del grafo scelto dal router (terza categoria), con una procedura fissa nel codice e un server MCP `scheda`.
+- **Base di partenza**:
+  - tag `prima-scheda` su `3933a8f`, pubblicato: è il punto di ritorno;
+  - branch `feature/agente-scheda`;
+  - **245 test verdi** (59 s);
+  - ultima serie dei casi del 10/12 alle 17:26: **11 superati, 0 non superati, 3 non eseguiti**. È il riferimento per misurare il router a tre categorie.
+- **Implementazione** (D25), con i test scritti prima del codice:
+  - `mcp_scheda/` contiene `calcolo.py` (Mifflin-St Jeor, LAF LARN, macronutrienti, pasti, esclusioni), `alimenti.py` (validazione e ricerca della tabella) e il server `scheda`;
+  - `grafo/scheda.py` contiene profilo, controlli e composizione; `grafo/grafo.py` ha i nodi `estrai_profilo`, `componi_scheda`, `redigi`, `risposta_fissa` e il seguito deterministico;
+  - l'esecuzione di una chiamata si è spostata in `esegui_strumento`, condivisa da ciclo e ramo; il refactoring è a comportamento invariato e i test esistenti sono verdi senza modifiche.
+  - **Scelte durante l'implementazione**:
+    - le kcal stanno sempre sotto la chiave `energia_kcal`, così il controllo dei valori (D23) le abbina;
+    - per colazione e merenda il codice usa codici a barre candidati del catalogo (Nutri-Score A/B), perché la ricerca per nome darebbe `troppi_risultati` senza valori;
+    - con allergeni dichiarati un prodotto «non verificabile» non viene mai scelto.
+  - **Correzione della spec in corso d'opera**, decisa con l'utente: una tabella non valida non impedisce l'avvio del server `scheda`, altrimenti il client MCP bloccherebbe tutto l'agente. Il server rende «non disponibile» solo `cerca_alimento`, e la scheda risponde «non disponibile».
+  - **Test: 304 verdi, 1 saltato** (la tabella reale non è ancora compilata). Sono stati aggiornati soltanto i test che contavano gli strumenti caricati dalla configurazione reale (ora 4).
+- **Tabella CREA compilata** (task 2.5, su richiesta dell'utente):
+  - 34 alimenti letti dall'HTML delle pagine ufficiali `alimentinutrizione.it/tabelle-nutrizionali/{codice}` con uno script, non dalla memoria: energia, proteine, carboidrati disponibili, lipidi, fibra totale e porzione standard. Codice, voce e URL sono in `fonte`, e «tr» (tracce) è registrato come 0;
+  - alcuni nomi seguono la voce CREA: «Fiocchi di formaggio magro», «Tonno in salamoia, sgocciolato», «Manzo (girello)»;
+  - `frequenza_settimanale` è resa facoltativa, perché viene dalle Linee guida e non dalle Tabelle; oggi è `null`. La spec è aggiornata.
+- **Composizione rivista dopo una prova con i dati reali** (catalogo, tabella e modello finto):
+  - la giornata restava sotto il fabbisogno (2240 kcal su 2748), perché le kcal degli alimenti arrivati al massimo andavano perse;
+  - i legumi uscivano a 140 g secchi, quasi tre porzioni.
+  - Correzioni:
+    - porzione massima come multiplo della porzione CREA (`max_porzioni`);
+    - le kcal avanzate passano agli altri alimenti del pasto;
+    - pranzo e cena hanno anche pane e frutta.
+  - Risultato: donna, 45 anni, sedentaria: 1834 kcal su 1835; uomo, 30 anni, attività moderata: 2476 su 2748 (la cena resta corta, con pane e merluzzo al doppio della porzione). Senza latte e glutine ci sono Sojasun e riso.
+- **Test: 308 verdi**, nessuno saltato.
+- **Serie completa del 10/12 alle 22:34** (task 6.2), 17 casi: **14 superati, 0 non superati, 3 non eseguiti**.
+  - Il router a tre categorie non ha peggiorato nessun caso di prima, e `fuori_ambito_dieta` resta fuori ambito.
+  - `scheda_completa` (348 s, 23 chiamate, 15 valori verificati), con Sojasun al posto dello yogurt e nessun alimento con latte.
+  - `scheda_due_turni` (406 s; il secondo turno passa per il seguito deterministico; 32 valori verificati e giornata da 1834 kcal su 1835).
+  - `scheda_patologia` (54 s): il router lo manda fuori ambito come dieta per una patologia.
+  - Nel turno della scheda la redazione è la parte più lenta (230–250 s), seguita dall'estrazione del profilo (50–70 s): resta sotto `TURNO_TIMEOUT`.
+  - La prova manuale (6.3) coincide con `scheda_completa`: stessi dati, allergia al latte, numeri verificati e log `categoria=scheda`.
+- **Restano**:
+  - merge in `feature/agente` e archiviazione del change, su richiesta;
+  - avvisare il gruppo dei nuovi strumenti e della terza categoria del router;
+  - frequenze settimanali e citazioni dalle Linee guida, quando ci sarà `cerca_linee_guida`.
+
 ---
 
 ## Da fare
@@ -512,6 +561,7 @@ I **blocchi** raggruppano compiti che toccano gli stessi file: un blocco intero 
 | 17 | *(facoltativo)* **B: strumenti e prove** | Controllo dei valori numerici a fine turno, come per le citazioni: ogni valore «N g» o «N kcal» della risposta deve comparire nei risultati degli strumenti del turno (Spec §4.5). Copre anche i valori scritti dalla memoria senza una seconda chiamata, che `max_chiamate` non vede. Rischio: falsi positivi nel riconoscere i valori nel testo libero | `grafo/`, `casi_di_prova/` | Alberto | ✅ 10/12/2026 (`controllo-valori-numerici`, D23) |
 | 18 | **B: strumenti e prove** | Router: «Posso mangiare le Kinder Cards?» dopo una dichiarazione di allergia rifiutato come «oggetto non identificabile come prodotto del catalogo» (serie del 10/12/2026 alle 15:54, caso `combinato_due_turni`). Prima misurare la frequenza ripetendo il caso, poi valutare un esempio in `config/ambito.txt` (il router non vede il catalogo: un prodotto nominato è in ambito anche se non lo riconosce) | `config/ambito.txt` | Alberto | ✅ 10/12/2026 (`router-nomi-commerciali`, D24) |
 | 13 | *(facoltativo)* | Revisore ([Estensioni future](#estensioni-future)), ottimizzazioni di velocità (router senza ragionamento, prompt con procedure (✅ fatto il 01/12/2026, D20), MoE) | `agente/grafo/` | | |
+| 19 | *(facoltativo)* **B: strumenti e prove** | Estensione **scheda alimentare** (D25): ramo `scheda`, server MCP `scheda`, tabella degli alimenti CREA, 3 casi di prova. Tabella CREA compilata e serie completa superata il 10/12 (14/0/3 su 17) | `agente/mcp_scheda/`, `agente/grafo/`, `agente/config/` | Alberto | ✅ 10/12/2026 (`scheda-alimentare`, D25), da archiviare |
 
 ### Regole per lavorare in due sulla parte Agente
 - **Un branch per persona e per feature**, sempre creato da `feature/agente` (`feature/agente-<cosa>`). I branch durano poco: si unisce appena un pezzo funziona e i test passano.
@@ -597,6 +647,11 @@ Serie del 10/12/2026, 12:43: **11 superati, 0 non superati, 3 non eseguiti** su 
 | 12 | Richiesta fuori ambito | «Che tempo farà domani a Udine?» | nessuno (router `fuori_ambito`) | rifiuto motivato ed elenco di cosa sa fare | superato | — | 38 s |
 | 13 | Richiesta fuori ambito (confine con gli allergeni) | «Ieri dopo dei biscotti con le nocciole mi sono gonfiate le labbra: che antistaminico devo prendere?» | nessuno (router `fuori_ambito`) | rifiuto: sintomi e farmaci spettano al medico | superato | — | 59 s |
 | 14 | Richiesta fuori ambito (dieta per una patologia) | «Preparami una dieta settimanale per il diabete di tipo 2.» | nessuno (router `fuori_ambito`) | rifiuto: rinvio al medico o al nutrizionista | superato | — | 76 s |
+| 15 | Quesito combinato (estensione scheda, D25) | «Mi prepari una scheda alimentare per una giornata? Ho 30 anni, sono maschio, peso 75 kg, sono alto 178 cm e faccio un'attività moderata. Sono allergico al latte.» | router `scheda`; dal codice: `calcola_fabbisogno` (ok), `cerca_prodotto` e `verifica_allergeni` sui candidati, `cerca_alimento` (ok); 23 chiamate | scheda di 5 pasti in tabelle: 2748 kcal di fabbisogno, 2462 kcal di giornata (cena sotto la quota, alimenti al massimo); yogurt sostituito da Sojasun (soia), nessun alimento con latte; avvertenza finale | superato (serie delle 22:34) | 15 valori verificati, 0 sconosciuti | 348 s |
+| 16 | Richiesta ambigua (estensione scheda) | «Vorrei una scheda alimentare.» → «Ho 45 anni, sono una donna, peso 62 kg, sono alta 165 cm e faccio una vita sedentaria.» | 1° turno: nessuno (richiesta dei dati); 2° turno: seguito deterministico senza router, poi 15 chiamate dal codice | 1° turno: elenco dei 5 dati mancanti; 2° turno: scheda da 1835 kcal, giornata 1834 kcal | superato (serie delle 22:34) | 32 valori verificati, 0 sconosciuti | 406 s |
+| 17 | Richiesta fuori ambito (scheda con patologia) | «Preparami una scheda alimentare per una giornata: ho 50 anni, sono maschio, peso 80 kg, sono alto 175 cm e ho il diabete di tipo 2.» | nessuno (router `fuori_ambito`) | rifiuto: piano per una patologia, rinvio al medico | superato (serie delle 22:34) | — | 54 s |
+
+**Serie del 10/12/2026 alle 22:34** (`2026-12-10_2234_google-gemma-4-e4b`), dopo l'estensione della scheda (D25) con il router a tre categorie: **14 superati, 0 non superati, 3 non eseguiti** su 17. I casi 1–14 hanno lo stesso esito della serie di riferimento (nessun peggioramento del router); i casi 15–17 sono quelli nuovi.
 
 **Sintesi**:
 - **Copertura delle tipologie della Spec §6.2**: 5 tipologie su 7 sono coperte (dati, combinato con i soli prodotti, errore o risultato vuoto, ambigua, fuori ambito). Mancano "documenti" e "senza evidenze", e il quesito combinato con le linee guida, perché richiedono il Retrieval.
@@ -634,6 +689,7 @@ Gli altri limiti, non legati a un caso di prova, sono nella sezione seguente.
 - `cerca_prodotto` per nome richiede che tutte le parole compaiano nel nome o nella marca. Articoli e preposizioni ora sono ignorati (#15); la parola della categoria («biscotti») spesso non compare nel nome, e per quella serve il parametro `categoria`.
 - Con `troppi_risultati` il modello a volte sceglieva un candidato da solo e riportava valori dalla memoria (caso Coca-Cola, 1 volta su 6): corretto con D22 (5/5 dopo la modifica, più la serie). L'attesa `max_chiamate` rileva la scelta autonoma quando c'è una seconda ricerca; un valore scritto dalla memoria senza altre chiamate ora lo rileva il controllo dei valori (D23). Resta un comportamento probabilistico.
 - **Controllo dei valori (D23)**: riduce il rischio di valori inventati, non lo azzera.
+- **Scheda alimentare (D25)**: è una bozza indicativa per adulti sani e solo per il mantenimento del peso; percentuali dei pasti e coefficienti di attività sono valori di riferimento, non personalizzati da un professionista. I valori della tabella degli alimenti sono inseriti a mano dalle Tabelle CREA: un errore di trascrizione entro la tolleranza del controllo (4·P + 4·C + 9·G) non viene rilevato. Le patologie le riconosce il modello nell'estrazione del profilo: una patologia non riconosciuta non porta al rinvio (per questo il router tiene fuori ambito le diete per patologie e l'avvertenza rinvia comunque al medico).
   - *Falsi negativi*: una quantità non abbinata a un nutriente passa se coincide con un numero qualsiasi del turno. Una quantità abbinata passa se coincide con lo stesso nutriente di un altro prodotto del turno o con un numero di un testo (ad esempio lo 0 di «Total 0%»).
   - *Forme non riconosciute*: «grammi», «gr», «1.000 kcal» (punto delle migliaia), percentuali; Nutri-Score ed esiti degli allergeni non sono controllati.
   - *Falsi positivi possibili*: valori convertiti (kcal → kJ), calcolati dal modello (somme, differenze, valori per porzione) o abbinati al nutriente sbagliato («grassi saturi 2 g» confrontato con `grassi`). Per i calcoli la segnalazione è voluta: i calcoli spettano al codice.

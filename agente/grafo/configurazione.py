@@ -34,6 +34,9 @@ class Configurazione:
     mcp_config: Path
     ambito_path: Path
     nome_strumento_ricerca: str
+    strumenti_scheda: frozenset[str]   # usati solo dal ramo scheda, non legati al modello
+    scheda_max_chiamate: int           # tetto delle chiamate agli strumenti nel ramo scheda
+    ripartizione_path: Path            # parametri e composizione dei pasti della scheda
 
     def testo_ambito(self) -> str:
         return self.ambito_path.read_text(encoding="utf-8")
@@ -63,4 +66,10 @@ def carica(richiedi_modello: bool = True) -> Configurazione:
         mcp_config=_percorso(os.environ.get("MCP_CONFIG", "config/mcp_server.json")),
         ambito_path=_percorso(os.environ.get("AMBITO_PATH", "config/ambito.txt")),
         nome_strumento_ricerca=os.environ.get("NOME_STRUMENTO_RICERCA", "cerca_linee_guida"),
+        strumenti_scheda=frozenset(
+            n.strip() for n in os.environ.get(
+                "STRUMENTI_SCHEDA", "calcola_fabbisogno,cerca_alimento").split(",") if n.strip()
+        ),
+        scheda_max_chiamate=int(os.environ.get("SCHEDA_MAX_CHIAMATE", "40")),
+        ripartizione_path=_percorso(os.environ.get("RIPARTIZIONE_PATH", "config/ripartizione.json")),
     )

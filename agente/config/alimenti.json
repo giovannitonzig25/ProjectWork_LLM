@@ -1,0 +1,787 @@
+{
+  "_istruzioni": [
+    "Valori per 100 g di parte edibile dalle Tabelle di composizione degli alimenti CREA (aggiornamento 2019), letti il 10/12/2026 dalle pagine indicate in fonte.url: energia_kcal = 'Energia (kcal)', proteine, carboidrati = 'Carboidrati disponibili', grassi = 'Lipidi', fibre = 'Fibra totale'. 'tr' (tracce) è registrato come 0.",
+    "porzione_g: porzione standard indicata nella stessa pagina CREA.",
+    "frequenza_settimanale: porzioni a settimana dalle Linee guida CREA 2018; facoltativa (null finché non è ricavata dalle linee guida).",
+    "allergeni: nomi italiani dei 14 allergeni UE (es. glutine, latte, uova, pesce).",
+    "Per aggiungere un alimento basta una nuova voce con tutti i campi: il server la valida (kcal coerenti con 4*proteine + 4*carboidrati + 9*grassi)."
+  ],
+  "alimenti": [
+    {
+      "nome": "Pasta di semola",
+      "gruppo": "cereali",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": 341.0,
+        "proteine": 13.5,
+        "carboidrati": 72.7,
+        "grassi": 1.2,
+        "fibre": 1.7
+      },
+      "porzione_g": 80,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "glutine"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Pasta di semola",
+        "codice": "000800",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/000800",
+        "parte_edibile": "100 %"
+      }
+    },
+    {
+      "nome": "Pasta integrale",
+      "gruppo": "cereali",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": 330.0,
+        "proteine": 13.3,
+        "carboidrati": 64.8,
+        "grassi": 2.2,
+        "fibre": 7.1
+      },
+      "porzione_g": 80,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "glutine"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Pasta di semola, integrale",
+        "codice": "000850",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/000850",
+        "parte_edibile": "100 %"
+      }
+    },
+    {
+      "nome": "Riso brillato",
+      "gruppo": "cereali",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": 334.0,
+        "proteine": 6.7,
+        "carboidrati": 80.4,
+        "grassi": 0.4,
+        "fibre": 1.0
+      },
+      "porzione_g": 80,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Riso, brillato",
+        "codice": "000100",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/000100",
+        "parte_edibile": "100 %"
+      }
+    },
+    {
+      "nome": "Riso integrale",
+      "gruppo": "cereali",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": 341.0,
+        "proteine": 7.5,
+        "carboidrati": 77.4,
+        "grassi": 1.9,
+        "fibre": 1.9
+      },
+      "porzione_g": 80,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Riso, integrale",
+        "codice": "000110",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/000110",
+        "parte_edibile": "100 %"
+      }
+    },
+    {
+      "nome": "Pane bianco",
+      "gruppo": "cereali",
+      "stato": "tal quale",
+      "valori_100g": {
+        "energia_kcal": 268.0,
+        "proteine": 8.1,
+        "carboidrati": 59.5,
+        "grassi": 0.5,
+        "fibre": 3.8
+      },
+      "porzione_g": 50,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "glutine"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Pane bianco",
+        "codice": "000530",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/000530",
+        "parte_edibile": "100 %"
+      }
+    },
+    {
+      "nome": "Pane integrale",
+      "gruppo": "cereali",
+      "stato": "tal quale",
+      "valori_100g": {
+        "energia_kcal": 224.0,
+        "proteine": 8.5,
+        "carboidrati": 44.1,
+        "grassi": 1.3,
+        "fibre": 6.5
+      },
+      "porzione_g": 50,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "glutine"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Pane di tipo integrale",
+        "codice": "000550",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/000550",
+        "parte_edibile": "100 %"
+      }
+    },
+    {
+      "nome": "Fette biscottate",
+      "gruppo": "cereali",
+      "stato": "tal quale",
+      "valori_100g": {
+        "energia_kcal": 387.0,
+        "proteine": 11.3,
+        "carboidrati": 75.0,
+        "grassi": 6.0,
+        "fibre": 3.5
+      },
+      "porzione_g": 30,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "glutine"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Fette biscottate",
+        "codice": "001500",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/001500",
+        "parte_edibile": "100 %"
+      }
+    },
+    {
+      "nome": "Fagioli borlotti secchi",
+      "gruppo": "legumi",
+      "stato": "secco, crudo",
+      "valori_100g": {
+        "energia_kcal": 312.0,
+        "proteine": 20.2,
+        "carboidrati": 47.7,
+        "grassi": 2.0,
+        "fibre": 17.3
+      },
+      "porzione_g": 50,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Fagioli, Borlotti, secchi",
+        "codice": "004120",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/004120",
+        "parte_edibile": "100 %"
+      }
+    },
+    {
+      "nome": "Ceci secchi",
+      "gruppo": "legumi",
+      "stato": "secco, crudo",
+      "valori_100g": {
+        "energia_kcal": 343.0,
+        "proteine": 20.9,
+        "carboidrati": 46.9,
+        "grassi": 6.3,
+        "fibre": 13.6
+      },
+      "porzione_g": 50,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Ceci, secchi",
+        "codice": "004000",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/004000",
+        "parte_edibile": "100 %"
+      }
+    },
+    {
+      "nome": "Lenticchie secche",
+      "gruppo": "legumi",
+      "stato": "secco, crudo",
+      "valori_100g": {
+        "energia_kcal": 319.0,
+        "proteine": 22.7,
+        "carboidrati": 51.1,
+        "grassi": 1.0,
+        "fibre": 13.8
+      },
+      "porzione_g": 50,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Lenticchie, secche",
+        "codice": "004500",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/004500",
+        "parte_edibile": "100 %"
+      }
+    },
+    {
+      "nome": "Petto di pollo",
+      "gruppo": "carne",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": 100.0,
+        "proteine": 23.3,
+        "carboidrati": 0.0,
+        "grassi": 0.8,
+        "fibre": 0.0
+      },
+      "porzione_g": 100,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Pollo, petto, crudo",
+        "codice": "106500",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/106500",
+        "parte_edibile": "98 %"
+      }
+    },
+    {
+      "nome": "Fesa di tacchino",
+      "gruppo": "carne",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": 107.0,
+        "proteine": 24.0,
+        "carboidrati": 0.0,
+        "grassi": 1.2,
+        "fibre": 0.0
+      },
+      "porzione_g": 100,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Tacchino, fesa, crudo",
+        "codice": "106850",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/106850",
+        "parte_edibile": "100 %"
+      }
+    },
+    {
+      "nome": "Manzo (girello)",
+      "gruppo": "carne",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": 110.0,
+        "proteine": 21.3,
+        "carboidrati": 0.0,
+        "grassi": 2.8,
+        "fibre": 0.0
+      },
+      "porzione_g": 100,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Bovino adulto o vitellone, girello, crudo",
+        "codice": "101180",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/101180",
+        "parte_edibile": "100 %"
+      }
+    },
+    {
+      "nome": "Merluzzo o nasello",
+      "gruppo": "pesce",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": 71.0,
+        "proteine": 17.0,
+        "carboidrati": 0.0,
+        "grassi": 0.3,
+        "fibre": 0.0
+      },
+      "porzione_g": 150,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "pesce"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Merluzzo o nasello",
+        "codice": "121410",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/121410",
+        "parte_edibile": "76 %"
+      }
+    },
+    {
+      "nome": "Salmone",
+      "gruppo": "pesce",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": 185.0,
+        "proteine": 18.4,
+        "carboidrati": 1.0,
+        "grassi": 12.0,
+        "fibre": 0.0
+      },
+      "porzione_g": 150,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "pesce"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Salmone",
+        "codice": "122400",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/122400",
+        "parte_edibile": "65 %"
+      }
+    },
+    {
+      "nome": "Orata d'allevamento, filetti",
+      "gruppo": "pesce",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": 159.0,
+        "proteine": 19.7,
+        "carboidrati": 1.2,
+        "grassi": 8.4,
+        "fibre": 0.0
+      },
+      "porzione_g": 150,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "pesce"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Orata d'allevamento, filetti",
+        "codice": "121730",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/121730",
+        "parte_edibile": "100 %"
+      }
+    },
+    {
+      "nome": "Tonno in salamoia, sgocciolato",
+      "gruppo": "pesce",
+      "stato": "sgocciolato",
+      "valori_100g": {
+        "energia_kcal": 103.0,
+        "proteine": 25.1,
+        "carboidrati": 0.0,
+        "grassi": 0.3,
+        "fibre": 0.0
+      },
+      "porzione_g": 50,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "pesce"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Tonno in salamoia, sgocciolato",
+        "codice": "123550",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/123550",
+        "parte_edibile": "100 %"
+      }
+    },
+    {
+      "nome": "Uovo di gallina intero",
+      "gruppo": "uova",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": 128.0,
+        "proteine": 12.4,
+        "carboidrati": 0.0,
+        "grassi": 8.7,
+        "fibre": 0.0
+      },
+      "porzione_g": 50,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "uova"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Uova di gallina, intero",
+        "codice": "181100",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/181100",
+        "parte_edibile": "91 %"
+      }
+    },
+    {
+      "nome": "Fiocchi di formaggio magro",
+      "gruppo": "latticini",
+      "stato": "tal quale",
+      "valori_100g": {
+        "energia_kcal": 115.0,
+        "proteine": 9.7,
+        "carboidrati": 3.2,
+        "grassi": 7.1,
+        "fibre": 0.0
+      },
+      "porzione_g": 50,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "latte"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Fiocchi di formaggio magro",
+        "codice": "170010",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/170010",
+        "parte_edibile": "100 %"
+      }
+    },
+    {
+      "nome": "Ricotta di vacca",
+      "gruppo": "latticini",
+      "stato": "tal quale",
+      "valori_100g": {
+        "energia_kcal": 146.0,
+        "proteine": 8.8,
+        "carboidrati": 3.5,
+        "grassi": 10.9,
+        "fibre": 0.0
+      },
+      "porzione_g": 100,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "latte"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Ricotta di vacca",
+        "codice": "166820",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/166820",
+        "parte_edibile": "100 %"
+      }
+    },
+    {
+      "nome": "Mozzarella di vacca",
+      "gruppo": "latticini",
+      "stato": "tal quale",
+      "valori_100g": {
+        "energia_kcal": 253.0,
+        "proteine": 18.7,
+        "carboidrati": 0.7,
+        "grassi": 19.5,
+        "fibre": 0.0
+      },
+      "porzione_g": 100,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "latte"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Mozzarella di vacca",
+        "codice": "164820",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/164820",
+        "parte_edibile": "100 %"
+      }
+    },
+    {
+      "nome": "Latte parzialmente scremato",
+      "gruppo": "latticini",
+      "stato": "tal quale",
+      "valori_100g": {
+        "energia_kcal": 46.0,
+        "proteine": 3.5,
+        "carboidrati": 5.0,
+        "grassi": 1.5,
+        "fibre": 0.0
+      },
+      "porzione_g": 125,
+      "frequenza_settimanale": null,
+      "allergeni": [
+        "latte"
+      ],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Latte di vacca, pastorizzato, parzialmente scremato",
+        "codice": "135020",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/135020",
+        "parte_edibile": "100 %"
+      }
+    },
+    {
+      "nome": "Zucchine",
+      "gruppo": "verdura",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": 16.0,
+        "proteine": 1.5,
+        "carboidrati": 1.7,
+        "grassi": 0.1,
+        "fibre": 1.2
+      },
+      "porzione_g": 200,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Zucchine, crude",
+        "codice": "005730",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/005730",
+        "parte_edibile": "88 %"
+      }
+    },
+    {
+      "nome": "Pomodori da insalata",
+      "gruppo": "verdura",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": 19.0,
+        "proteine": 1.2,
+        "carboidrati": 2.8,
+        "grassi": 0.2,
+        "fibre": 1.0
+      },
+      "porzione_g": 200,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Pomodori, da insalata, freschi",
+        "codice": "006600",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/006600",
+        "parte_edibile": "100 %"
+      }
+    },
+    {
+      "nome": "Lattuga",
+      "gruppo": "verdura",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": 22.0,
+        "proteine": 1.8,
+        "carboidrati": 2.2,
+        "grassi": 0.4,
+        "fibre": 1.5
+      },
+      "porzione_g": 80,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Lattuga, fresca",
+        "codice": "005410",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/005410",
+        "parte_edibile": "80 %"
+      }
+    },
+    {
+      "nome": "Spinaci",
+      "gruppo": "verdura",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": 35.0,
+        "proteine": 3.4,
+        "carboidrati": 2.9,
+        "grassi": 0.7,
+        "fibre": 1.9
+      },
+      "porzione_g": 200,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Spinaci, crudi",
+        "codice": "005700",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/005700",
+        "parte_edibile": "83 %"
+      }
+    },
+    {
+      "nome": "Carote",
+      "gruppo": "verdura",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": 41.0,
+        "proteine": 1.1,
+        "carboidrati": 7.6,
+        "grassi": 0.2,
+        "fibre": 3.1
+      },
+      "porzione_g": 200,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Carote, crude",
+        "codice": "005150",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/005150",
+        "parte_edibile": "95 %"
+      }
+    },
+    {
+      "nome": "Broccolo verde ramoso",
+      "gruppo": "verdura",
+      "stato": "crudo",
+      "valori_100g": {
+        "energia_kcal": 30.0,
+        "proteine": 3.4,
+        "carboidrati": 2.0,
+        "grassi": 0.3,
+        "fibre": 3.0
+      },
+      "porzione_g": 200,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Cavolo broccolo verde ramoso, crudo",
+        "codice": "005180",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/005180",
+        "parte_edibile": "72 %"
+      }
+    },
+    {
+      "nome": "Mela con buccia",
+      "gruppo": "frutta",
+      "stato": "parte edibile",
+      "valori_100g": {
+        "energia_kcal": 44.0,
+        "proteine": 0.2,
+        "carboidrati": 10.0,
+        "grassi": 0.0,
+        "fibre": 2.6
+      },
+      "porzione_g": 150,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Mele, fresche, con buccia",
+        "codice": "007120",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/007120",
+        "parte_edibile": "85 %"
+      }
+    },
+    {
+      "nome": "Banana",
+      "gruppo": "frutta",
+      "stato": "parte edibile",
+      "valori_100g": {
+        "energia_kcal": 76.0,
+        "proteine": 1.2,
+        "carboidrati": 17.4,
+        "grassi": 0.3,
+        "fibre": 1.8
+      },
+      "porzione_g": 150,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Banane, fresche",
+        "codice": "007510",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/007510",
+        "parte_edibile": "65 %"
+      }
+    },
+    {
+      "nome": "Arancia",
+      "gruppo": "frutta",
+      "stato": "parte edibile",
+      "valori_100g": {
+        "energia_kcal": 37.0,
+        "proteine": 0.7,
+        "carboidrati": 7.8,
+        "grassi": 0.2,
+        "fibre": 1.6
+      },
+      "porzione_g": 150,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Arance, fresche",
+        "codice": "008000",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/008000",
+        "parte_edibile": "80 %"
+      }
+    },
+    {
+      "nome": "Pera senza buccia",
+      "gruppo": "frutta",
+      "stato": "parte edibile",
+      "valori_100g": {
+        "energia_kcal": 43.0,
+        "proteine": 0.3,
+        "carboidrati": 8.8,
+        "grassi": 0.1,
+        "fibre": 3.8
+      },
+      "porzione_g": 150,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Pere, fresche, senza buccia",
+        "codice": "007260",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/007260",
+        "parte_edibile": "84 %"
+      }
+    },
+    {
+      "nome": "Kiwi",
+      "gruppo": "frutta",
+      "stato": "parte edibile",
+      "valori_100g": {
+        "energia_kcal": 48.0,
+        "proteine": 1.2,
+        "carboidrati": 9.0,
+        "grassi": 0.6,
+        "fibre": 2.2
+      },
+      "porzione_g": 150,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Kiwi, freschi",
+        "codice": "007570",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/007570",
+        "parte_edibile": "87 %"
+      }
+    },
+    {
+      "nome": "Olio extravergine di oliva",
+      "gruppo": "condimenti",
+      "stato": "tal quale",
+      "valori_100g": {
+        "energia_kcal": 899.0,
+        "proteine": 0.0,
+        "carboidrati": 0.0,
+        "grassi": 99.9,
+        "fibre": 0.0
+      },
+      "porzione_g": 10,
+      "frequenza_settimanale": null,
+      "allergeni": [],
+      "fonte": {
+        "documento": "Tabelle di composizione degli alimenti CREA",
+        "voce": "Olio di oliva extra vergine",
+        "codice": "009210",
+        "url": "https://www.alimentinutrizione.it/tabelle-nutrizionali/009210",
+        "parte_edibile": "100 %"
+      }
+    }
+  ]
+}

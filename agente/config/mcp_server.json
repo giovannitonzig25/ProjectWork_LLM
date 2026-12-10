@@ -3,5 +3,10 @@
     "transport": "stdio",
     "command": "python",
     "args": ["-m", "mcp_prodotti.server"]
+  },
+  "scheda": {
+    "transport": "stdio",
+    "command": "python",
+    "args": ["-m", "mcp_scheda.server"]
   }
 }

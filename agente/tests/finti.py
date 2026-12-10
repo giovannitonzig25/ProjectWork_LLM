@@ -42,14 +42,32 @@ class _RouterFinto:
         return esito
 
 
+class _ProfiloFinto:
+    """Estrazione del profilo della scheda: restituisce i profili programmati (dict o eccezioni)."""
+
+    def __init__(self, modello):
+        self.modello = modello
+
+    async def ainvoke(self, messaggi):
+        self.modello.chiamate_profilo.append(messaggi)
+        if not self.modello.profili:
+            raise AssertionError("ModelloFinto: nessun profilo programmato rimasto")
+        profilo = self.modello.profili.pop(0)
+        if isinstance(profilo, Exception):
+            raise profilo
+        return profilo
+
+
 class ModelloFinto:
     """Restituisce in ordine le risposte programmate e registra cosa riceve."""
 
-    def __init__(self, risposte=(), esiti_router=()):
+    def __init__(self, risposte=(), esiti_router=(), profili=()):
         self.risposte = list(risposte)
         self.esiti_router = list(esiti_router)
+        self.profili = list(profili)
         self.chiamate_modello: list[list] = []
         self.chiamate_router: list[list] = []
+        self.chiamate_profilo: list[list] = []
         self.strumenti_collegati: list[str] = []
 
     def bind_tools(self, strumenti):
@@ -57,6 +75,8 @@ class ModelloFinto:
         return self
 
     def with_structured_output(self, schema, **_):
+        if getattr(schema, "__name__", "") == "ProfiloUtente":
+            return _ProfiloFinto(self)
         return _RouterFinto(self)
 
     async def ainvoke(self, messaggi):
@@ -108,3 +128,29 @@ async def strumento_guasto(valore: str) -> str:
 async def strumento_validazione(valore: str) -> str:
     """Strumento che segnala un errore di validazione, come un server MCP."""
     raise ToolException("1 validation error: valore deve contenere solo cifre")
+
+
+# --- tabella degli alimenti di prova (change scheda-alimentare) ------------------------
+# Valori scritti a mano per i test: NON sono quelli delle Tabelle CREA.
+
+def voce_alimento(nome, gruppo, kcal, p, c, g, allergeni=(), porzione=80):
+    return {"nome": nome, "gruppo": gruppo, "stato": "crudo",
+            "valori_100g": {"energia_kcal": kcal, "proteine": p, "carboidrati": c,
+                            "grassi": g, "fibre": 1.0},
+            "porzione_g": porzione, "frequenza_settimanale": 3, "allergeni": list(allergeni),
+            "fonte": {"documento": "tabella di prova", "voce": nome}}
+
+
+ALIMENTI_PROVA = [
+    voce_alimento("Pasta di prova", "cereali", 350, 12, 72, 1.5, ["glutine"]),
+    voce_alimento("Riso di prova", "cereali", 340, 7, 78, 0.5),
+    voce_alimento("Pane di prova", "cereali", 270, 8, 56, 1.5, ["glutine"], porzione=50),
+    voce_alimento("Ceci di prova", "legumi", 330, 20, 50, 6, porzione=50),
+    voce_alimento("Pollo di prova", "carne", 110, 23, 0, 1.5, porzione=100),
+    voce_alimento("Merluzzo di prova", "pesce", 80, 17, 0, 0.7, ["pesce"], porzione=150),
+    voce_alimento("Uovo di prova", "uova", 130, 12.5, 0.5, 8.5, ["uova"], porzione=50),
+    voce_alimento("Ricotta di prova", "latticini", 145, 9, 3.5, 11, ["latte"], porzione=100),
+    voce_alimento("Zucchine di prova", "verdura", 15, 1.3, 1.5, 0.1, porzione=200),
+    voce_alimento("Mela di prova", "frutta", 50, 0.3, 12, 0.2, porzione=150),
+    voce_alimento("Olio di prova", "condimenti", 899, 0, 0, 99.9, porzione=10),
+]

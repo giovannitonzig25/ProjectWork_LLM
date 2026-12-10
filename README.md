@@ -311,6 +311,13 @@ Avvio: `python -m mcp_prodotti.server` dalla cartella `agente/`. Ogni risultato 
 - `esito` per allergene: `presente` (campo `allergens_tags`) | `tracce` (`traces_tags`) | `assente` (`allergens_tags+traces_tags`) | `non verificabile` (`null`, quando `allergeni_verificabili` è falso: **mai `assente`**).
 - Prodotto inesistente: `nessun_risultato`, senza `risultati`. Nome di allergene sconosciuto: `errore` con l'elenco dei nomi validi.
 
+#### Server MCP `scheda` (stdio), estensione scheda alimentare
+Avvio: `python -m mcp_scheda.server` dalla cartella `agente/`. Strumenti usati **solo dal ramo `scheda` del grafo** (procedura fissa nel codice, decisione D25), non dal modello dell'assistente; li elenca `GET /health` insieme agli altri. Il contratto 2 non cambia: la scheda arriva in `risposta`, le chiamate compaiono in `strumenti`.
+- **`calcola_fabbisogno(peso_kg, altezza_cm, eta, sesso, attivita)`**: `sesso` `m`/`f`, `attivita` `sedentaria`/`moderata`/`attiva`. Esito `ok` con `bmi`, `dispendio_a_riposo.energia_kcal` (Mifflin-St Jeor), `fabbisogno.energia_kcal`, `macronutrienti` (grammi di `proteine`, `grassi`, `carboidrati`), `pasti` (`colazione`, `spuntino`, `pranzo`, `merenda`, `cena` con `energia_kcal`), `avvisi`; `escluso` (età sotto 18, BMI fuori 18,5–30) con il rinvio al medico; `errore` per valori non validi.
+- **`cerca_alimento(nome?, gruppo?, allergeni_da_escludere?)`**: alimenti generici della tabella `config/alimenti.json` (Tabelle di composizione CREA) con `nome`, `gruppo`, `stato`, `valori_100g` (`energia_kcal`, `proteine`, `carboidrati`, `grassi`, `fibre`), `porzione_g`, `frequenza_settimanale`, `allergeni`, `fonte`. Esiti `ok`, `nessun_risultato` (lista vuota), `errore` (gruppo o allergene sconosciuto, tabella non valida).
+
+Router dell'agente: oltre a `in_ambito` e `fuori_ambito` c'è la categoria `scheda` (richiesta di una scheda alimentare personale). Le diete per patologie restano `fuori_ambito`.
+
 ---
 
 ## Test

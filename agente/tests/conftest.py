@@ -64,3 +64,16 @@ def catalogo_prova(tmp_path, monkeypatch):
     conn.close()
     monkeypatch.setenv("CATALOGO_DB_PATH", str(percorso))
     return percorso
+
+
+@pytest.fixture
+def tabella_alimenti_prova(tmp_path, monkeypatch):
+    """Tabella degli alimenti di prova (tests/finti.py) come tabella predefinita (ALIMENTI_PATH)."""
+    import json
+
+    from tests.finti import ALIMENTI_PROVA
+
+    percorso = tmp_path / "alimenti.json"
+    percorso.write_text(json.dumps({"alimenti": ALIMENTI_PROVA}), encoding="utf-8")
+    monkeypatch.setenv("ALIMENTI_PATH", str(percorso))
+    return percorso

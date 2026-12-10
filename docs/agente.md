@@ -423,6 +423,22 @@ Osservazioni:
 - Solo documentazione: nessun change OpenSpec, nessuna modifica al codice.
 - I casi 1, 7 e 8 (`cerca_linee_guida`) si aggiungono alla tabella dopo l'integrazione con il Retrieval (#10).
 
+### 10/12/2026: contratti e README principale per la consegna (parte del #12)
+Lavoro sul branch `feature/agente-consegna`. Sono solo documenti, senza change OpenSpec.
+- **`docs/contratti.md`**:
+  - tabella iniziale con lo stato di ogni contratto;
+  - **contratto 1** riscritto come **proposta dell'Agente**: il formato è quello che il grafo legge già (`esito`, `messaggio`, `nota`, `passaggi` con `id` citabile, `documento`, `direttiva`, `sezione`, `pagina`, `testo`, `punteggio`, `affidabilita`), più parametri, soglie ed errori presi da `CLAUDE.md`. Va confermato con il Retrieval;
+  - **contratto 2** "concordato", perché il backend su `feature/app` lo usa già. Aggiornati i tempi con le durate della serie del 10/12 (38–391 s) e l'esempio di `/health` (61 prodotti);
+  - **contratto 3** "definitivo".
+- **`README.md` principale**, che prima era vuoto:
+  - struttura completa di consegna, secondo la Spec §6.1: descrizione, architettura, prerequisiti, configurazione, dati, avvio, verifica dell'avvio, componenti, formati, test, casi di prova, limiti, fonti e licenze, gruppo;
+  - le sezioni della parte Agente e le informazioni comuni sono complete;
+  - quelle di Applicazione e Retrieval sono **vuote, con un segnaposto**, così i proprietari sanno dove scrivere. Su richiesta dell'utente non sono state riempite, nemmeno con il contenuto di `app/README.md` già presente su `feature/app`.
+- **Formati nel README**: per ora c'è un riassunto con il rimando a `docs/contratti.md`. La copia integrale si fa alla consegna (#12), quando anche il contratto 1 è definitivo, per non avere due copie da tenere allineate (regola di `CLAUDE.md`).
+- **Da comunicare al gruppo**, prima del merge in `dev` (regola dei contratti):
+  - Retrieval: la proposta del contratto 1;
+  - Applicazione: lo stato "concordato" del contratto 2 e le sezioni del README da completare.
+
 ---
 
 ## Da fare
@@ -444,7 +460,7 @@ I **blocchi** raggruppano compiti che toccano gli stessi file: un blocco intero 
 | 9 | **B: strumenti e prove** | *(facoltativo)* Strumento `confronta_prodotti` (Spec §4.4) | `agente/mcp_prodotti/` | | |
 | 10 | **C: integrazione** (quando parte il Retrieval) | Aggiungere il server di `cerca_linee_guida` a `config/mcp_server.json`, confermare il formato dei passaggi, provare i casi "documenti" e "senza evidenze" | `agente/config/`, `agente/grafo/grafo.py` (solo se il formato cambia) | | |
 | 11 | **D: consegna** | Parte Agente del rapporto di valutazione (casi di prova, limiti noti) | `docs/agente.md` | Alberto | ✅ 10/12/2026 ([rapporto](#rapporto-di-valutazione-parte-agente)); i casi 1, 7 e 8 vanno aggiunti dopo il #10 |
-| 12 | **D: consegna** | Merge di `feature/agente` in `dev`, contratti definitivi nel README principale | — | | |
+| 12 | **D: consegna** | Merge di `feature/agente` in `dev`, contratti definitivi nel README principale | `README.md`, `docs/contratti.md` | Alberto | in corso: README impostato e contratti aggiornati il 10/12 (`feature/agente-consegna`); restano la copia dei contratti nel README e il merge |
 | 14 | **B: strumenti e prove** | Router: la verifica degli allergeni dichiarati in un turno precedente non è un'indicazione medica (caso `combinato_due_turni` non superato) | `config/ambito.txt`, `grafo/prompt.py` (router) | Alberto | ✅ 01/12/2026 (D21) |
 | 15 | **B: strumenti e prove** | `cerca_prodotto`: ignorare articoli e preposizioni nella ricerca per nome («lo yogurt della Coop» oggi non trova nulla) | `mcp_prodotti/strumenti.py` | Alberto | ✅ 01/12/2026 (`ricerca-parole-vuote`) |
 | 16 | **B: strumenti e prove** | Con `troppi_risultati` il modello a volte sceglie un candidato da solo e aggiunge valori dalla memoria (caso Coca-Cola, Spec §4.5). Da valutare: regola più netta nel prompt e un controllo nei casi di prova che rilevi la scelta autonoma (ad esempio un numero massimo di chiamate a `cerca_prodotto`) | `grafo/prompt.py`, `casi_di_prova/` | Alberto | ✅ 10/12/2026 (`troppi-risultati-senza-scelta`, D22) |

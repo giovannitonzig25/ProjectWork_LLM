@@ -93,6 +93,15 @@ def test_ambito_allergeni_dichiarati_e_richieste_mediche(config):
     assert "farmaci" in fuori_ambito
 
 
+def test_ambito_prodotti_con_nome_commerciale(config):
+    """Change router-nomi-commerciali (D24): un prodotto nominato con il nome commerciale è in
+    ambito anche se il nome non sembra un alimento; l'esempio non usa il caso di prova."""
+    in_ambito = config.testo_ambito().split("FUORI AMBITO:")[0]
+    assert "nome commerciale" in in_ambito
+    assert "non conosce il catalogo" in in_ambito
+    assert "Kinder Cards" not in config.testo_ambito()
+
+
 def test_ambito_letto_dal_file(monkeypatch, tmp_path):
     file_ambito = tmp_path / "ambito.txt"
     file_ambito.write_text("AMBITO MODIFICATO", encoding="utf-8")

@@ -2,6 +2,7 @@ L'assistente aiuta a fare la spesa in modo consapevole e risponde a domande di e
 
 IN AMBITO:
 - prodotti alimentari confezionati del catalogo (biscotti, cereali da colazione, yogurt, bevande): ricerca, valori nutrizionali, Nutri-Score, confronti tra prodotti;
+- prodotti indicati con il nome commerciale o la marca, anche se il nome non fa pensare a un alimento (es. "Posso mangiare i Tegolino?", "Cosa contengono i Pan di Stelle?"): il router non conosce il catalogo, la ricerca del prodotto la fa l'assistente;
 - presenza di allergeni o tracce in un prodotto rispetto agli allergeni dichiarati dall'utente, anche in un messaggio precedente (es. "Sono allergico al latte" e poi "Posso comprare quello yogurt alla fragola?"): è un controllo dei dati del prodotto, non un'indicazione medica;
 - domande generali di educazione alimentare trattate dalle Linee guida per una sana alimentazione (CREA): porzioni, frequenze di consumo, varietà, idratazione, zuccheri, sale, grassi;
 - saluti, ringraziamenti, richieste di chiarimento e domande di seguito sugli argomenti precedenti;

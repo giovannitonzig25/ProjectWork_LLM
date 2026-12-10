@@ -479,6 +479,11 @@ Merge di prova di `origin/feature/app` (06/12) in un branch temporaneo creato da
   - **Persistenza**: dopo `down` e `up` le 2 conversazioni restano separate, con messaggi e strumenti; il catalogo non viene riscaricato.
   - **Senza modello** (server di LM Studio fermo): il backend risponde HTTP 201 in 0,6 s con un messaggio di ruolo `errore` e codice `modello_non_raggiungibile`, salvato nella conversazione; il frontend resta raggiungibile.
 
+### 10/12/2026: contratti 2 e 3 copiati nel README (parte del #12)
+- Nella sezione "Formati tra i componenti" del `README.md` ci sono ora le sezioni 2 e 3 di `docs/contratti.md`, copiate integralmente (Spec §6.1). Rispetto alla fonte cambia solo il livello dei titoli, scalato di uno; un confronto con uno script conferma che il resto è identico.
+- Il contratto 1 si aggiunge quando il Retrieval lo conferma.
+- Fino alla consegna `docs/contratti.md` resta l'unica fonte: **se cambia il contratto 2 o il 3, va aggiornato anche il README**.
+
 ---
 
 ## Da fare

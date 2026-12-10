@@ -22,7 +22,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from pydantic import BaseModel, Field
 
-from grafo import citazioni
+from grafo import citazioni, valori
 from grafo.configurazione import Configurazione
 from grafo.prompt import (
     RISPOSTA_LIMITE, RISPOSTA_RIFIUTO, SYSTEM_PROMPT_AGENTE, SYSTEM_PROMPT_ROUTER,
@@ -182,7 +182,12 @@ def crea_grafo(modello, strumenti: list, config: Configurazione, modello_router=
         esito = citazioni.controlla(testo, stato["passaggi"])
         log.info("citazioni verificate=%d sconosciute=%s ricerche=%d",
                  len(esito["verificate"]), esito["sconosciute"], stato["ricerche"])
-        return {"risposta": esito["risposta"], "fonti": esito["fonti"]}
+        # valori (D23): riferimenti = tutti i messaggi tranne la risposta da controllare
+        riferimenti = [_testo(m.content) for m in stato["messages"][:-1]]
+        controllo_valori = valori.controlla(esito["risposta"], riferimenti)
+        log.info("valori verificati=%d sconosciuti=%s", controllo_valori["verificati"],
+                 json.dumps(controllo_valori["sconosciuti"], ensure_ascii=False))
+        return {"risposta": controllo_valori["risposta"], "fonti": esito["fonti"]}
 
     grafo = StateGraph(Stato)
     grafo.add_node("router", router)

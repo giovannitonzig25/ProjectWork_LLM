@@ -11,7 +11,8 @@ from langchain_core.tools import tool
 from grafo import configurazione
 from grafo.grafo import crea_grafo, stato_iniziale
 from tests.finti import (
-    ModelloFinto, cerca_linee_guida, chiamata, strumento_guasto, strumento_validazione,
+    EsitoRouterFinto, ModelloFinto, cerca_linee_guida, chiamata, strumento_guasto,
+    strumento_validazione,
 )
 
 
@@ -161,6 +162,64 @@ def test_lez8_citazione_senza_ricerca_nel_turno(config):
     stato, _ = _esegui([AIMessage("Secondo le linee guida [12.3].")], config)
     assert stato["fonti"] == []
     assert "[12.3]" in stato["risposta"].split("\n\n", 1)[1]
+
+
+def test_limite_di_passi_registra_i_valori(config, caplog):
+    sempre_strumenti = [chiamata("cerca_prodotto", {"codice_a_barre": "1"}, f"c{i}") for i in range(10)]
+    with caplog.at_level(logging.INFO, logger="agente"):
+        _esegui(sempre_strumenti, config)
+    assert "valori verificati=0 sconosciuti=[]" in caplog.text
+
+
+# --- controllo dei valori numerici (D23, spec controllo-valori) -------------
+
+@tool
+async def cerca_prodotto_con_valori(codice_a_barre: str) -> dict:
+    """Cerca un prodotto con valori (finto)."""
+    return {"esito": "ok", "prodotti": [{"codice_a_barre": codice_a_barre, "nome": "Kinder Cards",
+                                         "valori_100g": {"zuccheri": 42.9, "energia_kcal": 510.0}}]}
+
+
+def _esegui_valori(risposte, config):
+    modello = ModelloFinto(risposte)
+    grafo = crea_grafo(modello, [cerca_prodotto_con_valori, cerca_linee_guida], config)
+    return asyncio.run(grafo.ainvoke(stato_iniziale([HumanMessage("Quanti zuccheri?")])))
+
+
+def test_valore_dal_risultato_dello_strumento(config, caplog):
+    testo = "Le Kinder Cards hanno 42,9 g di zuccheri per 100 g."
+    with caplog.at_level(logging.INFO, logger="agente"):
+        stato = _esegui_valori([chiamata("cerca_prodotto_con_valori", {"codice_a_barre": "8000500269169"}),
+                                AIMessage(testo)], config)
+    assert stato["risposta"] == testo
+    assert 'valori verificati=1 sconosciuti=[]' in caplog.text
+
+
+def test_valore_inventato_nota_in_fondo(config, caplog):
+    testo = "Le Kinder Cards hanno 42,9 g di zuccheri; la versione light ne ha 12 g."
+    with caplog.at_level(logging.INFO, logger="agente"):
+        stato = _esegui_valori([chiamata("cerca_prodotto_con_valori", {"codice_a_barre": "8000500269169"}),
+                                AIMessage(testo)], config)
+    assert stato["risposta"].startswith(testo)  # testo del modello intatto
+    assert "Il valore 12 g non risulta" in stato["risposta"][len(testo):]
+    assert 'valori verificati=1 sconosciuti=["12 g"]' in caplog.text
+
+
+def test_nota_delle_citazioni_e_dei_valori_insieme(config):
+    testo = "Bere 2 litri d'acqua [7.1] e mangiare 80 g di frutta."
+    stato = _esegui_valori([AIMessage(testo)], config)
+    assert stato["risposta"].startswith(testo)
+    aggiunta = stato["risposta"][len(testo):]
+    assert "[7.1]" in aggiunta and "Il valore 80 g non risulta" in aggiunta
+
+
+def test_rifiuto_del_router_senza_controllo_dei_valori(config, caplog):
+    modello = ModelloFinto([], [EsitoRouterFinto("fuori_ambito", "il meteo non riguarda l'alimentazione.")])
+    grafo = crea_grafo(modello, STRUMENTI, config)
+    with caplog.at_level(logging.INFO, logger="agente"):
+        stato = asyncio.run(grafo.ainvoke(stato_iniziale([HumanMessage("Che tempo fa? 30 g")])))
+    assert "valori verificati" not in caplog.text
+    assert "⚠" not in stato["risposta"]
 
 
 def test_lez8_nessuna_citazione(config):

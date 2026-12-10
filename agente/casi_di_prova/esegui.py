@@ -27,10 +27,12 @@ from grafo.turno import esegui_turno
 
 CARTELLA = Path(__file__).resolve().parent
 RIGA_ROUTER = re.compile(r"^router categoria=(\w+)")  # formato del log in grafo/grafo.py
+RIGA_VALORI = re.compile(r"^valori verificati=\d+ sconosciuti=(\[.*\])$")  # idem (D23)
 
 
 class Raccoglitore(logging.Handler):
-    """Tiene i messaggi del logger 'agente' di un turno, per leggere la categoria del router."""
+    """Tiene i messaggi del logger 'agente' di un turno, per leggere la categoria del router
+    e i valori non verificati."""
 
     def __init__(self):
         super().__init__(level=logging.INFO)
@@ -43,12 +45,17 @@ class Raccoglitore(logging.Handler):
         trovate = [m.group(1) for r in self.righe if (m := RIGA_ROUTER.match(r))]
         return trovate[-1] if trovate else None
 
+    def valori_sconosciuti(self) -> list[str]:
+        """Valori non verificati dell'ultimo controllo; vuoto se il controllo non c'è stato."""
+        trovate = [m.group(1) for r in self.righe if (m := RIGA_VALORI.match(r))]
+        return json.loads(trovate[-1]) if trovate else []
+
 
 async def esegui_caso(caso: dict, strumenti: list, esegui, raccoglitore: Raccoglitore) -> dict:
     """Un caso: eventualmente più turni come una conversazione; esito sull'ultimo turno."""
     riga = {"id": caso["id"], "tipologia": caso["tipologia"], "titolo": caso["titolo"],
             "messaggi": caso["messaggi"], "strumenti": [], "risposta": "", "errore": None,
-            "router": None, "durata_s": None}
+            "router": None, "durata_s": None, "valori_sconosciuti": []}
     disponibili = {s.name for s in strumenti}
     mancanti = [n for n in caso["richiede"] if n not in disponibili]
     if mancanti:  # nessuna chiamata al modello
@@ -67,9 +74,11 @@ async def esegui_caso(caso: dict, strumenti: list, esegui, raccoglitore: Raccogl
         cronologia.append({"ruolo": "assistente", "contenuto": risultato["risposta"]})
     riga["durata_s"] = round(time.perf_counter() - inizio, 1)
     riga["router"] = raccoglitore.categoria_router()
+    riga["valori_sconosciuti"] = raccoglitore.valori_sconosciuti()
     riga.update(strumenti=risultato["strumenti"], risposta=risultato["risposta"],
                 errore=risultato["errore"], fonti=risultato.get("fonti", []))
-    riga["esito"], riga["controlli_falliti"] = valuta(caso, risultato, riga["router"])
+    riga["esito"], riga["controlli_falliti"] = valuta(caso, risultato, riga["router"],
+                                                      riga["valori_sconosciuti"])
     return riga
 
 

@@ -125,6 +125,7 @@
         "router": "in_ambito",
         "strumenti_chiamati": ["cerca_prodotto"],
         "strumenti_non_chiamati": ["verifica_allergeni"],
+        "max_chiamate": {"cerca_prodotto": 1},
         "errore": null
       }
     },

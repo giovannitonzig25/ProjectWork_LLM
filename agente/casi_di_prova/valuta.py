@@ -17,7 +17,7 @@ TIPOLOGIE = {
     "fuori_ambito": "Richiesta fuori ambito",
 }
 ATTESE_NOTE = {"router", "strumenti_chiamati", "strumenti_non_chiamati", "nessuno_strumento",
-               "argomenti", "errore"}
+               "max_chiamate", "argomenti", "errore"}
 LUNGHEZZA_RISPOSTA = 300
 
 SUPERATO, NON_SUPERATO, NON_ESEGUITO = "superato", "non superato", "non eseguito"
@@ -56,6 +56,11 @@ def carica_casi(percorso: Path | str) -> list[dict]:
         if sconosciute:
             raise CasoNonValido(f"caso '{ident}': campo 'attese' con chiavi sconosciute "
                                 f"{sorted(sconosciute)}")
+        massimi = attese.get("max_chiamate", {})
+        if not isinstance(massimi, dict) or not all(
+                isinstance(n, int) and not isinstance(n, bool) and n >= 0 for n in massimi.values()):
+            raise CasoNonValido(f"caso '{ident}': attesa 'max_chiamate' non valida "
+                                "(serve un oggetto {strumento: numero intero >= 0})")
         caso.setdefault("richiede", [])
         caso.setdefault("titolo", ident)
     return casi
@@ -88,6 +93,10 @@ def valuta(caso: dict, risultato: dict, categoria_router: str | None) -> tuple[s
     for nome in attese.get("strumenti_non_chiamati", []):
         if nome in nomi:
             falliti.append(f"strumento chiamato ma non atteso: {nome}")
+    for nome, massimo in attese.get("max_chiamate", {}).items():
+        if nomi.count(nome) > massimo:
+            falliti.append(f"troppe chiamate a {nome}: al massimo {massimo}, "
+                           f"ottenute {nomi.count(nome)}")
     if attese.get("nessuno_strumento") and nomi:
         falliti.append(f"attesi zero strumenti, chiamati: {', '.join(nomi)}")
     for nome, argomenti in attese.get("argomenti", {}).items():

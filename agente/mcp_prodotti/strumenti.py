@@ -130,8 +130,10 @@ def cerca_prodotto(
         return {
             "esito": TROPPI_RISULTATI,
             "messaggio": (
-                f"Trovati {len(trovati)} prodotti: troppi. Chiedere all'utente di precisare "
-                "il nome, la marca o il codice a barre."
+                f"Trovati {len(trovati)} prodotti: troppi per rispondere. Non scegliere un "
+                "candidato e non riportare valori nutrizionali o allergeni: elenca i candidati "
+                "con nome e codice a barre e chiedi all'utente quale intende, oppure di "
+                "precisare nome o marca."
             ),
             "totale": len(trovati),
             "candidati": [

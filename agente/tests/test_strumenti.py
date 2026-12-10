@@ -113,6 +113,10 @@ def test_troppe_corrispondenze(catalogo_prova, monkeypatch):
     assert len(r["candidati"]) == 2
     assert all(set(c) == {"codice_a_barre", "nome", "marca"} for c in r["candidati"])
     assert "prodotti" not in r
+    # il messaggio vieta la scelta autonoma e i valori (change troppi-risultati-senza-scelta)
+    assert "Non scegliere un candidato" in r["messaggio"]
+    assert "non riportare valori" in r["messaggio"]
+    assert "chiedi all'utente" in r["messaggio"]
 
 
 # --- catalogo assente ------------------------------------------------------

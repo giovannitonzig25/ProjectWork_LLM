@@ -47,6 +47,9 @@ def test_casi_coprono_le_sette_tipologie():
     ({"messaggi": []}, "messaggi"),
     ({"messaggi": ["  "]}, "messaggi"),
     ({"attese": {"strumenti": ["x"]}}, "attese"),
+    ({"attese": {"max_chiamate": {"cerca_prodotto": -1}}}, "max_chiamate"),
+    ({"attese": {"max_chiamate": {"cerca_prodotto": "uno"}}}, "max_chiamate"),
+    ({"attese": {"max_chiamate": ["cerca_prodotto"]}}, "max_chiamate"),
 ])
 def test_caso_malformato(tmp_path, modifica, campo):
     with pytest.raises(CasoNonValido, match=f"c1.*{campo}"):
@@ -101,6 +104,23 @@ def test_strumento_non_atteso():
     caso = _caso(attese={"strumenti_non_chiamati": ["verifica_allergeni"]})
     esito, falliti = valuta(caso, _risultato([("verifica_allergeni", {})]), None)
     assert esito == NON_SUPERATO and "verifica_allergeni" in falliti[0]
+
+
+def test_troppe_chiamate_allo_stesso_strumento():
+    """Scelta autonoma con troppi_risultati: una seconda ricerca per codice (change
+    troppi-risultati-senza-scelta)."""
+    caso = _caso(attese={"max_chiamate": {"cerca_prodotto": 1}})
+    due = _risultato([("cerca_prodotto", {"nome": "Coca-Cola"}),
+                      ("cerca_prodotto", {"codice_a_barre": "5449000054227"})])
+    esito, falliti = valuta(caso, due, None)
+    assert esito == NON_SUPERATO
+    assert falliti == ["troppe chiamate a cerca_prodotto: al massimo 1, ottenute 2"]
+
+
+def test_chiamate_entro_il_massimo():
+    caso = _caso(attese={"max_chiamate": {"cerca_prodotto": 1, "verifica_allergeni": 0}})
+    una = _risultato([("cerca_prodotto", {"nome": "Coca-Cola"})])
+    assert valuta(caso, una, None) == (SUPERATO, [])
 
 
 # --- tabella -----------------------------------------------------------------

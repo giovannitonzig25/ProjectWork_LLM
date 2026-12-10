@@ -15,7 +15,7 @@ Riferimenti:
 |---|---|---|---|
 | 1. Catalogo prodotti e server MCP `prodotti` | `catalogo-e-mcp-prodotti` | `feature/agente-catalogo` | ✅ fatto (19/21 task, vedi [cosa manca](#cosa-manca-del-passo-1)), archiviato il 01/12 |
 | 2. Grafo dell'agente (LangGraph, router, system prompt, controlli) | `grafo-agente` | `feature/agente-grafo` | ✅ fatto, provato con il modello reale (Gemma 4 E4B, 7/7 casi), unito in `feature/agente` e archiviato il 01/12 |
-| 3. Agente come servizio HTTP e Dockerfile | `api-agente` | `feature/agente-api` | ✅ implementato e provato (test, LM Studio, container); da unire in `feature/agente` |
+| 3. Agente come servizio HTTP e Dockerfile | `api-agente` | `feature/agente-api` | ✅ implementato e provato (test, LM Studio, container), unito in `feature/agente` e archiviato il 01/12 |
 
 ---
 
@@ -43,6 +43,7 @@ Ogni decisione riporta la motivazione e le alternative scartate.
 | D19 | **Tempi**: `TURNO_TIMEOUT=600` s nell'agente (superato, `/chat` risponde con un errore invece di restare appeso); `LLM_TIMEOUT` da 120 a 300 s per singola chiamata al modello; nel contratto 2: una richiesta a `/chat` può durare fino a 10 minuti, il backend usa un timeout ≥ 620 s e l'interfaccia mostra l'attesa | Con E4B un turno dura 100–310 s (D17): serve margine, ma un turno non deve mai bloccare il backend per sempre | Nessun limite sul turno; timeout brevi (i casi combinati fallirebbero) |
 | D20 | **Procedura esplicita nel system prompt** per i prodotti nominati senza codice (prima `cerca_prodotto` per nome, poi `verifica_allergeni` con il codice trovato, senza chiedere né inventare il codice; con pochi prodotti trovati si verificano tutti, nello stesso passo) + **definizione stretta di "ambigua"** + una frase nella **descrizione di `verifica_allergeni`** che rimanda a `cerca_prodotto` | Prima della modifica E4B chiedeva il codice all'utente in 2 domande su 3. Dopo: 3/3 catene complete e gara ancora 7/7. Le chiamate nello stesso passo tengono lontano `MAX_PASSI` | C: `verifica_allergeni` che accetta un nome (cambia il contratto 3, tenuta come ripiego); D: esempi completi nel prompt (troppi token con contesto 8192) |
 | D21 | **Ambito del router**: verificare gli allergeni dichiarati dall'utente, anche in un messaggio precedente, è in ambito, perché è un controllo dei dati del prodotto e non un'indicazione medica; sintomi e reazioni (anche allergiche), terapie e farmaci restano fuori ambito. Solo configurazione (`config/ambito.txt`); l'esempio usa latte e yogurt, diversi dal caso di prova | Il router aveva rifiutato «Posso mangiare le Kinder Cards?» detto dopo «Sono allergico alla frutta a guscio.» (1 volta su 3, difetto intermittente). Dopo: 4/4 e serie completa senza non superati | Riga nel prompt del router (file "caldo", tenuta come ripiego); nessuna modifica, solo limite noto |
+| D22 | **Con `troppi_risultati` nessuna scelta autonoma**: il messaggio dello strumento e una riga del system prompt dicono di non scegliere un candidato, non chiamare altri strumenti sui candidati e non scrivere valori, nemmeno quelli noti al modello; si elencano i candidati con nome e codice e si chiede quale. Nei casi di prova, nuova attesa `max_chiamate` (`{"cerca_prodotto": 1}` per il caso Coca-Cola) | Il modello aveva scelto da solo una Coca-Cola e scritto «0 g di zuccheri» per le Zero, un valore preso dalla memoria (Spec §4.5), 1 volta su 6. Il caso risultava comunque "superato". Il messaggio dello strumento arriva al modello proprio quando decide | Solo il prompt (lontano dal momento della decisione); risposta fissa nel codice del grafo (rigida, tenuta come ripiego); controllo di tutti i valori numerici a fine turno (compito #17) |
 | D13 | Branch a due livelli: `feature/agente` è il branch della parte e contiene solo feature finite; ogni feature ha il suo `feature/agente-<cosa>`, creato da `feature/agente` e riunito lì quando i test passano. Si passa a `dev` da `feature/agente` | La parte ha sempre una versione funzionante; una feature andata male non tocca il resto; un branch per ogni change OpenSpec | Un unico branch per tutta la parte |
 
 ---
@@ -400,6 +401,22 @@ Osservazioni:
 - **Problema trovato rileggendo le risposte**, non legato a questo change: nel caso «Quanti zuccheri ha la Coca-Cola?» (`troppi_risultati`), invece di chiedere quale versione, il modello ne ha scelta una (Original Taste, cercata per codice). Per le versioni Zero ha poi scritto «non specificato nei risultati, ma contengono 0 g di zuccheri»: un valore preso dalla memoria, contro la Spec §4.5. Il caso risulta "superato" perché il controllo verifica solo che non sia chiamato `verifica_allergeni`. Nelle prove precedenti lo stesso caso chiedeva di scegliere: comportamento intermittente. Compito #16.
 - **Limite osservato**: «i biscotti di Mulino Bianco» non trova nulla, perché la parola della categoria («biscotti») spesso non compare nel nome dei prodotti. Il parametro `categoria` di `cerca_prodotto` copre questo caso, se il modello lo usa.
 
+### 10/12/2026: troppi risultati senza scelta autonoma (`troppi-risultati-senza-scelta`)
+- **Novità dal gruppo**:
+  - l'Applicazione (branch `feature/app`) ha backend, frontend Streamlit e `docker-compose.yml`. Usa il blocco dell'agente proposto in `agente/README.md` e un timeout del backend di almeno 620 s (contratto 2);
+  - il Retrieval (`feature/rag`) non ha ancora commit.
+- **Prima il controllo**: nuova attesa `max_chiamate` nei casi di prova. Il caso `ambigua_troppi_risultati` ammette una sola `cerca_prodotto`, così una seconda ricerca per codice, cioè la scelta autonoma del 01/12, rende il caso "non superato".
+- **Base di partenza**, con il controllo attivo e prompt e strumento ancora invariati: 3 esecuzioni (12:09, 12:13, 12:17), **3/3 superate**, nessun valore nelle risposte. In due risposte però il modello indicava un candidato come «il prodotto più generico», e una chiudeva con «Se ti riferisci alla versione Original Taste, posso dirti che ha un contenuto di zuccheri». In tutto il difetto si è visto 1 volta su 6. Si è deciso di correggere comunque, come prevenzione, come per D21.
+- **Modifica** (D22):
+  - messaggio di `troppi_risultati` in `mcp_prodotti/strumenti.py`;
+  - descrizione di `cerca_prodotto` in `mcp_prodotti/server.py`;
+  - una riga in "Uso degli strumenti" di `grafo/prompt.py`, subito dopo la regola sull'esito `ok`.
+- Test: 214 verdi.
+- **Dopo la modifica**:
+  - caso Coca-Cola **5 volte su 5** superato (12:25–12:40, 138–162 s), una sola `cerca_prodotto`. Lette le 5 risposte: nessun valore e nessun candidato suggerito, solo l'elenco con i codici a barre e la domanda;
+  - serie completa (`casi_di_prova/risultati/2026-12-10_1243_google-gemma-4-e4b.md`): **11 superati, 0 non superati, 3 non eseguiti** (quelli che richiedono `cerca_linee_guida`);
+  - nessun peggioramento: `combinato_allergeni` verifica ancora tutti e 3 i Baiocchi e gli Oreo, e `dati_nome_senza_codice` concatena ancora `cerca_prodotto` → `verifica_allergeni`.
+
 ---
 
 ## Da fare
@@ -424,7 +441,8 @@ I **blocchi** raggruppano compiti che toccano gli stessi file: un blocco intero 
 | 12 | **D: consegna** | Merge di `feature/agente` in `dev`, contratti definitivi nel README principale | — | | |
 | 14 | **B: strumenti e prove** | Router: la verifica degli allergeni dichiarati in un turno precedente non è un'indicazione medica (caso `combinato_due_turni` non superato) | `config/ambito.txt`, `grafo/prompt.py` (router) | Alberto | ✅ 01/12/2026 (D21) |
 | 15 | **B: strumenti e prove** | `cerca_prodotto`: ignorare articoli e preposizioni nella ricerca per nome («lo yogurt della Coop» oggi non trova nulla) | `mcp_prodotti/strumenti.py` | Alberto | ✅ 01/12/2026 (`ricerca-parole-vuote`) |
-| 16 | **B: strumenti e prove** | Con `troppi_risultati` il modello a volte sceglie un candidato da solo e aggiunge valori dalla memoria (caso Coca-Cola, Spec §4.5). Da valutare: regola più netta nel prompt e un controllo nei casi di prova che rilevi la scelta autonoma (ad esempio un numero massimo di chiamate a `cerca_prodotto`) | `grafo/prompt.py`, `casi_di_prova/` | | |
+| 16 | **B: strumenti e prove** | Con `troppi_risultati` il modello a volte sceglie un candidato da solo e aggiunge valori dalla memoria (caso Coca-Cola, Spec §4.5). Da valutare: regola più netta nel prompt e un controllo nei casi di prova che rilevi la scelta autonoma (ad esempio un numero massimo di chiamate a `cerca_prodotto`) | `grafo/prompt.py`, `casi_di_prova/` | Alberto | ✅ 10/12/2026 (`troppi-risultati-senza-scelta`, D22) |
+| 17 | *(facoltativo)* **B: strumenti e prove** | Controllo dei valori numerici a fine turno, come per le citazioni: ogni valore «N g» o «N kcal» della risposta deve comparire nei risultati degli strumenti del turno (Spec §4.5). Copre anche i valori scritti dalla memoria senza una seconda chiamata, che `max_chiamate` non vede. Rischio: falsi positivi nel riconoscere i valori nel testo libero | `grafo/`, `casi_di_prova/` | | |
 | 13 | *(facoltativo)* | Revisore ([Estensioni future](#estensioni-future)), ottimizzazioni di velocità (router senza ragionamento, prompt con procedure (✅ fatto il 01/12/2026, D20), MoE) | `agente/grafo/` | | |
 
 ### Regole per lavorare in due sulla parte Agente
@@ -483,4 +501,4 @@ Per il caso "dati allergeni mancanti" (Spec §4.4): **Yogurt fior fiore Coop** (
 - Il router poteva scambiare per indicazione medica una domanda su un prodotto fatta dopo aver dichiarato un'allergia in un turno precedente (1 volta su 3): corretto con D21 (4/4 dopo la modifica). Resta un comportamento probabilistico.
 - L'esito dei casi di prova controlla fatti verificabili (strumenti, argomenti, router, errori), non la correttezza del testo: le risposte vanno lette e annotate nella colonna "note".
 - `cerca_prodotto` per nome richiede che tutte le parole compaiano nel nome o nella marca. Articoli e preposizioni ora sono ignorati (#15); la parola della categoria («biscotti») spesso non compare nel nome, e per quella serve il parametro `categoria`.
-- Con `troppi_risultati` il modello a volte sceglie un candidato da solo e riporta valori dalla memoria (caso Coca-Cola, compito #16); il controllo automatico dei casi di prova oggi non lo rileva.
+- Con `troppi_risultati` il modello a volte sceglieva un candidato da solo e riportava valori dalla memoria (caso Coca-Cola, 1 volta su 6): corretto con D22 (5/5 dopo la modifica, più la serie). La nuova attesa `max_chiamate` rileva la scelta autonoma quando c'è una seconda ricerca, ma non un valore scritto dalla memoria senza altre chiamate: per quello serve leggere le risposte (o il compito #17). Resta un comportamento probabilistico.

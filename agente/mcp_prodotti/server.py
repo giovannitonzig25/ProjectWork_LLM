@@ -69,8 +69,8 @@ def cerca_prodotto(
     Indicare esattamente uno tra `nome` e `codice_a_barre`. Restituisce per ogni prodotto
     codice a barre, nome, marca, categoria, Nutri-Score e valori per 100 g (energia in kcal,
     grassi, zuccheri, sale, proteine; null se il dato manca).
-    Campo `esito`: ok | nessun_risultato (lista vuota) | troppi_risultati (chiedere all'utente
-    di precisare, vedi `candidati`) | errore (vedi `messaggio`).
+    Campo `esito`: ok | nessun_risultato (lista vuota) | troppi_risultati (non scegliere:
+    elencare i `candidati` e chiedere all'utente quale intende) | errore (vedi `messaggio`).
     """
     return _esegui(
         "cerca_prodotto",

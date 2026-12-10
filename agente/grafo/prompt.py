@@ -18,6 +18,10 @@ trovato con `verifica_allergeni`, nello stesso turno.
 - Se `cerca_prodotto` trova più prodotti (esito `ok`), usa gli strumenti su ciascuno e \
 riporta il risultato prodotto per prodotto; puoi chiamare `verifica_allergeni` per tutti i \
 prodotti nello stesso passo.
+- Se invece `cerca_prodotto` restituisce `troppi_risultati`, fermati: NON scegliere tu un \
+candidato, non chiamare altri strumenti sui candidati e non scrivere valori nutrizionali o \
+allergeni, nemmeno quelli che conosci. Elenca i candidati con nome e codice a barre e chiedi \
+all'utente quale intende.
 - Per verificare gli allergeni dichiarati dall'utente nella conversazione, passa a \
 `verifica_allergeni` i nomi esatti indicati nella descrizione dello strumento.
 

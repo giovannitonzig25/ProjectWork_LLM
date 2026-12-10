@@ -191,7 +191,7 @@ python -m casi_di_prova.esegui --casi altri_casi.json --uscita /tmp/risultati
 ```
 - `tipologia`: `documenti`, `dati`, `combinato`, `senza_evidenze`, `errore_vuoto`, `ambigua`, `fuori_ambito` (le 7 righe della Spec §6.2).
 - `messaggi`: uno o più messaggi dell'utente; con più messaggi il caso è una conversazione e l'esito si valuta sull'ultimo turno.
-- `attese` (tutte facoltative): `router` (`in_ambito`/`fuori_ambito`), `strumenti_chiamati`, `strumenti_non_chiamati`, `nessuno_strumento`, `argomenti` (almeno una chiamata con quei valori; testi senza distinguere maiuscole), `errore` (codice atteso; se manca si attende nessun errore).
+- `attese` (tutte facoltative): `router` (`in_ambito`/`fuori_ambito`), `strumenti_chiamati`, `strumenti_non_chiamati`, `nessuno_strumento`, `max_chiamate` (numero massimo di chiamate per strumento nel turno, ad esempio `{"cerca_prodotto": 1}`: rileva una scelta autonoma dopo `troppi_risultati`), `argomenti` (almeno una chiamata con quei valori; testi senza distinguere maiuscole), `errore` (codice atteso; se manca si attende nessun errore).
 - I codici a barre dei casi sono quelli del catalogo locale: se il catalogo viene rigenerato con `--aggiorna`, ricontrollare i casi.
 
 ## Test

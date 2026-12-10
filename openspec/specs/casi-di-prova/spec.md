@@ -25,7 +25,7 @@ Il comando SHALL eseguire ogni caso con la stessa funzione del turno usata dal s
 - **THEN** il secondo turno riceve la cronologia con il primo messaggio e la risposta dell'agente, e l'esito si valuta sull'ultimo turno
 
 ### Requirement: Esito calcolato dal codice
-Per ogni caso il comando SHALL confrontare il risultato con le attese dichiarate e assegnare l'esito `superato` se tutti i controlli riescono, altrimenti `non superato` con l'elenco dei controlli falliti. I controlli possibili sono: categoria del router, strumenti chiamati, strumenti non chiamati, numero massimo di chiamate per strumento, codice di errore.
+Per ogni caso il comando SHALL confrontare il risultato con le attese dichiarate e assegnare l'esito `superato` se tutti i controlli riescono, altrimenti `non superato` con l'elenco dei controlli falliti. I controlli possibili sono: categoria del router, strumenti chiamati, strumenti non chiamati, numero massimo di chiamate per strumento, codice di errore. Il controllo dei valori non verificati nell'ultimo turno MUST valere per ogni caso, anche se non è dichiarato nelle attese.
 
 #### Scenario: Strumento atteso non chiamato
 - **WHEN** un caso si aspetta `verifica_allergeni` e il turno non lo chiama
@@ -42,6 +42,14 @@ Per ogni caso il comando SHALL confrontare il risultato con le attese dichiarate
 #### Scenario: Chiamate entro il massimo
 - **WHEN** un caso dichiara al massimo 1 chiamata a `cerca_prodotto` e il turno lo chiama una volta sola
 - **THEN** il controllo sul numero di chiamate riesce
+
+#### Scenario: Valore non verificato
+- **WHEN** l'ultimo turno di un caso termina con la quantità non verificata «0 g», e tutte le attese dichiarate sono rispettate
+- **THEN** l'esito è `non superato` e i controlli falliti nominano «0 g»
+
+#### Scenario: Nessun valore non verificato
+- **WHEN** l'ultimo turno di un caso non ha quantità non verificate
+- **THEN** il controllo dei valori riesce e non compare tra i controlli falliti
 
 ### Requirement: Casi non eseguibili
 Un caso che richiede uno strumento non disponibile (ad esempio `cerca_linee_guida` senza il server del Retrieval) SHALL avere esito `non eseguito`, con il motivo, senza chiamare il modello. MUST NOT contare come `non superato`.

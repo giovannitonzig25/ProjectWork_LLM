@@ -25,7 +25,7 @@ Il comando SHALL eseguire ogni caso con la stessa funzione del turno usata dal s
 - **THEN** il secondo turno riceve la cronologia con il primo messaggio e la risposta dell'agente, e l'esito si valuta sull'ultimo turno
 
 ### Requirement: Esito calcolato dal codice
-Per ogni caso il comando SHALL confrontare il risultato con le attese dichiarate e assegnare l'esito `superato` se tutti i controlli riescono, altrimenti `non superato` con l'elenco dei controlli falliti. I controlli possibili sono: categoria del router, strumenti chiamati, strumenti non chiamati, codice di errore.
+Per ogni caso il comando SHALL confrontare il risultato con le attese dichiarate e assegnare l'esito `superato` se tutti i controlli riescono, altrimenti `non superato` con l'elenco dei controlli falliti. I controlli possibili sono: categoria del router, strumenti chiamati, strumenti non chiamati, numero massimo di chiamate per strumento, codice di errore.
 
 #### Scenario: Strumento atteso non chiamato
 - **WHEN** un caso si aspetta `verifica_allergeni` e il turno non lo chiama
@@ -34,6 +34,14 @@ Per ogni caso il comando SHALL confrontare il risultato con le attese dichiarate
 #### Scenario: Fuori ambito
 - **WHEN** un caso si aspetta il router `fuori_ambito` e nessuno strumento, e il turno lo rispetta
 - **THEN** l'esito è `superato`
+
+#### Scenario: Troppe chiamate allo stesso strumento
+- **WHEN** un caso dichiara al massimo 1 chiamata a `cerca_prodotto` e il turno lo chiama 2 volte
+- **THEN** l'esito è `non superato` e i controlli falliti nominano `cerca_prodotto` con il numero di chiamate atteso e ottenuto
+
+#### Scenario: Chiamate entro il massimo
+- **WHEN** un caso dichiara al massimo 1 chiamata a `cerca_prodotto` e il turno lo chiama una volta sola
+- **THEN** il controllo sul numero di chiamate riesce
 
 ### Requirement: Casi non eseguibili
 Un caso che richiede uno strumento non disponibile (ad esempio `cerca_linee_guida` senza il server del Retrieval) SHALL avere esito `non eseguito`, con il motivo, senza chiamare il modello. MUST NOT contare come `non superato`.

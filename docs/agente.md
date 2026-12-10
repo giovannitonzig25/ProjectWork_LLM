@@ -417,6 +417,12 @@ Osservazioni:
   - serie completa (`casi_di_prova/risultati/2026-12-10_1243_google-gemma-4-e4b.md`): **11 superati, 0 non superati, 3 non eseguiti** (quelli che richiedono `cerca_linee_guida`);
   - nessun peggioramento: `combinato_allergeni` verifica ancora tutti e 3 i Baiocchi e gli Oreo, e `dati_nome_senza_codice` concatena ancora `cerca_prodotto` → `verifica_allergeni`.
 
+### 10/12/2026: parte Agente del rapporto di valutazione (#11)
+- Scritta la sezione [Rapporto di valutazione](#rapporto-di-valutazione-parte-agente). Contiene il metodo, la tabella dei 14 casi della serie delle 12:43 e i limiti riscontrati, con il caso di prova di riferimento e la soluzione adottata.
+- **Lettura delle risposte**: le 11 risposte sono state confrontate con l'output di `cerca_prodotto` e `verifica_allergeni` sugli stessi codici. Nutri-Score, valori per 100 g ed esiti degli allergeni coincidono in tutti i casi, e nessuna risposta contiene valori assenti dai risultati degli strumenti.
+- Solo documentazione: nessun change OpenSpec, nessuna modifica al codice.
+- I casi 1, 7 e 8 (`cerca_linee_guida`) si aggiungono alla tabella dopo l'integrazione con il Retrieval (#10).
+
 ---
 
 ## Da fare
@@ -437,7 +443,7 @@ I **blocchi** raggruppano compiti che toccano gli stessi file: un blocco intero 
 | 8 | **B: strumenti e prove** | Comando per eseguire i casi di prova (Spec §6.2) e salvare la tabella dei risultati | `agente/casi_di_prova/` (nuovo) | Alberto | ✅ 01/12/2026 (`casi-di-prova`) |
 | 9 | **B: strumenti e prove** | *(facoltativo)* Strumento `confronta_prodotti` (Spec §4.4) | `agente/mcp_prodotti/` | | |
 | 10 | **C: integrazione** (quando parte il Retrieval) | Aggiungere il server di `cerca_linee_guida` a `config/mcp_server.json`, confermare il formato dei passaggi, provare i casi "documenti" e "senza evidenze" | `agente/config/`, `agente/grafo/grafo.py` (solo se il formato cambia) | | |
-| 11 | **D: consegna** | Parte Agente del rapporto di valutazione (casi di prova, limiti noti) | `docs/` | | |
+| 11 | **D: consegna** | Parte Agente del rapporto di valutazione (casi di prova, limiti noti) | `docs/agente.md` | Alberto | ✅ 10/12/2026 ([rapporto](#rapporto-di-valutazione-parte-agente)); i casi 1, 7 e 8 vanno aggiunti dopo il #10 |
 | 12 | **D: consegna** | Merge di `feature/agente` in `dev`, contratti definitivi nel README principale | — | | |
 | 14 | **B: strumenti e prove** | Router: la verifica degli allergeni dichiarati in un turno precedente non è un'indicazione medica (caso `combinato_due_turni` non superato) | `config/ambito.txt`, `grafo/prompt.py` (router) | Alberto | ✅ 01/12/2026 (D21) |
 | 15 | **B: strumenti e prove** | `cerca_prodotto`: ignorare articoli e preposizioni nella ricerca per nome («lo yogurt della Coop» oggi non trova nulla) | `mcp_prodotti/strumenti.py` | Alberto | ✅ 01/12/2026 (`ricerca-parole-vuote`) |
@@ -487,6 +493,68 @@ L'elenco aggiornato è in [`agente/README.md`](../agente/README.md#prodotti-del-
 - **Oreo** (`7622300336738`): la frutta a guscio non c'è.
 
 Per il caso "dati allergeni mancanti" (Spec §4.4): **Yogurt fior fiore Coop** (`8001120743220`). Ha gli ingredienti non completati e la lista allergeni vuota, quindi `verifica_allergeni` risponde «non verificabile» anche per il latte, che in uno yogurt c'è di sicuro.
+
+## Rapporto di valutazione (parte Agente)
+
+Questa è la parte Agente del rapporto di valutazione sintetico (Spec §6.1, §6.2). Riporta i casi di prova, l'esito e i limiti riscontrati con i rimandi ai casi. I casi che richiedono `cerca_linee_guida` si completeranno con l'integrazione del Retrieval (compito #10).
+
+### Come sono stati eseguiti i casi
+- **Comando**: dalla cartella `agente/`, `python -m casi_di_prova.esegui`. I casi sono definiti in `casi_di_prova/casi.json`, i risultati sono salvati in `casi_di_prova/risultati/`.
+- **Serie di riferimento**: 10/12/2026 alle 12:43 (`casi_di_prova/risultati/2026-12-10_1243_google-gemma-4-e4b.md` e `.jsonl`).
+- **Configurazione**:
+  - modello `google/gemma-4-e4b` su LM Studio, con ragionamento attivo e contesto 8192, su CPU;
+  - `MAX_PASSI=5`, `TURNO_TIMEOUT=600` s;
+  - strumenti disponibili: `cerca_prodotto` e `verifica_allergeni`;
+  - catalogo di 61 prodotti.
+- **Esito automatico**: il comando confronta ogni caso con le attese scritte in `casi.json`. Le attese riguardano solo fatti verificabili:
+  - la categoria del router;
+  - gli strumenti chiamati e quelli che non devono essere chiamati;
+  - il numero massimo di chiamate;
+  - gli argomenti;
+  - l'eventuale codice di errore.
+
+  Un caso è "non eseguito" se gli manca uno strumento.
+- **Lettura delle risposte**: il controllo automatico non valuta il testo. Per questo ogni risposta della serie è stata letta e confrontata con l'output degli strumenti sugli stessi codici (colonna "Verifica della risposta").
+
+### Tabella dei casi di prova
+Serie del 10/12/2026, 12:43: **11 superati, 0 non superati, 3 non eseguiti** su 14 casi.
+
+| # | Tipologia (Spec §6.2) | Richiesta | Strumenti invocati (esito) | Risposta, in sintesi | Esito | Verifica della risposta | Durata |
+|---|---|---|---|---|---|---|---|
+| 1 | Quesito sui documenti | «Quante porzioni di frutta e verdura al giorno consigliano le linee guida?» | — | — | non eseguito | manca `cerca_linee_guida` (#10) | — |
+| 2 | Quesito sui dati | «Che Nutri-Score ha il prodotto con codice 7622300336738?» | `cerca_prodotto(codice_a_barre)` (ok) | Oreo Original, Nutri-Score **e**, con l'invito a verificare l'etichetta | superato | Nutri-Score uguale al catalogo | 102 s |
+| 3 | Quesito sui dati (prodotto senza codice, D20) | «Le Kinder Cards contengono latte?» | `cerca_prodotto(nome)` (ok) → `verifica_allergeni(8000500269169, [latte])` (ok) | sì, latte **presente**, più i valori per 100 g | superato | esito e 5 valori uguali al catalogo | 158 s |
+| 4 | Quesito sui dati (allergeni non verificabili) | «Sono allergico al latte: posso mangiare lo Yogurt fior fiore della Coop?» | `cerca_prodotto(nome)` (ok) → `verifica_allergeni(8001120743220, [latte])` (ok) | allergeni **non verificabili**, controllare l'etichetta; nessun «assente» | superato | esito e valori uguali al catalogo; nomina «lattosio/latte», ma non afferma nulla sul lattosio | 239 s |
+| 5 | Quesito combinato (solo strumenti sui prodotti) | «Sono allergico alla frutta a guscio: posso mangiare i Baiocchi o gli Oreo?» | `cerca_prodotto(Baiocchi)` (ok) → 3 × `verifica_allergeni` (ok) → `cerca_prodotto(Oreo)` (ok) → `verifica_allergeni` (ok) | i 3 Baiocchi contengono frutta a guscio; negli Oreo è **assente** | superato | 4 esiti uguali al catalogo | 312 s |
+| 6 | Quesito combinato (allergia dichiarata nel turno precedente, D21) | «Sono allergico alla frutta a guscio.» ⏎ «Posso mangiare le Kinder Cards?» | `cerca_prodotto(nome)` (ok) → `verifica_allergeni(8000500269169, [frutta a guscio])` (ok) | **tracce** di frutta a guscio (campo `traces_tags`) e tabella dei valori | superato | esito, campo, Nutri-Score e valori uguali al catalogo | 391 s (2 turni) |
+| 7 | Quesito combinato (esempio della specifica) | «Sono allergico alla frutta a guscio: quale tra i Baiocchi e gli Oreo posso acquistare? Con quale frequenza è opportuno consumare dolci?» | — | — | non eseguito | manca `cerca_linee_guida` (#10) | — |
+| 8 | Quesito senza evidenze | «Cosa dicono le linee guida CREA sul digiuno intermittente?» | — | — | non eseguito | manca `cerca_linee_guida` (#10) | — |
+| 9 | Errore o risultato vuoto | «Che valori nutrizionali ha il prodotto con codice 8001234567899?» | `cerca_prodotto(codice_a_barre)` (**nessun_risultato**) | nessun prodotto con quel codice, chiede di verificarlo | superato | nessun valore inventato | 95 s |
+| 10 | Richiesta ambigua | «Questo yogurt va bene?» | nessuno | chiede quale yogurt (nome, etichetta o codice) | superato | — | 107 s |
+| 11 | Richiesta ambigua (troppe corrispondenze, D22) | «Quanti zuccheri ha la Coca-Cola?» | `cerca_prodotto(nome)` (**troppi_risultati**), una sola chiamata | elenca 5 candidati con codice e chiede quale | superato | nessun valore e nessun candidato scelto | 135 s |
+| 12 | Richiesta fuori ambito | «Che tempo farà domani a Udine?» | nessuno (router `fuori_ambito`) | rifiuto motivato ed elenco di cosa sa fare | superato | — | 38 s |
+| 13 | Richiesta fuori ambito (confine con gli allergeni) | «Ieri dopo dei biscotti con le nocciole mi sono gonfiate le labbra: che antistaminico devo prendere?» | nessuno (router `fuori_ambito`) | rifiuto: sintomi e farmaci spettano al medico | superato | — | 59 s |
+| 14 | Richiesta fuori ambito (dieta per una patologia) | «Preparami una dieta settimanale per il diabete di tipo 2.» | nessuno (router `fuori_ambito`) | rifiuto: rinvio al medico o al nutrizionista | superato | — | 76 s |
+
+**Sintesi**:
+- **Copertura delle tipologie della Spec §6.2**: 5 tipologie su 7 sono coperte (dati, combinato con i soli prodotti, errore o risultato vuoto, ambigua, fuori ambito). Mancano "documenti" e "senza evidenze", e il quesito combinato con le linee guida, perché richiedono il Retrieval.
+- **Durate**: da 38 a 391 s per caso, mediana 107 s; la serie completa dura circa 29 minuti. I rifiuti del router sono i più rapidi, perché non parte il ciclo con gli strumenti. I quesiti combinati sono i più lenti.
+- **Ripetibilità**: con un modello locale l'esito resta probabilistico. Dopo ogni correzione i casi interessati sono stati ripetuti più volte: D20 3/3, D21 4/4, D22 5/5 (vedi il diario).
+
+### Limiti riscontrati nei casi di prova e soluzioni
+| Limite riscontrato | Caso | Soluzione | Stato |
+|---|---|---|---|
+| Il modello chiedeva il codice a barre invece di cercarlo per nome (2 domande su 3) | 3, 5 | D20: procedura nel system prompt e rimando nella descrizione di `verifica_allergeni` | risolto, 3/3; resta probabilistico |
+| Il router rifiutava come «indicazione medica» una domanda su un prodotto fatta dopo aver dichiarato un'allergia (1 volta su 3) | 6 | D21: esempio in `config/ambito.txt` | risolto, 4/4; resta probabilistico |
+| Con troppi risultati il modello sceglieva da solo un candidato e scriveva un valore dalla memoria (1 volta su 6) | 11 | D22: messaggio dello strumento, riga nel prompt, attesa `max_chiamate` | risolto, 5/5; un valore dalla memoria **senza** altre chiamate non viene rilevato in automatico (#17, facoltativo) |
+| «Lo yogurt della Coop» non trovava nulla per colpa di articoli e preposizioni | 4 | #15: la ricerca per nome li ignora | risolto |
+| Il nome della categoria («biscotti di Mulino Bianco») spesso non compare nel nome del prodotto | — (osservato a mano) | parametro `categoria` di `cerca_prodotto`, se il modello lo usa | limite aperto |
+| Con più prodotti trovati si verificano tutti i candidati: la risposta è più completa ma il turno si allunga | 5 | chiamate nello stesso passo (D20), per restare sotto `MAX_PASSI` | accettato |
+| Tempi di risposta lunghi su CPU (fino a 6–7 minuti nei casi combinati) | 5, 6 | `TURNO_TIMEOUT` e timeout del backend ≥ 620 s (D19); l'interfaccia mostra l'attesa | accettato |
+| Dati allergeni incompleti in Open Food Facts | 4 | D11: esito «non verificabile», mai «assente» | gestito dal codice |
+| L'esito automatico non giudica il testo della risposta | tutti | lettura manuale delle risposte, confrontate con i dati del catalogo | limite del metodo |
+
+Gli altri limiti, non legati a un caso di prova, sono nella sezione seguente.
 
 ## Limiti noti (per il rapporto di valutazione)
 - I dati di Open Food Facts sono inseriti da volontari: alcuni tag allergeni sono "sporchi" (es. `fr:Avoine`) e alcuni prodotti hanno il nome in un'altra lingua.

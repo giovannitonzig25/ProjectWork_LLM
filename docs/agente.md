@@ -464,6 +464,21 @@ Lavoro sul branch `feature/agente-consegna`. Sono solo documenti, senza change O
   - i 3 casi fuori ambito sono ancora rifiutati, quindi l'ambito più largo non ha fatto passare richieste mediche o non alimentari;
   - nessun valore non verificato (D23).
 
+### 10/12/2026: prova locale di integrazione con `feature/app` (parte del #12)
+Merge di prova di `origin/feature/app` (06/12) in un branch temporaneo creato da `feature/agente`. Il merge non è stato committato: è stato annullato a fine prova e nessun branch è cambiato.
+- **Merge**:
+  - un solo conflitto, in `.env.example`: le due parti aggiungono sezioni diverse in fondo al file, quindi si tengono entrambe;
+  - `CLAUDE.md` si unisce da solo, mentre il conflitto atteso sul README non c'è, perché `feature/app` non lo modifica;
+  - nella sezione Applicazione di `CLAUDE.md` "Tecnologia del frontend" compare ancora tra le cose da decidere, mentre è Streamlit: da segnalare all'Applicazione.
+- **Test sul codice unito**: agente 245 verdi; backend 58 verdi e 12 saltati (sono quelli che richiedono un PostgreSQL reale); frontend 34 verdi.
+- **`docker compose up --build`**, con `.env` copiato da `.env.example` e volumi vuoti, cioè come su una macchina nuova (Spec §6.3):
+  - `postgres:17` non si scarica su questa rete: il download resta fermo su "Pulling fs layer" anche dopo due tentativi. La prova è stata fatta con `postgres:16`, tramite un file di override fuori dal repository. **Da ripetere con `postgres:17` da un'altra connessione.**
+  - Al primo avvio l'agente ha scaricato il catalogo da Open Food Facts dentro il container (61 prodotti, i 503 della ricerca superati con i tentativi). Il 01/12 questa prova era stata evitata di proposito (vedi passo 3): ora D18 è verificata anche sul download reale.
+  - `/health` dell'agente: `ok` (strumenti, modello, catalogo). L'agente non è raggiungibile dall'host; frontend (8501) e `/docs` del backend (8080) sì.
+  - **Turno reale** dal backend: «Sono allergico alla frutta a guscio: posso mangiare i Baiocchi?» → `cerca_prodotto` e 3 `verifica_allergeni`, frutta a guscio presente nei 3 Baiocchi, invito a verificare l'etichetta, 3 min 40 s. Il backend salva gli strumenti con la risposta e il titolo dal primo messaggio.
+  - **Persistenza**: dopo `down` e `up` le 2 conversazioni restano separate, con messaggi e strumenti; il catalogo non viene riscaricato.
+  - **Senza modello** (server di LM Studio fermo): il backend risponde HTTP 201 in 0,6 s con un messaggio di ruolo `errore` e codice `modello_non_raggiungibile`, salvato nella conversazione; il frontend resta raggiungibile.
+
 ---
 
 ## Da fare
@@ -485,7 +500,7 @@ I **blocchi** raggruppano compiti che toccano gli stessi file: un blocco intero 
 | 9 | **B: strumenti e prove** | *(facoltativo)* Strumento `confronta_prodotti` (Spec §4.4) | `agente/mcp_prodotti/` | | |
 | 10 | **C: integrazione** (quando parte il Retrieval) | Aggiungere il server di `cerca_linee_guida` a `config/mcp_server.json`, confermare il formato dei passaggi, provare i casi "documenti" e "senza evidenze" | `agente/config/`, `agente/grafo/grafo.py` (solo se il formato cambia) | | |
 | 11 | **D: consegna** | Parte Agente del rapporto di valutazione (casi di prova, limiti noti) | `docs/agente.md` | Alberto | ✅ 10/12/2026 ([rapporto](#rapporto-di-valutazione-parte-agente)); i casi 1, 7 e 8 vanno aggiunti dopo il #10 |
-| 12 | **D: consegna** | Merge di `feature/agente` in `dev`, contratti definitivi nel README principale | `README.md`, `docs/contratti.md` | Alberto | in corso: README impostato e contratti aggiornati il 10/12 (`feature/agente-consegna`); restano la copia dei contratti nel README e il merge |
+| 12 | **D: consegna** | Merge di `feature/agente` in `dev`, contratti definitivi nel README principale | `README.md`, `docs/contratti.md` | Alberto | in corso: README impostato e contratti aggiornati il 10/12 (`feature/agente-consegna`); il 10/12 riuscita la prova locale di `docker compose up` con `feature/app` (con `postgres:16`, da ripetere con il 17); restano la copia dei contratti nel README e il merge |
 | 14 | **B: strumenti e prove** | Router: la verifica degli allergeni dichiarati in un turno precedente non è un'indicazione medica (caso `combinato_due_turni` non superato) | `config/ambito.txt`, `grafo/prompt.py` (router) | Alberto | ✅ 01/12/2026 (D21) |
 | 15 | **B: strumenti e prove** | `cerca_prodotto`: ignorare articoli e preposizioni nella ricerca per nome («lo yogurt della Coop» oggi non trova nulla) | `mcp_prodotti/strumenti.py` | Alberto | ✅ 01/12/2026 (`ricerca-parole-vuote`) |
 | 16 | **B: strumenti e prove** | Con `troppi_risultati` il modello a volte sceglie un candidato da solo e aggiunge valori dalla memoria (caso Coca-Cola, Spec §4.5). Da valutare: regola più netta nel prompt e un controllo nei casi di prova che rilevi la scelta autonoma (ad esempio un numero massimo di chiamate a `cerca_prodotto`) | `grafo/prompt.py`, `casi_di_prova/` | Alberto | ✅ 10/12/2026 (`troppi-risultati-senza-scelta`, D22) |

@@ -35,7 +35,7 @@ def test_ripartizione_coerente():
     m = r["macronutrienti"]
     kcal_macro = 4 * m["proteine"] + 4 * m["carboidrati"] + 9 * m["grassi"]
     assert abs(kcal_macro - fabbisogno) <= 9  # arrotondamento al grammo
-    assert m["proteine"] == round(0.9 * 75)
+    assert m["proteine"] == max(round(0.9 * 75), round(fabbisogno * 15 / 100 / 4))
 
 
 def test_carboidrati_fuori_intervallo_segnalati():
@@ -88,3 +88,18 @@ def test_parametri_da_variabile_d_ambiente(tmp_path, monkeypatch):
     percorso.write_text('{"x": 1}', encoding="utf-8")
     monkeypatch.setenv("RIPARTIZIONE_PATH", str(percorso))
     assert calcolo.carica_parametri() == {"x": 1}
+
+
+def test_proteine_quota_dell_energia():
+    r = calcolo.calcola_fabbisogno(PARAMETRI, peso_kg=70, altezza_cm=175, eta=28, sesso="m",
+                                   attivita="moderata")
+    fabbisogno = r["fabbisogno"]["energia_kcal"]
+    assert r["macronutrienti"]["proteine"] == round(fabbisogno * 0.15 / 4)
+    assert not any("carboidrati" in a for a in r["avvisi"])
+    assert 45 <= r["macronutrienti"]["carboidrati_percentuale"] <= 60
+
+
+def test_proteine_minimo_per_kg():
+    parametri = dict(PARAMETRI, proteine_percentuale=5)
+    r = calcolo.calcola_fabbisogno(parametri, **ADULTO)
+    assert r["macronutrienti"]["proteine"] == round(0.9 * 75)

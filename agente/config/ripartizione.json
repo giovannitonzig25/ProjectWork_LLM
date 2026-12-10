@@ -2,11 +2,11 @@
   "fonti": {
     "dispendio_a_riposo": "Mifflin MD, St Jeor ST et al., Am J Clin Nutr 1990;51:241-247: 10*peso + 6,25*altezza - 5*eta + 5 (uomini) oppure - 161 (donne)",
     "livelli_attivita": "LARN 2014 (SINU), livelli di attività fisica (LAF) per adulti: 1,45 / 1,60 / 1,75",
-    "proteine": "LARN 2014: assunzione raccomandata per l'adulto 0,9 g per kg di peso corporeo al giorno",
+    "proteine": "proteine al 15% dell'energia (valore indicativo), mai sotto l'assunzione raccomandata LARN 2014 per l'adulto di 0,9 g per kg di peso corporeo al giorno",
     "macronutrienti": "LARN 2014: grassi 20-35% dell'energia, carboidrati 45-60% dell'energia",
     "bmi": "OMS: normopeso 18,5-24,9, sovrappeso 25-29,9, obesità da 30",
     "pasti": "ripartizione indicativa in cinque pasti (colazione, spuntino, pranzo, merenda, cena), da verificare con le linee guida CREA",
-    "composizione": "composizione indicativa dei pasti (giornata tipo: cereali, fonte proteica, verdura, frutta, olio); porzioni massime come multipli delle porzioni standard CREA/LARN"
+    "composizione": "composizione indicativa dei pasti (giornata tipo: cereali, fonte proteica, verdura, frutta, olio); porzioni massime come multipli delle porzioni standard CREA/LARN; a cena due cereali diversi (pane e riso o un altro cereale) per coprire la quota anche con una fonte proteica magra"
   },
   "livelli_attivita": {
     "sedentaria": 1.45,
@@ -14,6 +14,7 @@
     "attiva": 1.75
   },
   "proteine_g_per_kg": 0.9,
+  "proteine_percentuale": 15,
   "grassi_percentuale": 30,
   "carboidrati_percentuale_min": 45,
   "carboidrati_percentuale_max": 60,
@@ -187,8 +188,21 @@
           "cereali"
         ],
         "modo": "quota",
-        "quota": 0.4,
+        "quota": 0.3,
         "max_porzioni": 2,
+        "max_g": 120
+      },
+      {
+        "fonte": "tabella",
+        "nomi": [
+          "riso"
+        ],
+        "gruppi": [
+          "cereali"
+        ],
+        "modo": "quota",
+        "quota": 0.3,
+        "max_porzioni": 1.5,
         "max_g": 120
       },
       {
@@ -200,7 +214,7 @@
           "latticini"
         ],
         "modo": "quota",
-        "quota": 0.6,
+        "quota": 0.4,
         "max_porzioni": 2,
         "max_g": 300
       },

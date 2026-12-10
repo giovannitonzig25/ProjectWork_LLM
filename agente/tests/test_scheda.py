@@ -338,3 +338,16 @@ def test_massimo_in_porzioni_standard():
     elemento = {"porzione_g": 50, "componente": {"max_porzioni": 2, "max_g": 300}}
     assert scheda._massimo(elemento) == 100
     assert scheda._massimo({"componente": {"max_porzioni": 2, "max_g": 300}}) == 300
+
+
+def test_cena_con_due_cereali_e_pesce_magro(config):
+    """Il merluzzo di prova (80 kcal/100 g) arriva al massimo: le kcal vanno ai due cereali."""
+    stato = _esegui(_scheda(), config, [HumanMessage("Scheda alimentare")])
+    cena = _bozza(stato)["pasti"]["cena"]
+    gruppi = {a["nome"]: a["gruppo"] for a in ALIMENTI_PROVA}
+    cereali = [a["nome"] for a in cena["alimenti"] if gruppi.get(a["nome"]) == "cereali"]
+    assert len(cereali) == 2 and len(set(cereali)) == 2
+    merluzzo = next(a for a in cena["alimenti"] if a["nome"] == "Merluzzo di prova")
+    assert merluzzo["grammi"] == 300  # 2 porzioni da 150 g
+    obiettivo = cena["obiettivo"]["energia_kcal"]
+    assert abs(cena["totale"]["energia_kcal"] - obiettivo) <= 0.05 * obiettivo

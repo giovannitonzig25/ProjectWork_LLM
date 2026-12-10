@@ -108,7 +108,8 @@ class Compositore:
         self.ricerca = ricerca
         self._gruppi: dict[str, list[dict]] = {}
         self._prodotti: dict[str, dict | None] = {}
-        self.usati: set[str] = set()
+        self.usati: set[str] = set()        # alimenti già proposti nella giornata
+        self.usati_pasto: set[str] = set()  # alimenti del pasto in composizione
         self.frequenze: dict[str, object] = {}
 
     # alimenti della tabella
@@ -133,8 +134,12 @@ class Compositore:
             candidati += await self._gruppo(gruppo)
         if not candidati:
             return None
-        scelto = next((a for a in candidati if a["nome"] not in self.usati), candidati[0])
+        # prima un alimento nuovo nella giornata, poi almeno diverso da quelli del pasto
+        scelto = next((a for a in candidati if a["nome"] not in self.usati),
+                      next((a for a in candidati if a["nome"] not in self.usati_pasto),
+                           candidati[0]))
         self.usati.add(scelto["nome"])
+        self.usati_pasto.add(scelto["nome"])
         self.frequenze.setdefault(scelto["gruppo"], scelto.get("frequenza_settimanale"))
         return {"nome": scelto["nome"], "fonte": "tabella", "gruppo": scelto["gruppo"],
                 "stato": scelto.get("stato"), "kcal_100g": scelto["valori_100g"]["energia_kcal"],
@@ -178,6 +183,7 @@ class Compositore:
         return elemento
 
     async def pasto(self, nome: str, kcal_pasto: int) -> dict:
+        self.usati_pasto = set()
         elementi = [e for c in self.parametri["composizione"][nome]
                     if (e := await self._risolvi(c)) is not None]
         fissi = [e for e in elementi if e["componente"]["modo"] == "porzione_fissa"]

@@ -43,13 +43,13 @@
 ## 6. Casi di prova e prova reale
 
 - [x] 6.1 Aggiungere a `casi_di_prova/casi.json` i casi `scheda_completa`, `scheda_due_turni` e `scheda_patologia` (design, decisione 10). Verifica: `tests/test_casi_di_prova.py` è verde (il file si legge e le tipologie sono valide).
-- [ ] 6.2 Serie completa con Gemma 4 E4B: `python -m casi_di_prova.esegui`. Verifica:
+- [x] 6.2 Serie completa con Gemma 4 E4B: `python -m casi_di_prova.esegui`. Verifica:
   - i casi che oggi passano restano superati, compreso `fuori_ambito_dieta`;
   - i 3 nuovi casi passano;
   - la durata dei turni della scheda è sotto `TURNO_TIMEOUT`.
 
   Se il router peggiora, correggere `ambito.txt` e ripetere i casi coinvolti più volte.
-- [ ] 6.3 Prova manuale: `python -m grafo.prova "Vorrei una scheda alimentare" "Ho 30 anni, maschio, 75 kg, 178 cm, attività moderata, allergico al latte"`. Verifica:
+- [x] 6.3 Prova manuale: `python -m grafo.prova "Vorrei una scheda alimentare" "Ho 30 anni, maschio, 75 kg, 178 cm, attività moderata, allergico al latte"`. Verifica:
   - i numeri coincidono con `calcola_fabbisogno`;
   - nessun alimento contiene latte;
   - nel log ci sono `categoria=scheda` e le chiamate fisse.
@@ -57,7 +57,7 @@
 ## 7. Documentazione
 
 - [x] 7.1 `agente/README.md`: server `scheda`, comando di avvio, tabella degli alimenti (come aggiungere una voce, fonte CREA), parametri e fonti (LARN, Mifflin-St Jeor), nuove variabili. Verifica: i comandi indicati funzionano come scritti.
-- [ ] 7.2 `docs/agente.md`: decisione D25, diario, voce #19 nel "Da fare", casi nuovi nel rapporto di valutazione, limiti noti (scheda indicativa, solo mantenimento, valori della tabella da verificare). `docs/contratti.md`: nuovi strumenti, come informazione, e categoria del router; il contratto 2 resta invariato. Verifica: lettura e link interni funzionanti.
+- [x] 7.2 `docs/agente.md`: decisione D25, diario, voce #19 nel "Da fare", casi nuovi nel rapporto di valutazione, limiti noti (scheda indicativa, solo mantenimento, valori della tabella da verificare). `docs/contratti.md`: nuovi strumenti, come informazione, e categoria del router; il contratto 2 resta invariato. Verifica: lettura e link interni funzionanti.
 
 ## Workflow follow-up
 

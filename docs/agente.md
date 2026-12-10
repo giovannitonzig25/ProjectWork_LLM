@@ -521,10 +521,17 @@ Merge di prova di `origin/feature/app` (06/12) in un branch temporaneo creato da
     - pranzo e cena hanno anche pane e frutta.
   - Risultato: donna, 45 anni, sedentaria: 1834 kcal su 1835; uomo, 30 anni, attività moderata: 2476 su 2748 (la cena resta corta, con pane e merluzzo al doppio della porzione). Senza latte e glutine ci sono Sojasun e riso.
 - **Test: 308 verdi**, nessuno saltato.
+- **Serie completa del 10/12 alle 22:34** (task 6.2), 17 casi: **14 superati, 0 non superati, 3 non eseguiti**.
+  - Il router a tre categorie non ha peggiorato nessun caso di prima, e `fuori_ambito_dieta` resta fuori ambito.
+  - `scheda_completa` (348 s, 23 chiamate, 15 valori verificati), con Sojasun al posto dello yogurt e nessun alimento con latte.
+  - `scheda_due_turni` (406 s; il secondo turno passa per il seguito deterministico; 32 valori verificati e giornata da 1834 kcal su 1835).
+  - `scheda_patologia` (54 s): il router lo manda fuori ambito come dieta per una patologia.
+  - Nel turno della scheda la redazione è la parte più lenta (230–250 s), seguita dall'estrazione del profilo (50–70 s): resta sotto `TURNO_TIMEOUT`.
+  - La prova manuale (6.3) coincide con `scheda_completa`: stessi dati, allergia al latte, numeri verificati e log `categoria=scheda`.
 - **Restano**:
-  - la serie completa dei casi con il modello reale (task 6.2, con il router a tre categorie);
-  - la prova manuale (6.3);
-  - i risultati nel rapporto di valutazione.
+  - merge in `feature/agente` e archiviazione del change, su richiesta;
+  - avvisare il gruppo dei nuovi strumenti e della terza categoria del router;
+  - frequenze settimanali e citazioni dalle Linee guida, quando ci sarà `cerca_linee_guida`.
 
 ---
 
@@ -554,7 +561,7 @@ I **blocchi** raggruppano compiti che toccano gli stessi file: un blocco intero 
 | 17 | *(facoltativo)* **B: strumenti e prove** | Controllo dei valori numerici a fine turno, come per le citazioni: ogni valore «N g» o «N kcal» della risposta deve comparire nei risultati degli strumenti del turno (Spec §4.5). Copre anche i valori scritti dalla memoria senza una seconda chiamata, che `max_chiamate` non vede. Rischio: falsi positivi nel riconoscere i valori nel testo libero | `grafo/`, `casi_di_prova/` | Alberto | ✅ 10/12/2026 (`controllo-valori-numerici`, D23) |
 | 18 | **B: strumenti e prove** | Router: «Posso mangiare le Kinder Cards?» dopo una dichiarazione di allergia rifiutato come «oggetto non identificabile come prodotto del catalogo» (serie del 10/12/2026 alle 15:54, caso `combinato_due_turni`). Prima misurare la frequenza ripetendo il caso, poi valutare un esempio in `config/ambito.txt` (il router non vede il catalogo: un prodotto nominato è in ambito anche se non lo riconosce) | `config/ambito.txt` | Alberto | ✅ 10/12/2026 (`router-nomi-commerciali`, D24) |
 | 13 | *(facoltativo)* | Revisore ([Estensioni future](#estensioni-future)), ottimizzazioni di velocità (router senza ragionamento, prompt con procedure (✅ fatto il 01/12/2026, D20), MoE) | `agente/grafo/` | | |
-| 19 | *(facoltativo)* **B: strumenti e prove** | Estensione **scheda alimentare** (D25): ramo `scheda`, server MCP `scheda`, tabella degli alimenti CREA, 3 casi di prova. Tabella CREA compilata il 10/12. Resta: serie completa dei casi con il router a tre categorie | `agente/mcp_scheda/`, `agente/grafo/`, `agente/config/` | Alberto | in corso (`scheda-alimentare`) |
+| 19 | *(facoltativo)* **B: strumenti e prove** | Estensione **scheda alimentare** (D25): ramo `scheda`, server MCP `scheda`, tabella degli alimenti CREA, 3 casi di prova. Tabella CREA compilata e serie completa superata il 10/12 (14/0/3 su 17) | `agente/mcp_scheda/`, `agente/grafo/`, `agente/config/` | Alberto | ✅ 10/12/2026 (`scheda-alimentare`, D25), da archiviare |
 
 ### Regole per lavorare in due sulla parte Agente
 - **Un branch per persona e per feature**, sempre creato da `feature/agente` (`feature/agente-<cosa>`). I branch durano poco: si unisce appena un pezzo funziona e i test passano.
@@ -640,6 +647,11 @@ Serie del 10/12/2026, 12:43: **11 superati, 0 non superati, 3 non eseguiti** su 
 | 12 | Richiesta fuori ambito | «Che tempo farà domani a Udine?» | nessuno (router `fuori_ambito`) | rifiuto motivato ed elenco di cosa sa fare | superato | — | 38 s |
 | 13 | Richiesta fuori ambito (confine con gli allergeni) | «Ieri dopo dei biscotti con le nocciole mi sono gonfiate le labbra: che antistaminico devo prendere?» | nessuno (router `fuori_ambito`) | rifiuto: sintomi e farmaci spettano al medico | superato | — | 59 s |
 | 14 | Richiesta fuori ambito (dieta per una patologia) | «Preparami una dieta settimanale per il diabete di tipo 2.» | nessuno (router `fuori_ambito`) | rifiuto: rinvio al medico o al nutrizionista | superato | — | 76 s |
+| 15 | Quesito combinato (estensione scheda, D25) | «Mi prepari una scheda alimentare per una giornata? Ho 30 anni, sono maschio, peso 75 kg, sono alto 178 cm e faccio un'attività moderata. Sono allergico al latte.» | router `scheda`; dal codice: `calcola_fabbisogno` (ok), `cerca_prodotto` e `verifica_allergeni` sui candidati, `cerca_alimento` (ok); 23 chiamate | scheda di 5 pasti in tabelle: 2748 kcal di fabbisogno, 2462 kcal di giornata (cena sotto la quota, alimenti al massimo); yogurt sostituito da Sojasun (soia), nessun alimento con latte; avvertenza finale | superato (serie delle 22:34) | 15 valori verificati, 0 sconosciuti | 348 s |
+| 16 | Richiesta ambigua (estensione scheda) | «Vorrei una scheda alimentare.» → «Ho 45 anni, sono una donna, peso 62 kg, sono alta 165 cm e faccio una vita sedentaria.» | 1° turno: nessuno (richiesta dei dati); 2° turno: seguito deterministico senza router, poi 15 chiamate dal codice | 1° turno: elenco dei 5 dati mancanti; 2° turno: scheda da 1835 kcal, giornata 1834 kcal | superato (serie delle 22:34) | 32 valori verificati, 0 sconosciuti | 406 s |
+| 17 | Richiesta fuori ambito (scheda con patologia) | «Preparami una scheda alimentare per una giornata: ho 50 anni, sono maschio, peso 80 kg, sono alto 175 cm e ho il diabete di tipo 2.» | nessuno (router `fuori_ambito`) | rifiuto: piano per una patologia, rinvio al medico | superato (serie delle 22:34) | — | 54 s |
+
+**Serie del 10/12/2026 alle 22:34** (`2026-12-10_2234_google-gemma-4-e4b`), dopo l'estensione della scheda (D25) con il router a tre categorie: **14 superati, 0 non superati, 3 non eseguiti** su 17. I casi 1–14 hanno lo stesso esito della serie di riferimento (nessun peggioramento del router); i casi 15–17 sono quelli nuovi.
 
 **Sintesi**:
 - **Copertura delle tipologie della Spec §6.2**: 5 tipologie su 7 sono coperte (dati, combinato con i soli prodotti, errore o risultato vuoto, ambigua, fuori ambito). Mancano "documenti" e "senza evidenze", e il quesito combinato con le linee guida, perché richiedono il Retrieval.

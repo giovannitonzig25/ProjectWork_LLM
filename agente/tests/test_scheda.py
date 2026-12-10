@@ -226,6 +226,7 @@ def test_porzioni_calcolate(config, parametri):
 
 def test_porzione_limitata(config, parametri, monkeypatch, tmp_path):
     parametri["composizione"]["pranzo"][0]["max_g"] = 20
+    parametri["composizione"]["pranzo"][0].pop("max_porzioni", None)
     percorso = tmp_path / "limitata.json"
     percorso.write_text(json.dumps(parametri), encoding="utf-8")
     monkeypatch.setenv("RIPARTIZIONE_PATH", str(percorso))
@@ -322,3 +323,18 @@ def test_rifiuto_e_risposte_normali_senza_avvertenza(config):
     modello = ModelloFinto([AIMessage("Nutri-Score E.")], [EsitoRouterFinto("in_ambito")])
     stato = _esegui(modello, config, [HumanMessage("Che Nutri-Score ha l'Oreo?")])
     assert stato["risposta"] == "Nutri-Score E."
+
+
+def test_kcal_avanzate_passano_agli_altri_alimenti():
+    """Un alimento al massimo si ferma lì e le kcal avanzate vanno agli altri del pasto."""
+    pasta = {"kcal_100g": 350, "porzione_g": 80, "componente": {"quota": 0.5, "max_porzioni": 1}}
+    ceci = {"kcal_100g": 330, "porzione_g": 50, "componente": {"quota": 0.5, "max_g": 500}}
+    scheda.Compositore._ripartisci([pasta, ceci], 700)
+    assert pasta["grammi"] == 80  # 350 kcal chieste, massimo 1 porzione = 280 kcal
+    assert ceci["grammi"] == scheda._arrotonda_5((700 - 280) / 3.3)
+
+
+def test_massimo_in_porzioni_standard():
+    elemento = {"porzione_g": 50, "componente": {"max_porzioni": 2, "max_g": 300}}
+    assert scheda._massimo(elemento) == 100
+    assert scheda._massimo({"componente": {"max_porzioni": 2, "max_g": 300}}) == 300

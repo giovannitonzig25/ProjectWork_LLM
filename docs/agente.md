@@ -508,8 +508,20 @@ Merge di prova di `origin/feature/app` (06/12) in un branch temporaneo creato da
     - con allergeni dichiarati un prodotto «non verificabile» non viene mai scelto.
   - **Correzione della spec in corso d'opera**, decisa con l'utente: una tabella non valida non impedisce l'avvio del server `scheda`, altrimenti il client MCP bloccherebbe tutto l'agente. Il server rende «non disponibile» solo `cerca_alimento`, e la scheda risponde «non disponibile».
   - **Test: 304 verdi, 1 saltato** (la tabella reale non è ancora compilata). Sono stati aggiornati soltanto i test che contavano gli strumenti caricati dalla configurazione reale (ora 4).
+- **Tabella CREA compilata** (task 2.5, su richiesta dell'utente):
+  - 34 alimenti letti dall'HTML delle pagine ufficiali `alimentinutrizione.it/tabelle-nutrizionali/{codice}` con uno script, non dalla memoria: energia, proteine, carboidrati disponibili, lipidi, fibra totale e porzione standard. Codice, voce e URL sono in `fonte`, e «tr» (tracce) è registrato come 0;
+  - alcuni nomi seguono la voce CREA: «Fiocchi di formaggio magro», «Tonno in salamoia, sgocciolato», «Manzo (girello)»;
+  - `frequenza_settimanale` è resa facoltativa, perché viene dalle Linee guida e non dalle Tabelle; oggi è `null`. La spec è aggiornata.
+- **Composizione rivista dopo una prova con i dati reali** (catalogo, tabella e modello finto):
+  - la giornata restava sotto il fabbisogno (2240 kcal su 2748), perché le kcal degli alimenti arrivati al massimo andavano perse;
+  - i legumi uscivano a 140 g secchi, quasi tre porzioni.
+  - Correzioni:
+    - porzione massima come multiplo della porzione CREA (`max_porzioni`);
+    - le kcal avanzate passano agli altri alimenti del pasto;
+    - pranzo e cena hanno anche pane e frutta.
+  - Risultato: donna, 45 anni, sedentaria: 1834 kcal su 1835; uomo, 30 anni, attività moderata: 2476 su 2748 (la cena resta corta, con pane e merluzzo al doppio della porzione). Senza latte e glutine ci sono Sojasun e riso.
+- **Test: 308 verdi**, nessuno saltato.
 - **Restano**:
-  - i valori CREA della tabella, che compila e verifica l'utente (task 2.5);
   - la serie completa dei casi con il modello reale (task 6.2, con il router a tre categorie);
   - la prova manuale (6.3);
   - i risultati nel rapporto di valutazione.
@@ -542,7 +554,7 @@ I **blocchi** raggruppano compiti che toccano gli stessi file: un blocco intero 
 | 17 | *(facoltativo)* **B: strumenti e prove** | Controllo dei valori numerici a fine turno, come per le citazioni: ogni valore «N g» o «N kcal» della risposta deve comparire nei risultati degli strumenti del turno (Spec §4.5). Copre anche i valori scritti dalla memoria senza una seconda chiamata, che `max_chiamate` non vede. Rischio: falsi positivi nel riconoscere i valori nel testo libero | `grafo/`, `casi_di_prova/` | Alberto | ✅ 10/12/2026 (`controllo-valori-numerici`, D23) |
 | 18 | **B: strumenti e prove** | Router: «Posso mangiare le Kinder Cards?» dopo una dichiarazione di allergia rifiutato come «oggetto non identificabile come prodotto del catalogo» (serie del 10/12/2026 alle 15:54, caso `combinato_due_turni`). Prima misurare la frequenza ripetendo il caso, poi valutare un esempio in `config/ambito.txt` (il router non vede il catalogo: un prodotto nominato è in ambito anche se non lo riconosce) | `config/ambito.txt` | Alberto | ✅ 10/12/2026 (`router-nomi-commerciali`, D24) |
 | 13 | *(facoltativo)* | Revisore ([Estensioni future](#estensioni-future)), ottimizzazioni di velocità (router senza ragionamento, prompt con procedure (✅ fatto il 01/12/2026, D20), MoE) | `agente/grafo/` | | |
-| 19 | *(facoltativo)* **B: strumenti e prove** | Estensione **scheda alimentare** (D25): ramo `scheda`, server MCP `scheda`, tabella degli alimenti CREA, 3 casi di prova. Restano: valori CREA della tabella (utente), serie completa dei casi con il router a tre categorie | `agente/mcp_scheda/`, `agente/grafo/`, `agente/config/` | Alberto | in corso (`scheda-alimentare`) |
+| 19 | *(facoltativo)* **B: strumenti e prove** | Estensione **scheda alimentare** (D25): ramo `scheda`, server MCP `scheda`, tabella degli alimenti CREA, 3 casi di prova. Tabella CREA compilata il 10/12. Resta: serie completa dei casi con il router a tre categorie | `agente/mcp_scheda/`, `agente/grafo/`, `agente/config/` | Alberto | in corso (`scheda-alimentare`) |
 
 ### Regole per lavorare in due sulla parte Agente
 - **Un branch per persona e per feature**, sempre creato da `feature/agente` (`feature/agente-<cosa>`). I branch durano poco: si unisce appena un pezzo funziona e i test passano.

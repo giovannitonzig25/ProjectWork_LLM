@@ -89,6 +89,15 @@ def _arrotonda_5(grammi: float) -> int:
     return max(5, int(round(grammi / 5) * 5))
 
 
+def _massimo(elemento: dict) -> int:
+    """Porzione massima: `max_porzioni` volte la porzione standard CREA dell'alimento, se
+    indicato e disponibile, altrimenti `max_g` del componente (es. prodotti del catalogo)."""
+    componente = elemento["componente"]
+    if componente.get("max_porzioni") and elemento.get("porzione_g"):
+        return int(componente["max_porzioni"] * elemento["porzione_g"])
+    return componente["max_g"]
+
+
 class Compositore:
     """Compone la scheda chiamando gli strumenti tramite `chiama(nome, argomenti) -> dict`."""
 
@@ -176,14 +185,9 @@ class Compositore:
         for e in fissi:
             e["grammi"] = e["porzione_g"]
         residuo = kcal_pasto - sum(e["grammi"] * e["kcal_100g"] / 100 for e in fissi)
-        quote = sum(e["componente"]["quota"] for e in a_quota) or 1
-        for e in a_quota:
-            if e["kcal_100g"] <= 0:  # alimento senza energia: porzione standard
-                e["grammi"] = e.get("porzione_g") or e["componente"]["max_g"]
-                continue
-            kcal = max(residuo, 0) * e["componente"]["quota"] / quote
-            grammi = _arrotonda_5(kcal / (e["kcal_100g"] / 100))
-            e["grammi"] = min(grammi, e["componente"]["max_g"])
+        for e in [e for e in a_quota if e["kcal_100g"] <= 0]:  # senza energia: porzione standard
+            e["grammi"] = e.get("porzione_g") or _massimo(e)
+        self._ripartisci([e for e in a_quota if e["kcal_100g"] > 0], max(residuo, 0))
         alimenti = []
         for e in elementi:
             voce = {k: e[k] for k in ("nome", "marca", "fonte", "codice_a_barre", "nutriscore",
@@ -193,6 +197,28 @@ class Compositore:
             alimenti.append(voce)
         return {"obiettivo": {"energia_kcal": kcal_pasto}, "alimenti": alimenti,
                 "totale": {"energia_kcal": sum(a["energia_kcal"] for a in alimenti)}}
+
+    @staticmethod
+    def _ripartisci(elementi: list[dict], kcal: float) -> None:
+        """Divide le kcal tra gli alimenti secondo le quote. Un alimento che arriva alla
+        porzione massima si ferma lì e le kcal che avanzano passano agli altri; se tutti sono
+        al massimo, il pasto resta sotto la quota (lo mostrano le kcal effettive)."""
+        liberi = list(elementi)
+        while liberi:
+            quote = sum(e["componente"]["quota"] for e in liberi) or 1
+            al_massimo = []
+            for e in liberi:
+                grammi = kcal * e["componente"]["quota"] / quote / (e["kcal_100g"] / 100)
+                e["grammi"] = _arrotonda_5(grammi)
+                if e["grammi"] >= _massimo(e):
+                    al_massimo.append(e)
+            if not al_massimo:
+                return
+            for e in al_massimo:
+                e["grammi"] = _massimo(e)
+                kcal -= e["grammi"] * e["kcal_100g"] / 100
+                liberi.remove(e)
+            kcal = max(kcal, 0)
 
     async def linee_guida(self, gruppi: list[str]) -> dict:
         if not self.ricerca:

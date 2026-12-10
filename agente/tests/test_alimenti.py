@@ -114,3 +114,10 @@ def test_allergene_sconosciuto(tabella):
                                 allergeni_da_escludere=["fragole"])
     assert r["esito"] == "errore"
     assert "frutta a guscio" in r["messaggio"] and "glutine" in r["messaggio"]
+
+
+def test_frequenza_facoltativa(tmp_path):
+    voce = _voce("Kiwi di prova", "frutta", 48, 1.2, 9, 0.6)
+    voce["frequenza_settimanale"] = None
+    [kiwi] = alimenti.carica(_scrivi(tmp_path, [voce]), GRUPPI, TOLLERANZA)
+    assert kiwi["frequenza_settimanale"] is None

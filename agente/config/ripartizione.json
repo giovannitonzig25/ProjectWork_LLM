@@ -5,11 +5,12 @@
     "proteine": "LARN 2014: assunzione raccomandata per l'adulto 0,9 g per kg di peso corporeo al giorno",
     "macronutrienti": "LARN 2014: grassi 20-35% dell'energia, carboidrati 45-60% dell'energia",
     "bmi": "OMS: normopeso 18,5-24,9, sovrappeso 25-29,9, obesità da 30",
-    "pasti": "ripartizione indicativa in cinque pasti (colazione, spuntino, pranzo, merenda, cena), da verificare con le linee guida CREA"
+    "pasti": "ripartizione indicativa in cinque pasti (colazione, spuntino, pranzo, merenda, cena), da verificare con le linee guida CREA",
+    "composizione": "composizione indicativa dei pasti (giornata tipo: cereali, fonte proteica, verdura, frutta, olio); porzioni massime come multipli delle porzioni standard CREA/LARN"
   },
   "livelli_attivita": {
     "sedentaria": 1.45,
-    "moderata": 1.60,
+    "moderata": 1.6,
     "attiva": 1.75
   },
   "proteine_g_per_kg": 0.9,
@@ -20,9 +21,18 @@
   "bmi_minimo": 18.5,
   "bmi_massimo": 30,
   "intervalli_plausibili": {
-    "peso_kg": [30, 250],
-    "altezza_cm": [120, 230],
-    "eta": [1, 110]
+    "peso_kg": [
+      30,
+      250
+    ],
+    "altezza_cm": [
+      120,
+      230
+    ],
+    "eta": [
+      1,
+      110
+    ]
   },
   "tolleranza_kcal_tabella": {
     "assoluta": 20,
@@ -36,33 +46,196 @@
     "cena": 30
   },
   "candidati_catalogo": {
-    "cereali": ["20003166", "3229820129488", "5010477348678"],
-    "yogurt": ["4061462615481", "5201054017111", "3033490004743", "3273227581028"]
+    "cereali": [
+      "20003166",
+      "3229820129488",
+      "5010477348678"
+    ],
+    "yogurt": [
+      "4061462615481",
+      "5201054017111",
+      "3033490004743",
+      "3273227581028"
+    ]
   },
   "composizione": {
     "colazione": [
-      {"fonte": "catalogo", "categoria": "yogurt", "modo": "quota", "quota": 0.4, "max_g": 250, "sostituti": ["latticini", "frutta"]},
-      {"fonte": "catalogo", "categoria": "cereali", "modo": "quota", "quota": 0.4, "max_g": 60, "sostituti": ["cereali"]},
-      {"fonte": "tabella", "gruppi": ["frutta"], "modo": "quota", "quota": 0.2, "max_g": 200}
+      {
+        "fonte": "catalogo",
+        "categoria": "yogurt",
+        "modo": "quota",
+        "quota": 0.4,
+        "max_g": 250,
+        "sostituti": [
+          "latticini",
+          "frutta"
+        ]
+      },
+      {
+        "fonte": "catalogo",
+        "categoria": "cereali",
+        "modo": "quota",
+        "quota": 0.4,
+        "max_g": 60,
+        "sostituti": [
+          "cereali"
+        ]
+      },
+      {
+        "fonte": "tabella",
+        "gruppi": [
+          "frutta"
+        ],
+        "modo": "quota",
+        "quota": 0.2,
+        "max_porzioni": 1.5,
+        "max_g": 200
+      }
     ],
     "spuntino": [
-      {"fonte": "tabella", "gruppi": ["frutta"], "modo": "quota", "quota": 1.0, "max_g": 250}
+      {
+        "fonte": "tabella",
+        "gruppi": [
+          "frutta"
+        ],
+        "modo": "quota",
+        "quota": 1.0,
+        "max_porzioni": 1.5,
+        "max_g": 250
+      }
     ],
     "pranzo": [
-      {"fonte": "tabella", "nomi": ["pasta"], "gruppi": ["cereali"], "modo": "quota", "quota": 0.55, "max_g": 120},
-      {"fonte": "tabella", "gruppi": ["legumi", "uova", "carne"], "modo": "quota", "quota": 0.45, "max_g": 150},
-      {"fonte": "tabella", "gruppi": ["verdura"], "modo": "porzione_fissa"},
-      {"fonte": "tabella", "gruppi": ["condimenti"], "modo": "porzione_fissa"}
+      {
+        "fonte": "tabella",
+        "nomi": [
+          "pasta"
+        ],
+        "gruppi": [
+          "cereali"
+        ],
+        "modo": "quota",
+        "quota": 0.5,
+        "max_porzioni": 1.5,
+        "max_g": 120
+      },
+      {
+        "fonte": "tabella",
+        "gruppi": [
+          "legumi",
+          "uova",
+          "carne"
+        ],
+        "modo": "quota",
+        "quota": 0.3,
+        "max_porzioni": 2,
+        "max_g": 200
+      },
+      {
+        "fonte": "tabella",
+        "nomi": [
+          "pane"
+        ],
+        "gruppi": [
+          "cereali"
+        ],
+        "modo": "quota",
+        "quota": 0.2,
+        "max_porzioni": 1.5,
+        "max_g": 80
+      },
+      {
+        "fonte": "tabella",
+        "gruppi": [
+          "verdura"
+        ],
+        "modo": "porzione_fissa"
+      },
+      {
+        "fonte": "tabella",
+        "gruppi": [
+          "frutta"
+        ],
+        "modo": "porzione_fissa"
+      },
+      {
+        "fonte": "tabella",
+        "gruppi": [
+          "condimenti"
+        ],
+        "modo": "porzione_fissa"
+      }
     ],
     "merenda": [
-      {"fonte": "catalogo", "categoria": "yogurt", "modo": "quota", "quota": 1.0, "max_g": 200, "sostituti": ["frutta"]}
+      {
+        "fonte": "catalogo",
+        "categoria": "yogurt",
+        "modo": "quota",
+        "quota": 1.0,
+        "max_g": 200,
+        "sostituti": [
+          "frutta"
+        ]
+      }
     ],
     "cena": [
-      {"fonte": "tabella", "nomi": ["pane"], "gruppi": ["cereali"], "modo": "quota", "quota": 0.4, "max_g": 100},
-      {"fonte": "tabella", "gruppi": ["pesce", "carne", "uova", "latticini"], "modo": "quota", "quota": 0.6, "max_g": 200},
-      {"fonte": "tabella", "gruppi": ["verdura"], "modo": "porzione_fissa"},
-      {"fonte": "tabella", "gruppi": ["condimenti"], "modo": "porzione_fissa"}
+      {
+        "fonte": "tabella",
+        "nomi": [
+          "pane"
+        ],
+        "gruppi": [
+          "cereali"
+        ],
+        "modo": "quota",
+        "quota": 0.4,
+        "max_porzioni": 2,
+        "max_g": 120
+      },
+      {
+        "fonte": "tabella",
+        "gruppi": [
+          "pesce",
+          "carne",
+          "uova",
+          "latticini"
+        ],
+        "modo": "quota",
+        "quota": 0.6,
+        "max_porzioni": 2,
+        "max_g": 300
+      },
+      {
+        "fonte": "tabella",
+        "gruppi": [
+          "verdura"
+        ],
+        "modo": "porzione_fissa"
+      },
+      {
+        "fonte": "tabella",
+        "gruppi": [
+          "frutta"
+        ],
+        "modo": "porzione_fissa"
+      },
+      {
+        "fonte": "tabella",
+        "gruppi": [
+          "condimenti"
+        ],
+        "modo": "porzione_fissa"
+      }
     ]
   },
-  "gruppi_alimenti": ["cereali", "legumi", "carne", "pesce", "uova", "latticini", "verdura", "frutta", "condimenti"]
+  "gruppi_alimenti": [
+    "cereali",
+    "legumi",
+    "carne",
+    "pesce",
+    "uova",
+    "latticini",
+    "verdura",
+    "frutta",
+    "condimenti"
+  ]
 }

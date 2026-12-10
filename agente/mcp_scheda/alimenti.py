@@ -39,7 +39,9 @@ def _numero(valore) -> bool:
 
 def _valida_voce(voce: dict, gruppi: list[str], tolleranza: dict) -> None:
     nome = voce.get("nome") or "(senza nome)"
-    mancanti = [c for c in CAMPI if voce.get(c) is None]
+    # frequenza_settimanale è facoltativa: viene dalle Linee guida, non dalle Tabelle CREA
+    mancanti = [c for c in CAMPI if c not in voce
+                or (voce[c] is None and c != "frequenza_settimanale")]
     valori = voce.get("valori_100g") or {}
     mancanti += [v for v in VALORI if not _numero(valori.get(v))]
     for campo in ("porzione_g", "frequenza_settimanale"):

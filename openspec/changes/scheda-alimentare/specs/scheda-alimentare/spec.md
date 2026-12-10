@@ -50,8 +50,8 @@ Il codice SHALL comporre i cinque pasti (colazione, spuntino, pranzo, merenda, c
 - **THEN** per ogni alimento la porzione in grammi e le relative kcal derivano dai valori per 100 g restituiti dagli strumenti, e la bozza riporta le kcal effettive di ogni pasto e del giorno, calcolate dal codice
 
 #### Scenario: Porzione limitata
-- **WHEN** la quota di un pasto porterebbe un alimento oltre la porzione massima configurata
-- **THEN** la porzione si ferma al massimo e le kcal effettive del pasto risultano inferiori alla quota, senza errore
+- **WHEN** la quota di un pasto porterebbe un alimento oltre la porzione massima configurata (in grammi o in multipli della sua porzione standard)
+- **THEN** la porzione si ferma al massimo e le kcal avanzate passano agli altri alimenti del pasto; se tutti sono al massimo, le kcal effettive del pasto risultano inferiori alla quota, senza errore
 
 ### Requirement: Allergeni esclusi da tutta la scheda
 Con allergeni dichiarati, la scheda SHALL NOT proporre alimenti della tabella che li contengono, né prodotti del catalogo per cui `verifica_allergeni` restituisce `presente`, `tracce` o `non verificabile` per almeno uno di essi.

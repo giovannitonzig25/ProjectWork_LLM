@@ -81,7 +81,7 @@ La tabella degli alimenti generici SHALL essere un file di dati versionato, sepa
 
 #### Scenario: Tabella completa
 - **WHEN** si legge la tabella
-- **THEN** ogni voce ha tutti i campi e le kcal per 100 g differiscono da 4·proteine + 4·carboidrati + 9·grassi al massimo della tolleranza configurata
+- **THEN** ogni voce ha tutti i campi (solo `frequenza_settimanale` può essere null, perché viene dalle Linee guida e non dalle Tabelle CREA) e le kcal per 100 g differiscono da 4·proteine + 4·carboidrati + 9·grassi al massimo della tolleranza configurata
 
 #### Scenario: Voce incoerente
 - **WHEN** una voce ha le kcal molto diverse da quelle ricavate dai macronutrienti

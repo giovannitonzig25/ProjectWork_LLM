@@ -22,6 +22,7 @@ Formati: `docs/contratti.md`, contratto 2 (ingresso e uscita di un turno) e cont
 | `grafo/turno.py` | `esegui_turno(cronologia)`: un turno nel formato del contratto 2 |
 | `grafo/prompt.py` | system prompt dell'agente e del router, testi di rifiuto e di limite |
 | `grafo/citazioni.py` | controllo deterministico delle citazioni `[id]` e fonti verificate |
+| `grafo/valori.py` | controllo deterministico dei valori numerici della risposta (D23) |
 | `grafo/strumenti_mcp.py` | sessioni MCP e caricamento degli strumenti dai server configurati |
 | `grafo/configurazione.py` | lettura delle variabili d'ambiente |
 | `grafo/prova.py` | prova manuale con LM Studio |
@@ -170,6 +171,9 @@ python -m casi_di_prova.esegui --casi altri_casi.json --uscita /tmp/risultati
 ```
 - Va rilanciato dopo ogni modifica al prompt, al modello o agli strumenti (regola dei file "caldi" in `docs/agente.md`). Codice d'uscita 0 se nessun caso è "non superato".
 - **Esiti**: `superato` (tutti i controlli dichiarati riescono), `non superato` (con i controlli falliti), `non eseguito` (manca uno strumento in `richiede`, ad esempio `cerca_linee_guida` finché non c'è il server del Retrieval; il modello non viene chiamato).
+- **Controllo dei valori sempre attivo** (decisione D23, Spec §4.5). Vale per ogni caso senza dichiararlo nelle attese:
+  - se la risposta dell'ultimo turno contiene una quantità («35 g», «510 kcal») che non risulta dai dati degli strumenti né dalla conversazione, il caso è "non superato" con il controllo fallito «valori non verificati: …»;
+  - l'elenco si legge dalla riga di log `valori verificati=<n> sconosciuti=[…]` scritta dal grafo, e finisce anche nel JSONL (`valori_sconosciuti`).
 - L'esito controlla solo fatti verificabili dal codice; la correttezza del testo si giudica leggendo le risposte e si annota nella colonna "note".
 - La categoria del router si legge dal log (`router categoria=...`): un test ne fissa il formato.
 

@@ -123,6 +123,20 @@ def test_chiamate_entro_il_massimo():
     assert valuta(caso, una, None) == (SUPERATO, [])
 
 
+def test_valore_non_verificato_sempre_controllato():
+    """Controllo dei valori sempre attivo (D23): non serve dichiararlo nelle attese."""
+    caso = _caso(attese={"router": "in_ambito"})
+    esito, falliti = valuta(caso, _risultato(), "in_ambito", ["0 g", "3 kcal"])
+    assert esito == NON_SUPERATO
+    assert falliti == ["valori non verificati: 0 g, 3 kcal"]
+
+
+def test_nessun_valore_non_verificato():
+    caso = _caso(attese={"router": "in_ambito"})
+    assert valuta(caso, _risultato(), "in_ambito", []) == (SUPERATO, [])
+    assert valuta(caso, _risultato(), "in_ambito") == (SUPERATO, [])
+
+
 # --- tabella -----------------------------------------------------------------
 
 def test_tabella_markdown():
@@ -194,6 +208,22 @@ def test_router_letto_dal_log(ambiente):
     caso = _caso(attese={"router": "fuori_ambito", "nessuno_strumento": True})
     [riga] = _esegui([caso], modello)
     assert riga["router"] == "fuori_ambito"
+    assert riga["esito"] == SUPERATO
+
+
+def test_valori_letti_dal_log(ambiente):
+    """Fissa il formato della riga di log dei valori (grafo → Raccoglitore), come per il router."""
+    modello = ModelloFinto([AIMessage("La Coca-Cola Zero ha 0 g di zuccheri, cioè 0,0 g.")])
+    [riga] = _esegui([_caso(attese={"router": "in_ambito"})], modello)
+    assert riga["valori_sconosciuti"] == ["0 g", "0,0 g"]
+    assert riga["esito"] == NON_SUPERATO
+    assert riga["controlli_falliti"] == ["valori non verificati: 0 g, 0,0 g"]
+
+
+def test_valori_verificati_caso_superato(ambiente):
+    modello = ModelloFinto([AIMessage("Cinque porzioni al giorno, nessun valore in grammi.")])
+    [riga] = _esegui([_caso(attese={"router": "in_ambito"})], modello)
+    assert riga["valori_sconosciuti"] == []
     assert riga["esito"] == SUPERATO
 
 

@@ -75,10 +75,14 @@ def _uguale(atteso, ottenuto) -> bool:
     return atteso == ottenuto
 
 
-def valuta(caso: dict, risultato: dict, categoria_router: str | None) -> tuple[str, list[str]]:
-    """Esito e controlli falliti. Si controlla solo ciò che il caso dichiara nelle attese."""
+def valuta(caso: dict, risultato: dict, categoria_router: str | None,
+           valori_sconosciuti: list[str] | None = None) -> tuple[str, list[str]]:
+    """Esito e controlli falliti. Si controlla ciò che il caso dichiara nelle attese, più il
+    controllo dei valori numerici, sempre attivo (Spec §4.5, D23)."""
     attese = caso["attese"]
     falliti = []
+    if valori_sconosciuti:
+        falliti.append(f"valori non verificati: {', '.join(valori_sconosciuti)}")
     chiamate = risultato.get("strumenti") or []
     nomi = [s["nome"] for s in chiamate]
 

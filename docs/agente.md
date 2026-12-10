@@ -533,6 +533,17 @@ Merge di prova di `origin/feature/app` (06/12) in un branch temporaneo creato da
   - avvisare il gruppo dei nuovi strumenti e della terza categoria del router;
   - frequenze settimanali e citazioni dalle Linee guida, quando ci sarà `cerca_linee_guida`.
 
+
+### 10/12/2026: proteine e cena della scheda (`scheda-proteine-cena`)
+- **Problemi emersi dalla prova manuale** (uomo, 28 anni, 70 kg, 175 cm, attività moderata, allergia alla frutta a guscio), che per il resto è andata bene: due turni, seguito deterministico, 17 chiamate, 48 valori verificati e nessun alimento con frutta a guscio.
+  - Carboidrati al 61% dell'energia, oltre il 45–60% dei LARN: le proteine a 0,9 g/kg erano solo il 9,5% dell'energia.
+  - Cena da 629 kcal su 795: pane e merluzzo erano già al massimo della porzione.
+- **Correzioni**:
+  - proteine al 15% dell'energia, mai sotto 0,9 g/kg (`proteine_percentuale`);
+  - a cena un secondo cereale (riso o un altro non ancora usato), con quote 0,3 / 0,3 / 0,4;
+  - nella composizione di un pasto il codice sceglie prima un alimento nuovo nella giornata, poi almeno uno diverso da quelli dello stesso pasto.
+- **Verifica con i dati reali** (catalogo, tabella CREA, modello finto) su 4 profili: carboidrati al 55%, nessun avviso, cena entro il 2% della quota, giornata al 96–100% del fabbisogno (2594 su 2654 per il profilo della prova manuale). Test: **311 verdi**.
+
 ---
 
 ## Da fare
@@ -689,7 +700,7 @@ Gli altri limiti, non legati a un caso di prova, sono nella sezione seguente.
 - `cerca_prodotto` per nome richiede che tutte le parole compaiano nel nome o nella marca. Articoli e preposizioni ora sono ignorati (#15); la parola della categoria («biscotti») spesso non compare nel nome, e per quella serve il parametro `categoria`.
 - Con `troppi_risultati` il modello a volte sceglieva un candidato da solo e riportava valori dalla memoria (caso Coca-Cola, 1 volta su 6): corretto con D22 (5/5 dopo la modifica, più la serie). L'attesa `max_chiamate` rileva la scelta autonoma quando c'è una seconda ricerca; un valore scritto dalla memoria senza altre chiamate ora lo rileva il controllo dei valori (D23). Resta un comportamento probabilistico.
 - **Controllo dei valori (D23)**: riduce il rischio di valori inventati, non lo azzera.
-- **Scheda alimentare (D25)**: è una bozza indicativa per adulti sani e solo per il mantenimento del peso; percentuali dei pasti e coefficienti di attività sono valori di riferimento, non personalizzati da un professionista. I valori della tabella degli alimenti sono inseriti a mano dalle Tabelle CREA: un errore di trascrizione entro la tolleranza del controllo (4·P + 4·C + 9·G) non viene rilevato. Le patologie le riconosce il modello nell'estrazione del profilo: una patologia non riconosciuta non porta al rinvio (per questo il router tiene fuori ambito le diete per patologie e l'avvertenza rinvia comunque al medico).
+- **Scheda alimentare (D25)**: è una bozza indicativa per adulti sani e solo per il mantenimento del peso; percentuali dei pasti, quota delle proteine (15%) e coefficienti di attività sono valori di riferimento, non personalizzati da un professionista. I valori della tabella degli alimenti sono inseriti a mano dalle Tabelle CREA: un errore di trascrizione entro la tolleranza del controllo (4·P + 4·C + 9·G) non viene rilevato. Le patologie le riconosce il modello nell'estrazione del profilo: una patologia non riconosciuta non porta al rinvio (per questo il router tiene fuori ambito le diete per patologie e l'avvertenza rinvia comunque al medico).
   - *Falsi negativi*: una quantità non abbinata a un nutriente passa se coincide con un numero qualsiasi del turno. Una quantità abbinata passa se coincide con lo stesso nutriente di un altro prodotto del turno o con un numero di un testo (ad esempio lo 0 di «Total 0%»).
   - *Forme non riconosciute*: «grammi», «gr», «1.000 kcal» (punto delle migliaia), percentuali; Nutri-Score ed esiti degli allergeni non sono controllati.
   - *Falsi positivi possibili*: valori convertiti (kcal → kJ), calcolati dal modello (somme, differenze, valori per porzione) o abbinati al nutriente sbagliato («grassi saturi 2 g» confrontato con `grassi`). Per i calcoli la segnalazione è voluta: i calcoli spettano al codice.

@@ -94,7 +94,9 @@ def calcola_fabbisogno(parametri: dict, peso_kg, altezza_cm, eta, sesso, attivit
     riposo = dispendio_a_riposo(peso_kg, altezza_cm, eta, sesso)
     laf = parametri["livelli_attivita"][attivita]
     fabbisogno = round(riposo * laf)
-    proteine = round(parametri["proteine_g_per_kg"] * peso_kg)
+    # quota dell'energia, mai sotto il minimo LARN per kg di peso
+    proteine = max(round(parametri["proteine_g_per_kg"] * peso_kg),
+                   round(fabbisogno * parametri["proteine_percentuale"] / 100 / 4))
     grassi = round(fabbisogno * parametri["grassi_percentuale"] / 100 / 9)
     carboidrati = round((fabbisogno - 4 * proteine - 9 * grassi) / 4)
     perc_carboidrati = round(4 * carboidrati / fabbisogno * 100)

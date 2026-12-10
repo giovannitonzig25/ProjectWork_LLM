@@ -1,17 +1,71 @@
 # Contratti di interfaccia
 
-> **Bozza, da concordare col gruppo.** Questo file è l'unica fonte dei contratti tra le sezioni. Chi lo modifica fa merge su `dev` e avvisa il gruppo.
+> Questo file è l'unica fonte dei contratti tra le sezioni. Chi lo modifica fa merge su `dev` e avvisa il gruppo. Alla consegna (Spec §1.3, §6.1) la versione finale viene copiata nel README principale.
+
+| # | Contratto | Tra | Stato |
+|---|---|---|---|
+| 1 | `cerca_linee_guida` | Retrieval → Agente | **proposta dell'Agente**, da confermare con il Retrieval |
+| 2 | API HTTP dell'agente (`POST /chat`, `GET /health`) | Applicazione → Agente | **concordato**: implementato dall'Agente, recepito dal backend (branch `feature/app`) |
+| 3 | Catalogo prodotti e strumenti `cerca_prodotto` / `verifica_allergeni` | interno all'Agente; le altre parti passano dagli strumenti MCP | **definitivo** |
+| — | API del backend per il frontend | Frontend → Backend | documento OpenAPI del backend (`/docs`, `/openapi.json`) e `app/README.md` |
 
 ## 1. Retrieval → Agente: `cerca_linee_guida`
-Stato: **da concordare**
+Stato: **proposta dell'Agente, da confermare con il Retrieval.** Il formato dei risultati è quello che il grafo dell'agente **già legge** (`agente/grafo/grafo.py`, `agente/grafo/citazioni.py`), più i requisiti di `CLAUDE.md` (sezione Retrieval). Il Retrieval può proporre modifiche: in quel caso si aggiorna questo file prima del codice.
 
-- Input: `query` (testo), `k` (numero di passaggi), filtro facoltativo `direttiva`.
-- Output, uno per passaggio: `id` stabile, `testo`, `direttiva`, `sezione`, `pagina`, `punteggio`.
-- Soglie di punteggio: punto di partenza 0.6 / 0.3 (Lez. 8), da tarare.
-- Server MCP: **deciso, server separato del Retrieval** (stdio, in `retrieval/`), avviato nel container dell'agente accanto al server `prodotti`. Il client MCP dell'agente carica gli strumenti di entrambi.
+### Server MCP
+- Server **separato del Retrieval** (stdio, in `retrieval/`), avviato nel container dell'agente accanto al server `prodotti` (decisione D6 della parte Agente). Il client MCP dell'agente carica gli strumenti di entrambi.
+- Per aggiungerlo basta una voce in `agente/config/mcp_server.json` con il comando di avvio, e una riga `COPY retrieval/` nel Dockerfile dell'agente (compito #10). Le dipendenze Python del server vanno nel `requirements.txt` del Retrieval, che il Dockerfile dell'agente installerà.
+- Il server legge dalla configurazione (`.env`) l'indirizzo di Qdrant, il nome della collezione, il modello di embedding e le soglie. Nel container l'indirizzo di Qdrant è `http://qdrant:6333` e quello di LM Studio è `http://host.docker.internal:1234/v1`.
+
+### Parametri
+| Parametro | Tipo | Note |
+|---|---|---|
+| `query` | stringa, obbligatoria | non vuota |
+| `direttiva` | stringa, facoltativa | filtro applicato **durante** la ricerca (filtro di Qdrant sul payload, non dopo); i valori validi sono elencati nella descrizione dello strumento |
+| `k` | intero, facoltativo | numero di passaggi; ha un **massimo imposto dal codice**. Se viene ridotto, la riduzione è scritta in `nota` |
+
+### Risultato
+Un oggetto JSON, con le stesse chiavi `esito` e `messaggio` degli strumenti sui prodotti (contratto 3):
+```json
+{"esito": "ok", "messaggio": "Trovati 2 passaggi.", "nota": null,
+ "passaggi": [
+   {"id": "3.2",
+    "documento": "Linee guida per una sana alimentazione (CREA, 2018)",
+    "direttiva": "Più frutta e verdura",
+    "sezione": "Quante porzioni al giorno",
+    "pagina": 45,
+    "testo": "…",
+    "punteggio": 0.71,
+    "affidabilita": "alta"}
+ ]}
+```
+| Campo | Contenuto |
+|---|---|
+| `esito` | `ok` (almeno un passaggio), `nessun_risultato` (nessun passaggio sopra la soglia bassa), `errore` |
+| `messaggio` | testo breve per il modello, in italiano |
+| `nota` | facoltativa: ad esempio la riduzione di `k` |
+| `passaggi` | lista; **vuota** con `nessun_risultato` e con `errore` |
+| `id` | **stabile e citabile**: il modello lo copia tra parentesi quadre (`[3.2]`). Niente spazi, virgole o parentesi quadre, altrimenti il controllo delle citazioni non lo riconosce. Meglio corto: un modello piccolo copia male gli id lunghi |
+| `documento` | titolo del documento (può essere `null`) |
+| `direttiva`, `sezione`, `pagina` | metadati minimi (Spec §4.2); il backend li mostra sotto la risposta come fonti |
+| `testo` | testo del passaggio, troncato a una lunghezza massima |
+| `punteggio` | similarità coseno |
+| `affidabilita` | `alta` (sopra la soglia alta) o `media` (tra le due soglie): con `media` l'agente dice che l'informazione va verificata sulla fonte |
+
+- **Soglie** dalla configurazione, con 0,6 / 0,3 come punto di partenza (Lez. 8): sotto la soglia bassa il passaggio è escluso.
+- **Uso da parte dell'agente**: il grafo raccoglie i passaggi di tutte le chiamate del turno, indicizzati per `id`. A fine turno ogni `[id]` citato nella risposta deve comparire tra questi; le fonti restituite all'Applicazione (`fonti` del contratto 2) sono `id`, `documento`, `direttiva`, `sezione`, `pagina` dei soli passaggi citati e verificati.
+
+### Errori
+Sempre `esito: "errore"` con un `messaggio` utile al modello, **senza traceback**:
+| Caso | Messaggio (indicativo) |
+|---|---|
+| `query` vuota | «La domanda è vuota: indicare cosa cercare nelle linee guida.» |
+| `direttiva` inesistente | «Direttiva sconosciuta. Valori validi: …» (elenco completo) |
+| collezione assente | «Le linee guida non sono indicizzate: eseguire l'ingestion.» |
+| Qdrant o LM Studio non raggiungibili | «Il servizio di ricerca non è raggiungibile: riprovare più tardi.» |
 
 ## 2. Applicazione → Agente
-Stato: **proposta** (Agente, change OpenSpec `grafo-agente` e `api-agente`), da confermare con l'Applicazione. Il formato è quello della funzione `esegui_turno` in `agente/grafo/turno.py`, esposta via HTTP dal servizio dell'agente.
+Stato: **concordato**. Lo implementa l'Agente (change OpenSpec `grafo-agente` e `api-agente`) e lo usa il backend dell'Applicazione (`app/backend/agente.py`, branch `feature/app`). Il formato è quello della funzione `esegui_turno` in `agente/grafo/turno.py`, esposta via HTTP dal servizio dell'agente.
 
 L'agente è **stateless**: a ogni richiesta riceve la cronologia della sola conversazione selezionata e non ricorda nulla tra una richiesta e l'altra.
 
@@ -22,7 +76,7 @@ L'agente è **stateless**: a ogni richiesta riceve la cronologia della sola conv
 - Documentazione OpenAPI generata: `/docs` e `/openapi.json`.
 
 ### Tempi (decisione D19)
-- Una richiesta a `/chat` può durare **fino a 10 minuti**: con il modello scelto (Gemma 4 E4B su CPU) un turno dura in genere 100–310 s.
+- Una richiesta a `/chat` può durare **fino a 10 minuti**: con il modello scelto (Gemma 4 E4B su CPU) un turno dura in genere da 40 s (rifiuto del router) a circa 6–7 minuti (quesiti combinati). Nei casi di prova del 10/12/2026 le durate vanno da 38 a 391 s.
 - L'agente interrompe il turno dopo `TURNO_TIMEOUT` (600 s) e risponde con `tempo_scaduto`: non resta mai appeso.
 - Il backend usa un timeout verso l'agente di **almeno 620 s**.
 - Durante l'attesa l'interfaccia mostra l'indicatore e blocca l'invio di altri messaggi (Spec §5.1).
@@ -85,11 +139,11 @@ Risponde **sempre HTTP 200** (il processo è vivo); `stato` vale `ok` solo se st
  "strumenti": {"disponibili": true, "nomi": ["cerca_prodotto", "verifica_allergeni"], "messaggio": null},
  "modello": {"disponibile": false, "nome": "google/gemma-4-e4b",
              "messaggio": "Il server del modello non risponde (http://host.docker.internal:1234/v1): verificare che LM Studio sia avviato."},
- "catalogo": {"completo": true, "prodotti": 60, "messaggio": null}}
+ "catalogo": {"completo": true, "prodotti": 61, "messaggio": null}}
 ```
 
 ## 3. Catalogo prodotti e strumenti `cerca_prodotto` / `verifica_allergeni`
-Stato: **proposta** (Agente, change OpenSpec `catalogo-e-mcp-prodotti`)
+Stato: **definitivo** (Agente, change OpenSpec `catalogo-e-mcp-prodotti`, `ricerca-parole-vuote`, `troppi-risultati-senza-scelta`)
 
 ### Dove sta e chi lo genera
 - **SQLite** nel container dell'agente (`agente/data/catalogo.db`, percorso in `CATALOGO_DB_PATH`), fuori da Git.

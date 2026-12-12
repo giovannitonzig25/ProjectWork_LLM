@@ -455,11 +455,17 @@ class Compositore:
                 "energia_kcal": kcal, "alternative": alternative}
 
     async def a_scelta(self, nome: str, kcal: int) -> dict:
+        """Un alimento per opzione. Se il primo supera la porzione massima (es. 400 g di
+        arance), si prova il successivo dello stesso gruppo prima di scartare l'opzione:
+        le ricerche sono già in memoria, quindi non ci sono chiamate in più."""
         opzioni = []
         for opzione in self.piano[nome]["opzioni"]:
-            alternativa = await self._alternativa([dict(opzione, quota=1)], kcal)
-            if alternativa and self._equivalente(alternativa["energia_kcal"], kcal):
-                opzioni.append(alternativa["righe"][0])
+            componente = dict(opzione, quota=1)
+            for _ in range(len(await self.candidati(componente))):
+                alternativa = await self._alternativa([componente], kcal)
+                if alternativa and self._equivalente(alternativa["energia_kcal"], kcal):
+                    opzioni.append(alternativa["righe"][0])
+                    break
         return {"tipo": "a_scelta", "nome": nome, "titolo": nome.capitalize(),
                 "energia_kcal": kcal, "opzioni": opzioni}
 

@@ -237,6 +237,17 @@ def test_poche_alternative_con_avviso(parametri):
     assert any("alternative" in a and "colazione" in a for a in bozza["avvisi"])
 
 
+@pytest.mark.parametrize("livello", ["1500", "2000", "2500", "palestra"])
+def test_frutta_sempre_tra_spuntino_e_merenda(parametri, livello):
+    """Se il primo frutto supera la porzione massima (es. 400 g di arance a 2748 kcal),
+    si prova il frutto successivo invece di togliere la frutta dallo spuntino."""
+    gruppi = {nome: voce["gruppo"] for nome, voce in _tabella().items()}
+    bozza = _componi(parametri, livello)
+    for pasto in _sezione(bozza, "a_scelta"):
+        frutta = [o for o in pasto["opzioni"] if gruppi.get(o["nomi"][0]) == "frutta"]
+        assert frutta, (pasto["nome"], [o["nomi"] for o in pasto["opzioni"]])
+
+
 # --- consigli -----------------------------------------------------------------------------
 
 def test_consigli_con_la_pagina_e_senza_quantita(parametri):

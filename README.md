@@ -200,7 +200,7 @@ L'agente è **stateless**: a ogni richiesta riceve la cronologia della sola conv
 - Documentazione OpenAPI generata: `/docs` e `/openapi.json`.
 
 #### Tempi (decisione D19)
-- Una richiesta a `/chat` può durare **fino a 10 minuti**: con il modello scelto (Gemma 4 E4B su CPU) un turno dura in genere da 40 s (rifiuto del router) a circa 6–7 minuti (quesiti combinati). Nei casi di prova del 10/12/2026 le durate vanno da 38 a 391 s.
+- Una richiesta a `/chat` può durare **fino a 10 minuti**: con il modello scelto (Gemma 4 E4B su CPU) un turno dura in genere da 40 s (rifiuto del router) a circa 6–7 minuti (quesiti combinati). Nei casi di prova del 12/12/2026 le durate vanno da 28 a 295 s; un piano alimentare settimanale (estensione) dura 3,5–5 minuti.
 - L'agente interrompe il turno dopo `TURNO_TIMEOUT` (600 s) e risponde con `tempo_scaduto`: non resta mai appeso.
 - Il backend usa un timeout verso l'agente di **almeno 620 s**.
 - Durante l'attesa l'interfaccia mostra l'indicatore e blocca l'invio di altri messaggi (Spec §5.1).
@@ -316,7 +316,7 @@ Avvio: `python -m mcp_scheda.server` dalla cartella `agente/`. Strumenti usati *
 - **`calcola_fabbisogno(peso_kg, altezza_cm, eta, sesso, attivita)`**: `sesso` `m`/`f`, `attivita` `sedentaria`/`moderata`/`attiva`. Esito `ok` con `bmi`, `dispendio_a_riposo.energia_kcal` (Mifflin-St Jeor), `fabbisogno.energia_kcal`, `macronutrienti` (grammi di `proteine`, `grassi`, `carboidrati`), `pasti` (`colazione`, `spuntino`, `pranzo`, `merenda`, `cena` con `energia_kcal`), `avvisi`; `escluso` (età sotto 18, BMI fuori 18,5–30) con il rinvio al medico; `errore` per valori non validi.
 - **`cerca_alimento(nome?, gruppo?, allergeni_da_escludere?)`**: alimenti generici della tabella `config/alimenti.json` (Tabelle di composizione CREA) con `nome`, `gruppo`, `stato`, `valori_100g` (`energia_kcal`, `proteine`, `carboidrati`, `grassi`, `fibre`), `porzione_g`, `frequenza_settimanale`, `allergeni`, `fonte`. Esiti `ok`, `nessun_risultato` (lista vuota), `errore` (gruppo o allergene sconosciuto, tabella non valida).
 
-Router dell'agente: oltre a `in_ambito` e `fuori_ambito` c'è la categoria `scheda` (richiesta di una scheda alimentare personale). Le diete per patologie restano `fuori_ambito`.
+Router dell'agente: oltre a `in_ambito` e `fuori_ambito` c'è la categoria `scheda` (richiesta di una scheda o di un piano alimentare personale). La risposta è un **piano settimanale** di 7 giorni × 5 pasti (decisione D26): le tabelle le scrive il codice, il modello solo introduzione e consigli. Le diete per patologie restano `fuori_ambito`. Dettagli in [`agente/README.md`](agente/README.md#scheda-alimentare-estensione).
 
 ---
 
@@ -331,7 +331,7 @@ python -m venv .venv
 pip install -r requirements.txt
 python -m pytest
 ```
-214 test, circa 60 s, senza rete, LM Studio o Docker: catalogo di prova, Open Food Facts simulato, modello finto con risposte programmate, server MCP reale via stdio e `TestClient` di FastAPI.
+358 test, circa 45 s, senza rete, LM Studio o Docker: catalogo di prova, Open Food Facts simulato, modello finto con risposte programmate, server MCP reale via stdio e `TestClient` di FastAPI.
 
 **Applicazione**:
 > *Da completare a cura della parte Applicazione.*
@@ -344,13 +344,13 @@ python -m pytest
 I casi coprono le 7 tipologie della Spec §6.2. Si eseguono con il modello reale, dalla cartella `agente/` con LM Studio avviato e `LLM_MODELLO` impostata:
 
 ```bash
-python -m casi_di_prova.esegui                       # tutti i casi, circa 30 minuti con E4B su CPU
+python -m casi_di_prova.esegui                       # tutti i casi, circa 35 minuti con E4B su CPU
 python -m casi_di_prova.esegui --solo ambigua_yogurt,fuori_ambito_meteo
 ```
 
-Il comando confronta ogni caso con attese verificabili dal codice (categoria del router, strumenti chiamati e argomenti, numero massimo di chiamate, codice di errore) e scrive in `agente/casi_di_prova/risultati/` la tabella in Markdown e le risposte complete.
+Il comando confronta ogni caso con attese verificabili dal codice (categoria del router, strumenti chiamati e argomenti, numero massimo di chiamate, codice di errore, frasi che la risposta deve o non deve contenere) e con il controllo dei valori numerici, sempre attivo; scrive in `agente/casi_di_prova/risultati/` la tabella in Markdown e le risposte complete.
 
-- **Parte Agente**: [rapporto di valutazione](docs/agente.md#rapporto-di-valutazione-parte-agente), con la tabella dei 14 casi (serie del 10/12/2026: **11 superati, 0 non superati, 3 in attesa di `cerca_linee_guida`**) e i limiti riscontrati con le soluzioni adottate.
+- **Parte Agente**: [rapporto di valutazione](docs/agente.md#rapporto-di-valutazione-parte-agente), con la tabella dei 19 casi (serie del 12/12/2026: **16 superati, 0 non superati, 3 in attesa di `cerca_linee_guida`**; 5 casi riguardano l'estensione del piano alimentare) e i limiti riscontrati con le soluzioni adottate.
 - **Retrieval**: *da completare a cura della parte Retrieval* (domande con fonte attesa, calibrazione delle soglie).
 - **Sistema integrato**: *da completare* (prova dall'interfaccia, casi che usano le linee guida).
 
@@ -361,7 +361,8 @@ Il comando confronta ogni caso con attese verificabili dal codice (categoria del
 - su CPU un turno dura da circa 40 secondi a 6–7 minuti; la catena di timeout (agente 600 s, backend ≥ 620 s) evita che l'interfaccia resti bloccata;
 - i dati di Open Food Facts sono inseriti da volontari: «assente» vale per i dati disponibili, e ogni risposta invita a verificare l'etichetta;
 - l'esito automatico dei casi di prova non giudica il testo: le risposte sono state lette e confrontate con i dati del catalogo;
-- il primo avvio su una macchina nuova richiede rete e alcuni minuti per il catalogo.
+- il primo avvio su una macchina nuova richiede rete e alcuni minuti per il catalogo;
+- il piano alimentare settimanale (estensione) è una bozza indicativa per adulti sani: le giornate arrivano al 90–100% del fabbisogno, con fabbisogni bassi le porzioni scendono sotto la porzione standard, e gli alimenti fuori dai 14 allergeni UE si escludono per nome, in modo prudente.
 
 **Applicazione**:
 > *Da completare a cura della parte Applicazione.*

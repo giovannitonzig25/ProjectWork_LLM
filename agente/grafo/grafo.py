@@ -10,7 +10,8 @@ START ─seguito della richiesta dei dati della scheda→ estrai_profilo
                               └→ redigi → controllo_finale → END
 
 Nel ramo scheda gli strumenti li chiama il codice in ordine fisso (grafo/scheda.py); il
-modello estrae solo il profilo e scrive il testo dalla bozza calcolata.
+modello estrae solo il profilo e scrive l'introduzione dal riepilogo del piano settimanale,
+mentre le tabelle dei sette giorni le scrive il codice (D26).
 Modello e strumenti si passano a crea_grafo: nei test sono oggetti finti.
 """
 
@@ -284,6 +285,8 @@ def crea_grafo(modello, strumenti: list, config: Configurazione, modello_router=
             parametri = json.loads(config.ripartizione_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             return non_disponibile("parametri della scheda illeggibili")
+        if errore := scheda.errore_configurazione(parametri):
+            return non_disponibile(errore)
 
         usati = list(stato["strumenti_usati"])
         conteggio = {"chiamate": 0, "ricerche": stato["ricerche"]}
@@ -313,7 +316,7 @@ def crea_grafo(modello, strumenti: list, config: Configurazione, modello_router=
         if risultato["esito"] != "ok":
             return non_disponibile(risultato["motivo"], **registro)
         bozza = risultato["bozza"]
-        log.info("scheda composta pasti=%d chiamate=%d incompleta=%s", len(bozza["pasti"]),
+        log.info("scheda composta giorni=%d chiamate=%d incompleta=%s", len(bozza["giorni"]),
                  conteggio["chiamate"], bozza["incompleta"])
         # la bozza resta nello stato come riferimento per il controllo dei valori (D23)
         messaggio = ToolMessage(content=scheda.bozza_json(bozza), tool_call_id="bozza_scheda",
@@ -321,11 +324,15 @@ def crea_grafo(modello, strumenti: list, config: Configurazione, modello_router=
         return {"messages": [messaggio], "bozza": bozza, **registro}
 
     async def redigi(stato: Stato) -> dict:
+        """Il modello scrive l'introduzione dal riepilogo; le tabelle dei sette giorni le
+        scrive il codice (D26): 35 pasti non entrano nel contesto né nel tempo del modello."""
         inizio = time.perf_counter()
+        riepilogo = json.dumps(scheda.riepilogo(stato["bozza"]), ensure_ascii=False)
         risposta = await modello.ainvoke([SystemMessage(SYSTEM_PROMPT_SCHEDA),
-                                          HumanMessage(scheda.bozza_json(stato["bozza"]))])
+                                          HumanMessage(riepilogo)])
         log.info("scheda redatta durata_ms=%d", round((time.perf_counter() - inizio) * 1000))
-        return {"messages": [AIMessage(_testo(risposta.content))]}
+        testo = _testo(risposta.content).rstrip() + "\n\n" + scheda.tabelle_markdown(stato["bozza"])
+        return {"messages": [AIMessage(testo)]}
 
     grafo = StateGraph(Stato)
     grafo.add_node("router", router)

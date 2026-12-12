@@ -100,6 +100,17 @@ def test_router_mancante_con_controllo_dichiarato():
     assert esito == NON_SUPERATO and "router" in falliti[0]
 
 
+def test_testo_atteso_e_vietato():
+    caso = _caso(attese={"testo_contiene": ["Esclusi dal piano:** fagioli"],
+                         "testo_non_contiene": ["fagioli borlotti"]})
+    giusta = _risultato(risposta="**Esclusi dal piano:** fagioli\n| 50 g | Ceci secchi |")
+    sbagliata = _risultato(risposta="**Esclusi dal piano:** nessuno\n| 50 g | Fagioli borlotti |")
+    assert valuta(caso, giusta, None) == (SUPERATO, [])
+    esito, falliti = valuta(caso, sbagliata, None)
+    assert esito == NON_SUPERATO and len(falliti) == 2
+    assert "testo atteso" in falliti[0] and "testo vietato" in falliti[1]
+
+
 def test_strumento_non_atteso():
     caso = _caso(attese={"strumenti_non_chiamati": ["verifica_allergeni"]})
     esito, falliti = valuta(caso, _risultato([("verifica_allergeni", {})]), None)

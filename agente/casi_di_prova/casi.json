@@ -156,25 +156,59 @@
     {
       "id": "scheda_completa",
       "tipologia": "combinato",
-      "titolo": "Scheda alimentare (estensione D25): dati completi e allergia al latte in un turno",
-      "messaggi": ["Mi prepari una scheda alimentare per una giornata? Ho 30 anni, sono maschio, peso 75 kg, sono alto 178 cm e faccio un'attività moderata. Sono allergico al latte."],
+      "titolo": "Piano alimentare settimanale (estensioni D25, D26): dati completi e allergia al latte in un turno",
+      "messaggi": ["Mi prepari un piano alimentare? Ho 30 anni, sono maschio, peso 75 kg, sono alto 178 cm e faccio un'attività moderata. Sono allergico al latte."],
       "richiede": ["calcola_fabbisogno", "cerca_alimento"],
       "attese": {
         "router": "scheda",
         "strumenti_chiamati": ["calcola_fabbisogno", "cerca_alimento", "verifica_allergeni"],
+        "testo_contiene": ["**Esclusi dal piano:** latte", "### Lunedì", "### Domenica", "Tabella 9.1"],
         "errore": null
       }
     },
     {
       "id": "scheda_due_turni",
       "tipologia": "ambigua",
-      "titolo": "Scheda alimentare (estensione D25): l'assistente chiede i dati, l'utente li dà al turno dopo",
+      "titolo": "Piano alimentare settimanale (estensioni D25, D26): l'assistente chiede i dati, l'utente li dà al turno dopo",
       "messaggi": ["Vorrei una scheda alimentare.",
                    "Ho 45 anni, sono una donna, peso 62 kg, sono alta 165 cm e faccio una vita sedentaria."],
       "richiede": ["calcola_fabbisogno", "cerca_alimento"],
       "attese": {
         "router": "scheda",
         "strumenti_chiamati": ["calcola_fabbisogno", "cerca_alimento"],
+        "testo_contiene": ["**Esclusi dal piano:** nessuno", "### Domenica"],
+        "errore": null
+      }
+    },
+    {
+      "id": "scheda_allergia_fagioli",
+      "tipologia": "combinato",
+      "titolo": "Piano settimanale (D26): allergia ai fagioli (fuori dai 14 UE) dichiarata in un turno precedente",
+      "messaggi": ["Sono allergico ai fagioli.",
+                   "Mi prepari un piano alimentare settimanale? Ho 28 anni, sono maschio, peso 70 kg, sono alto 175 cm e faccio un'attività moderata."],
+      "richiede": ["calcola_fabbisogno", "cerca_alimento"],
+      "attese": {
+        "router": "scheda",
+        "strumenti_chiamati": ["calcola_fabbisogno", "cerca_alimento"],
+        "strumenti_non_chiamati": ["cerca_prodotto", "verifica_allergeni"],
+        "testo_contiene": ["**Esclusi dal piano:** fagioli", "### Domenica"],
+        "testo_non_contiene": ["Fagioli borlotti"],
+        "errore": null
+      }
+    },
+    {
+      "id": "scheda_allergia_latte_prima",
+      "tipologia": "combinato",
+      "titolo": "Piano settimanale (D26): allergia al latte (allergene UE) dichiarata in un turno precedente",
+      "messaggi": ["Ho un'allergia al latte.",
+                   "Mi prepari un piano alimentare per la settimana? Ho 45 anni, sono una donna, peso 62 kg, sono alta 165 cm e faccio una vita sedentaria."],
+      "richiede": ["calcola_fabbisogno", "cerca_alimento", "verifica_allergeni"],
+      "attese": {
+        "router": "scheda",
+        "strumenti_chiamati": ["calcola_fabbisogno", "cerca_alimento", "verifica_allergeni"],
+        "argomenti": {"verifica_allergeni": {"allergeni": ["latte"]}},
+        "testo_contiene": ["**Esclusi dal piano:** latte", "### Domenica"],
+        "testo_non_contiene": ["Ricotta", "Mozzarella", "Latte parzialmente scremato", "Fiocchi di formaggio"],
         "errore": null
       }
     },

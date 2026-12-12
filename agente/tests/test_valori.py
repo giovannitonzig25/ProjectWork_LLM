@@ -111,6 +111,33 @@ def test_altra_quantita_in_mezzo():
     assert valori.controlla(testo, [KINDER])["sconosciuti"] == []
 
 
+def test_carboidrati_dopo_un_altro_nutriente_caso_del_12_12():
+    """Prima «252 g di carboidrati» era abbinato ai grassi che lo precedono sulla riga."""
+    fabbisogno = json.dumps({"esito": "ok", "fabbisogno": {"energia_kcal": 1835},
+                             "macronutrienti": {"proteine": 69, "grassi": 61,
+                                                "carboidrati": 252}})
+    testo = "circa 69 g di proteine, 61 g di grassi e 252 g di carboidrati, rispettivamente."
+    assert valori.abbinamento(testo, testo.index("252"), "g") == "carboidrati"
+    assert valori.controlla(testo, [fabbisogno])["sconosciuti"] == []
+    # stesso numero ma nutriente sbagliato: 61 non sono carboidrati
+    assert valori.controlla("61 g di carboidrati", [fabbisogno])["sconosciuti"] == ["61 g"]
+
+
+def test_fibre_di_un_alimento():
+    alimento = json.dumps({"esito": "ok", "alimenti": [
+        {"nome": "Mela con buccia", "valori_100g": {"energia_kcal": 44, "proteine": 0.2,
+                                                    "carboidrati": 10.0, "grassi": 0.3,
+                                                    "fibre": 2.4}}]})
+    assert valori.controlla("2,4 g di fibre", [alimento])["sconosciuti"] == []
+    assert valori.controlla("0,3 g di fibre", [alimento])["sconosciuti"] == ["0,3 g"]
+
+
+def test_nome_frutta_e_fibra_non_e_un_nutriente():
+    """Prodotto del catalogo: «fibre» è una parola intera, non una radice."""
+    testo = "Frutta e fibra 375 g"
+    assert valori.abbinamento(testo, testo.index("375"), "g") is None
+
+
 def test_valore_citato_da_un_testo():
     passaggio = json.dumps({"esito": "ok", "passaggi": [
         {"id": "5.1", "testo": "non superare 5 g di sale al giorno"}]})

@@ -4,7 +4,7 @@ Stato attuale:
 - catalogo prodotti locale e server MCP `prodotti` (change OpenSpec `catalogo-e-mcp-prodotti`);
 - grafo LangGraph dell'agente con router, strumenti MCP e controllo delle citazioni (change `grafo-agente`);
 - servizio HTTP (`POST /chat`, `GET /health`) e container Docker (change `api-agente`);
-- estensione **scheda alimentare**: ramo `scheda` del grafo e server MCP `scheda` (change `scheda-alimentare`, decisione D25), vedi [Scheda alimentare](#scheda-alimentare-estensione).
+- estensione **scheda alimentare**, oggi un **piano settimanale**: ramo `scheda` del grafo e server MCP `scheda` (change `scheda-alimentare` e `scheda-settimanale`, decisioni D25 e D26), vedi [Scheda alimentare](#scheda-alimentare-estensione).
 
 Diario e decisioni: [`docs/agente.md`](../docs/agente.md).
 
@@ -23,7 +23,7 @@ Formati: `docs/contratti.md`, contratto 2 (ingresso e uscita di un turno) e cont
 | `mcp_scheda/alimenti.py` | tabella degli alimenti generici: validazione e ricerca |
 | `mcp_scheda/strumenti.py`, `mcp_scheda/server.py` | server MCP `scheda`: `calcola_fabbisogno`, `cerca_alimento` |
 | `grafo/grafo.py` | grafo LangGraph: router → modello ⇄ strumenti → controllo finale, più il ramo `scheda` |
-| `grafo/scheda.py` | ramo `scheda`: profilo, controlli, composizione dei pasti con chiamate fisse |
+| `grafo/scheda.py` | ramo `scheda`: profilo, controlli, calendario delle fonti proteiche, composizione dei 7 giorni con chiamate fisse, tabelle Markdown |
 | `grafo/turno.py` | `esegui_turno(cronologia)`: un turno nel formato del contratto 2 |
 | `grafo/prompt.py` | system prompt dell'agente e del router, testi di rifiuto e di limite |
 | `grafo/citazioni.py` | controllo deterministico delle citazioni `[id]` e fonti verificate |
@@ -39,7 +39,7 @@ Formati: `docs/contratti.md`, contratto 2 (ingresso e uscita di un turno) e cont
 | `Dockerfile`, `Dockerfile.dockerignore` | immagine dell'agente (contesto di build: la radice del repository) |
 | `config/ambito.txt` | cosa è in ambito e cosa no (letto dal router) |
 | `config/mcp_server.json` | server MCP da avviare (oggi `prodotti` e `scheda`; qui si aggiungerà quello del Retrieval) |
-| `config/ripartizione.json` | parametri della scheda: livelli di attività, pasti, soglie, composizione, candidati del catalogo, fonti |
+| `config/ripartizione.json` | parametri della scheda: livelli di attività, pasti, soglie, composizione, candidati del catalogo, settimana, frequenze delle fonti proteiche (Tabella 9.1), fonti |
 | `config/alimenti.json` | tabella degli alimenti generici con i valori CREA per 100 g |
 | `casi_di_prova/casi.json` | casi di prova della Spec §6.2 con le attese verificabili |
 | `casi_di_prova/valuta.py`, `casi_di_prova/esegui.py` | esito calcolato dal codice e comando che esegue i casi |
@@ -206,27 +206,33 @@ python -m casi_di_prova.esegui --casi altri_casi.json --uscita /tmp/risultati
 ```
 - `tipologia`: `documenti`, `dati`, `combinato`, `senza_evidenze`, `errore_vuoto`, `ambigua`, `fuori_ambito` (le 7 righe della Spec §6.2).
 - `messaggi`: uno o più messaggi dell'utente; con più messaggi il caso è una conversazione e l'esito si valuta sull'ultimo turno.
-- `attese` (tutte facoltative): `router` (`in_ambito`/`fuori_ambito`), `strumenti_chiamati`, `strumenti_non_chiamati`, `nessuno_strumento`, `max_chiamate` (numero massimo di chiamate per strumento nel turno, ad esempio `{"cerca_prodotto": 1}`: rileva una scelta autonoma dopo `troppi_risultati`), `argomenti` (almeno una chiamata con quei valori; testi senza distinguere maiuscole), `errore` (codice atteso; se manca si attende nessun errore).
+- `attese` (tutte facoltative): `router` (`in_ambito`, `fuori_ambito` o `scheda`), `testo_contiene` (frasi che la risposta deve contenere così come sono, ad esempio le righe scritte dal codice nel piano settimanale come «**Esclusi dal piano:** latte»), `testo_non_contiene` (frasi vietate, senza distinguere maiuscole, ad esempio un alimento escluso), `strumenti_chiamati`, `strumenti_non_chiamati`, `nessuno_strumento`, `max_chiamate` (numero massimo di chiamate per strumento nel turno, ad esempio `{"cerca_prodotto": 1}`: rileva una scelta autonoma dopo `troppi_risultati`), `argomenti` (almeno una chiamata con quei valori; testi senza distinguere maiuscole), `errore` (codice atteso; se manca si attende nessun errore).
 - I codici a barre dei casi sono quelli del catalogo locale: se il catalogo viene rigenerato con `--aggiorna`, ricontrollare i casi.
 
 ## Scheda alimentare (estensione)
-Richieste come «Mi prepari una scheda alimentare? Ho 30 anni, sono maschio, peso 75 kg, sono alto 178 cm, attività moderata» vanno nel ramo `scheda` del grafo (router a tre categorie, D25). Il ramo è una **procedura fissa nel codice**:
-1. il modello estrae dalla cronologia età, sesso, peso, altezza, attività, allergeni ed eventuali patologie (output strutturato);
+Richieste come «Mi prepari un piano alimentare? Ho 30 anni, sono maschio, peso 75 kg, sono alto 178 cm, attività moderata» vanno nel ramo `scheda` del grafo (router a tre categorie, D25). La risposta è un **piano settimanale da seguire nel tempo** (D26): 7 giorni, ognuno con colazione, spuntino, pranzo, merenda e cena. Il ramo è una **procedura fissa nel codice**:
+1. il modello estrae da **tutta la cronologia** età, sesso, peso, altezza, attività, allergie o alimenti da evitare (anche se detti prima della richiesta del piano) ed eventuali patologie (output strutturato);
 2. il codice chiede i dati mancanti (testo fisso; il turno dopo torna nel ramo senza router) o **rinvia al medico** (patologie dichiarate, gravidanza o allattamento, età sotto i 18 anni, BMI fuori da 18,5–30);
-3. il codice chiama `calcola_fabbisogno`, poi `cerca_alimento`, `cerca_prodotto` e `verifica_allergeni` in ordine fisso e calcola porzioni e kcal;
-4. il modello scrive la scheda in Markdown dalla bozza calcolata; il controllo finale verifica citazioni e valori e aggiunge l'avvertenza.
+3. il codice chiama `calcola_fabbisogno`, poi `cerca_alimento`, `cerca_prodotto` e `verifica_allergeni` in ordine fisso, distribuisce le fonti proteiche nella settimana e calcola porzioni e kcal dei 35 pasti;
+4. il modello scrive **solo l'introduzione e i consigli** da un riepilogo; **le tabelle le scrive il codice** (esclusi, avvisi, fonti proteiche, un giorno per tabella). Il controllo finale verifica citazioni e valori sull'intera risposta e aggiunge l'avvertenza.
 
 Solo **adulti sani** e **mantenimento del peso**: le diete per patologie restano fuori ambito (Spec §4.5).
 
-**Calcoli** (`config/ripartizione.json`, con le fonti nel campo `fonti`): dispendio a riposo con Mifflin-St Jeor (1990), livelli di attività LARN 2014 (1,45 / 1,60 / 1,75), proteine al 15% dell'energia e mai sotto 0,9 g/kg (minimo LARN), grassi al 30% dell'energia, carboidrati per differenza con controllo 45–60%, cinque pasti (20/5/40/5/30%).
+**Calcoli** (`config/ripartizione.json`, con le fonti nel campo `fonti`): dispendio a riposo con Mifflin-St Jeor (1990), livelli di attività LARN 2014 (1,45 / 1,60 / 1,75), proteine al 15% dell'energia e mai sotto 0,9 g/kg (minimo LARN), grassi al 30% dell'energia, carboidrati per differenza con controllo 45–60%, cinque pasti (20/5/40/5/30%), uguali tutti i giorni.
 
-**Tabella degli alimenti** (`config/alimenti.json`): 34 alimenti generici (carne, pesce, uova, latticini, pasta, riso, pane, legumi, verdura, frutta, olio) con valori per 100 g di parte edibile e porzione standard letti il 10/12/2026 dalle **Tabelle di composizione degli alimenti CREA**; ogni voce ha codice, nome della voce e URL della pagina CREA in `fonte`. `frequenza_settimanale` è facoltativa (viene dalle Linee guida, non dalle Tabelle): oggi è `null`. Per aggiungere un alimento basta una voce con `nome`, `gruppo`, `stato`, `valori_100g` (`energia_kcal`, `proteine`, `carboidrati`, `grassi`, `fibre`), `porzione_g`, `frequenza_settimanale`, `allergeni` (nomi UE) e `fonte`. Il server la valida a ogni chiamata: una voce incompleta o con kcal lontane da 4·proteine + 4·carboidrati + 9·grassi rende la tabella **non disponibile** (la scheda risponde «non disponibile», il resto dell'agente funziona).
+**Fonti proteiche nella settimana** (`fonti_proteiche`): volte a settimana di legumi, formaggi, uova, pesce, carne bianca, carne rossa e pesce conservato dalla **Tabella 9.1 delle Linee guida CREA 2018** (pp. 130–132), che ha tre colonne: 1500, 2000 e 2500 kcal/die (totali 12, 15 e 18 porzioni). Il codice usa la colonna più vicina al fabbisogno e distribuisce le porzioni sui 14 pranzi e cene: un pasto ne ha 0, 1 o 2, mai due dello stesso tipo. Un tipo senza alimenti ammessi (es. pesce con l'allergia al pesce) passa le sue volte agli altri senza superare il loro valore più alto nella Tabella; quelle che non trovano posto sono segnalate in un avviso. I tipi si riconoscono dal gruppo e dal nome (es. carne bianca = `carne` con «pollo» o «tacchino»).
 
-**Cena**: due cereali diversi (pane e riso, o un altro cereale non ancora usato), una fonte proteica, verdura, frutta e olio: se la fonte proteica è magra e arriva al massimo, le kcal passano ai cereali.
+**Rotazione**: per ogni componente di un pasto e per ogni tipo proteico il codice passa all'alimento successivo ogni volta, preferendo uno non ancora usato nella giornata. Il piano è deterministico: a parità di dati è identico.
 
-**Porzioni**: ogni componente di un pasto ha una quota delle kcal del pasto e una porzione massima (`max_porzioni` volte la porzione standard CREA, oppure `max_g`); le kcal di un alimento arrivato al massimo passano agli altri del pasto. Con fabbisogni alti e alimenti poco calorici (es. pesce magro) un pasto può restare sotto la quota: la scheda riporta le kcal effettive.
+**Allergie e alimenti da evitare**: i 14 allergeni UE si escludono come prima (`cerca_alimento` con `allergeni_da_escludere`; per il catalogo serve l'esito `assente` in `verifica_allergeni`). Gli altri alimenti (es. fagioli, fragole) si escludono **per nome** dalla tabella: un alimento è escluso se una parola del nome comincia con la radice del termine (`fagioli` → «fagiol»). La regola può escludere più del necessario (`mele` esclude anche `melanzane`): è la direzione prudente. Il catalogo non ha gli ingredienti, quindi con un alimento da evitare **non si propongono prodotti del catalogo** (al loro posto latte, fette biscottate o pane, frutta) e un avviso lo spiega. In cima alle tabelle la riga **«Esclusi dal piano: …»** mostra cosa è stato ricavato dalla conversazione, così l'utente può correggere.
 
-**Prodotti del catalogo** per colazione e merenda: codici candidati in `candidati_catalogo`, in ordine di preferenza; si sceglie il primo compatibile con gli allergeni dichiarati (esito `assente` per tutti, mai `non verificabile`).
+**Tabella degli alimenti** (`config/alimenti.json`): 34 alimenti generici (carne, pesce, uova, latticini, pasta, riso, pane, legumi, verdura, frutta, olio) con valori per 100 g di parte edibile e porzione standard letti il 10/12/2026 dalle **Tabelle di composizione degli alimenti CREA**; ogni voce ha codice, nome della voce e URL della pagina CREA in `fonte`. `frequenza_settimanale` è facoltativa e oggi è `null`: le frequenze del piano sono in `ripartizione.json`. Per aggiungere un alimento basta una voce con `nome`, `gruppo`, `stato`, `valori_100g` (`energia_kcal`, `proteine`, `carboidrati`, `grassi`, `fibre`), `porzione_g`, `frequenza_settimanale`, `allergeni` (nomi UE) e `fonte`. Il server la valida a ogni chiamata: una voce incompleta o con kcal lontane da 4·proteine + 4·carboidrati + 9·grassi rende la tabella **non disponibile** (il piano risponde «non disponibile», il resto dell'agente funziona). Con poche voci per gruppo (1 tipo di uovo, 3 legumi) in 7 giorni le ripetizioni si notano.
+
+**Pranzo e cena**: pranzo con pasta o riso, fonti proteiche del calendario, pane, verdura, frutta e olio; cena con due cereali diversi (pane e riso), fonti proteiche, verdura, frutta e olio. Se la fonte proteica è magra e arriva al massimo, le kcal passano ai cereali.
+
+**Porzioni**: ogni componente di un pasto ha una quota delle kcal del pasto e una porzione massima (`max_porzioni` volte la porzione standard CREA, oppure `max_g`); le kcal di un alimento arrivato al massimo passano agli altri del pasto. Con fabbisogni alti e alimenti poco calorici (es. pesce magro) un pasto può restare sotto la quota: le tabelle riportano le kcal effettive di ogni pasto e il totale di ogni giorno (con i dati reali, 90–100% del fabbisogno). Non c'è una porzione minima: con fabbisogni bassi le quantità scendono sotto la porzione standard (verso le 1500 kcal: legumi 20–45 g secchi contro 50 g, riso della cena 15–25 g crudo). Un minimo di una porzione standard per le fonti proteiche, provato il 12/12/2026, riduceva pasta e pane a 5–10 g; la Tabella 9.1 gestisce i fabbisogni bassi con meno porzioni a settimana, non con porzioni più grandi.
+
+**Prodotti del catalogo** per colazione e merenda: codici candidati in `candidati_catalogo`; si usano, a rotazione, quelli compatibili con gli allergeni dichiarati (esito `assente` per tutti, mai `non verificabile`).
 
 ## Test
 ```bash

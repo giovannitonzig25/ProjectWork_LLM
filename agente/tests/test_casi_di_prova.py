@@ -1,6 +1,7 @@
 """Casi di prova (spec casi-di-prova): caricamento, esito, tabella e comando, senza LM Studio."""
 
 import asyncio
+import base64
 import datetime
 import functools
 import json
@@ -257,3 +258,55 @@ def test_main_casi_non_validi(tmp_path, capsys):
 def test_main_solo_con_id_inesistente(capsys):
     assert comando.main(["--solo", "non_esiste"]) == 2
     assert "non_esiste" in capsys.readouterr().err
+
+
+# --- PDF allegato al piano (change piano-scelta-libera-pdf) --------------------
+
+PDF = b"%PDF-1.3 piano di prova"
+ALLEGATO = {"nome": "piano-alimentare.pdf", "tipo": "application/pdf",
+            "contenuto_base64": base64.b64encode(PDF).decode("ascii")}
+
+
+def test_allegato_atteso_e_assente():
+    con_pdf = {**_risultato(), "allegato": ALLEGATO}
+    senza_pdf = {**_risultato(), "allegato": None}
+    assert valuta(_caso(attese={"allegato": True}), con_pdf, None) == (SUPERATO, [])
+    assert valuta(_caso(attese={"allegato": False}), senza_pdf, None) == (SUPERATO, [])
+    esito, falliti = valuta(_caso(attese={"allegato": True}), senza_pdf, None)
+    assert esito == NON_SUPERATO and "allegato" in falliti[0]
+    esito, falliti = valuta(_caso(attese={"allegato": False}), con_pdf, None)
+    assert esito == NON_SUPERATO and "allegato" in falliti[0]
+
+
+def test_attesa_allegato_non_booleana(tmp_path):
+    percorso = _scrivi_casi(tmp_path, [_caso(attese={"allegato": "sì"})])
+    with pytest.raises(CasoNonValido, match="allegato"):
+        carica_casi(percorso)
+
+
+def test_allegato_registrato_nel_caso():
+    async def esegui_piano(cronologia, strumenti):
+        return {**_risultato(risposta="## Il tuo piano"), "allegato": ALLEGATO}
+
+    [riga] = asyncio.run(comando.esegui_casi([_caso(attese={"allegato": True})], [],
+                                             esegui=esegui_piano))
+    assert riga["esito"] == SUPERATO, riga["controlli_falliti"]
+    assert riga["allegato"] == {"nome": "piano-alimentare.pdf", "dimensione": len(PDF)}
+    assert riga["pdf"] == PDF
+
+
+def test_pdf_salvato_accanto_ai_risultati(tmp_path):
+    righe = [{**_caso(), "esito": SUPERATO, "controlli_falliti": [], "risposta": "ok",
+              "strumenti": [], "errore": None, "durata_s": 2.0,
+              "allegato": {"nome": "piano-alimentare.pdf", "dimensione": len(PDF)}, "pdf": PDF},
+             {**_caso(id="c2"), "esito": SUPERATO, "controlli_falliti": [], "risposta": "ok",
+              "strumenti": [], "errore": None, "durata_s": 1.0, "allegato": None}]
+    base = "2026-12-12_2000_google-gemma-4-e4b"
+    md, jsonl = comando.scrivi_risultati(righe, {"data": "12/12/2026", "modello": "m"}, tmp_path, base)
+    assert (tmp_path / f"{base}_c1.pdf").read_bytes() == PDF
+    assert sorted(f.name for f in tmp_path.glob("*.pdf")) == [f"{base}_c1.pdf"]
+    prima, seconda = [json.loads(r) for r in jsonl.read_text(encoding="utf-8").splitlines()]
+    assert prima["allegato"] == {"nome": "piano-alimentare.pdf", "dimensione": len(PDF),
+                                 "file": f"{base}_c1.pdf"}
+    assert "pdf" not in prima and seconda["allegato"] is None
+    assert ALLEGATO["contenuto_base64"] not in jsonl.read_text(encoding="utf-8")

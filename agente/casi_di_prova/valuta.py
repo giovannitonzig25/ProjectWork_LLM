@@ -17,7 +17,8 @@ TIPOLOGIE = {
     "fuori_ambito": "Richiesta fuori ambito",
 }
 ATTESE_NOTE = {"router", "strumenti_chiamati", "strumenti_non_chiamati", "nessuno_strumento",
-               "max_chiamate", "argomenti", "errore", "testo_contiene", "testo_non_contiene"}
+               "max_chiamate", "argomenti", "errore", "testo_contiene", "testo_non_contiene",
+               "allegato"}
 LUNGHEZZA_RISPOSTA = 300
 
 SUPERATO, NON_SUPERATO, NON_ESEGUITO = "superato", "non superato", "non eseguito"
@@ -61,6 +62,8 @@ def carica_casi(percorso: Path | str) -> list[dict]:
                 isinstance(n, int) and not isinstance(n, bool) and n >= 0 for n in massimi.values()):
             raise CasoNonValido(f"caso '{ident}': attesa 'max_chiamate' non valida "
                                 "(serve un oggetto {strumento: numero intero >= 0})")
+        if "allegato" in attese and not isinstance(attese["allegato"], bool):
+            raise CasoNonValido(f"caso '{ident}': attesa 'allegato' non valida (true o false)")
         caso.setdefault("richiede", [])
         caso.setdefault("titolo", ident)
     return casi
@@ -118,6 +121,10 @@ def valuta(caso: dict, risultato: dict, categoria_router: str | None,
     for testo in attese.get("testo_non_contiene", []):
         if testo.lower() in risposta.lower():
             falliti.append(f"risposta con un testo vietato: {testo}")
+    # PDF del piano (D27): solo nelle risposte con un piano alimentare
+    if "allegato" in attese and bool(risultato.get("allegato")) != attese["allegato"]:
+        falliti.append(f"allegato: atteso {'presente' if attese['allegato'] else 'assente'}, "
+                       f"ottenuto {'presente' if risultato.get('allegato') else 'assente'}")
     return (SUPERATO if not falliti else NON_SUPERATO), falliti
 
 

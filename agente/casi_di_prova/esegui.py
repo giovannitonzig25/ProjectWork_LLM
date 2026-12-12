@@ -6,11 +6,14 @@ Uso, dalla cartella agente/ con LM Studio avviato e LLM_MODELLO impostata:
     python -m casi_di_prova.esegui --casi altri_casi.json
 
 Scrive in casi_di_prova/risultati/ una tabella Markdown (per il rapporto di valutazione) e un
-file JSONL con le risposte complete. Codice d'uscita: 0 se nessun caso è "non superato".
+file JSONL con le risposte complete; il PDF dei casi con un piano alimentare si salva accanto,
+come <data>_<modello>_<caso>.pdf (nel JSONL solo nome e dimensione). Codice d'uscita: 0 se
+nessun caso è "non superato".
 """
 
 import argparse
 import asyncio
+import base64
 import datetime
 import json
 import logging
@@ -55,7 +58,7 @@ async def esegui_caso(caso: dict, strumenti: list, esegui, raccoglitore: Raccogl
     """Un caso: eventualmente più turni come una conversazione; esito sull'ultimo turno."""
     riga = {"id": caso["id"], "tipologia": caso["tipologia"], "titolo": caso["titolo"],
             "messaggi": caso["messaggi"], "strumenti": [], "risposta": "", "errore": None,
-            "router": None, "durata_s": None, "valori_sconosciuti": []}
+            "router": None, "durata_s": None, "valori_sconosciuti": [], "allegato": None}
     disponibili = {s.name for s in strumenti}
     mancanti = [n for n in caso["richiede"] if n not in disponibili]
     if mancanti:  # nessuna chiamata al modello
@@ -77,6 +80,9 @@ async def esegui_caso(caso: dict, strumenti: list, esegui, raccoglitore: Raccogl
     riga["valori_sconosciuti"] = raccoglitore.valori_sconosciuti()
     riga.update(strumenti=risultato["strumenti"], risposta=risultato["risposta"],
                 errore=risultato["errore"], fonti=risultato.get("fonti", []))
+    if allegato := risultato.get("allegato"):  # il contenuto resta fuori dal JSONL (design 9)
+        riga["pdf"] = base64.b64decode(allegato["contenuto_base64"])
+        riga["allegato"] = {"nome": allegato["nome"], "dimensione": len(riga["pdf"])}
     riga["esito"], riga["controlli_falliti"] = valuta(caso, risultato, riga["router"],
                                                       riga["valori_sconosciuti"])
     return riga
@@ -113,6 +119,11 @@ def scrivi_risultati(righe: list[dict], intestazione: dict, cartella: Path, base
     md.write_text(tabella_markdown(righe, intestazione), encoding="utf-8")
     with jsonl.open("w", encoding="utf-8") as uscita:
         for riga in righe:
+            riga = dict(riga)
+            if (pdf := riga.pop("pdf", None)) is not None:
+                file_pdf = cartella / f"{base}_{riga['id']}.pdf"
+                file_pdf.write_bytes(pdf)
+                riga["allegato"] = {**riga["allegato"], "file": file_pdf.name}
             uscita.write(json.dumps(riga, ensure_ascii=False) + "\n")
     return md, jsonl
 

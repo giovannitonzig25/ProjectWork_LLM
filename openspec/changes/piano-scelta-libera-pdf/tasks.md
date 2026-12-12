@@ -24,16 +24,17 @@
 - [x] 4.1 Aggiungere `fpdf2` a `agente/requirements.txt` e installarlo nella venv.
 - [x] 4.2 Test (prima del codice) per `grafo/piano_pdf.py`: inizio `%PDF-`, almeno tre pagine, meno di 300 KB, caratteri tipografici sostituiti senza errore, stesso testo a parità di data.
 - [x] 4.3 Implementare `crea_pdf(bozza, introduzione, data)` con l'impaginazione del design: copertina, consigli evidenziati, pasti, settimana tipo, avvertenza, piè di pagina.
-- [ ] 4.4 Grafo: campi `introduzione`, `note` e `allegato` nello `Stato`; nodo `allega_pdf` dopo `controllo_finale` con arco condizionale; errore del PDF → warning e `allegato` nullo. Test in `test_grafo` o `test_scheda` con il PDF che fallisce.
-- [ ] 4.5 `turno.py` (`_esegui`, `risultato_errore`) e `api/schemi.py` (`Allegato`, `RispostaChat.allegato`); aggiornare `test_turno.py` e `test_api.py` (allegato nullo negli altri turni, presente nel piano).
-- [ ] 4.6 `grafo/prova.py --pdf <file>` salva il PDF; prova manuale: aprire il PDF e confrontarlo con il piano di riferimento.
-- [ ] 4.7 `docs/contratti.md`: campo `allegato` nel contratto 2 come aggiunta compatibile, con un esempio; testo del messaggio per il proprietario di `app/`.
+- [x] 4.4 Grafo: campi `introduzione`, `note` e `allegato` nello `Stato`; nodo `allega_pdf` dopo `controllo_finale` con arco condizionale; errore del PDF → warning e `allegato` nullo. Test in `test_grafo` o `test_scheda` con il PDF che fallisce.
+- [x] 4.5 `turno.py` (`_esegui`, `risultato_errore`) e `api/schemi.py` (`Allegato`, `RispostaChat.allegato`); aggiornare `test_turno.py` e `test_api.py` (allegato nullo negli altri turni, presente nel piano).
+- [x] 4.6 `grafo/prova.py --pdf <file>` salva il PDF; prova manuale: aprire il PDF e confrontarlo con il piano di riferimento.
+- [x] 4.7 `docs/contratti.md`: campo `allegato` nel contratto 2 come aggiunta compatibile, con un esempio; testo del messaggio per il proprietario di `app/`.
 
 ## 5. Casi di prova
 
-- [ ] 5.1 `valuta.py`: attesa `allegato` (true/false) con test; `esegui.py`: il PDF salvato accanto ai risultati, nel JSONL solo nome e dimensione dell'allegato, con test.
-- [ ] 5.2 `casi.json`: `testo_contiene` dei casi della scheda aggiornato al formato nuovo, `allegato` nei casi del piano e in uno fuori ambito; nuovi casi `scheda_palestra` e `scheda_palestra_bmi_35`.
+- [x] 5.1 `valuta.py`: attesa `allegato` (true/false) con test; `esegui.py`: il PDF salvato accanto ai risultati, nel JSONL solo nome e dimensione dell'allegato, con test.
+- [x] 5.2 `casi.json`: `testo_contiene` dei casi della scheda aggiornato al formato nuovo, `allegato` nei casi del piano e in uno fuori ambito; nuovi casi `scheda_palestra` e `scheda_palestra_bmi_35`.
 - [ ] 5.3 Serie completa con Gemma, in background. Si leggono le risposte e si aprono i PDF; le correzioni seguono il processo di debug.
+- [x] 5.4 Correzioni emerse dalle prove manuali del 12/12, con test: livelli di attività spiegati nel prompt del profilo (con «mi alleno in palestra» Gemma sceglieva «sedentaria»); frase di rinvio al medico non più ripetuta quando l'esclusione viene da `calcola_fabbisogno`.
 
 ## 6. Documentazione e verifica finale
 

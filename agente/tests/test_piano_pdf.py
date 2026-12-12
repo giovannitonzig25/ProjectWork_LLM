@@ -56,6 +56,19 @@ def test_contenuto_come_in_chat(parametri):
     assert "**" not in testo and "Il tuo fabbisogno" in testo
 
 
+def test_voce_in_fondo_alla_pagina_con_il_suo_pallino():
+    """Una voce che non entra in fondo alla pagina passa tutta alla pagina dopo. Nella serie
+    del 12/12 il pallino restava da solo in fondo e «225 g couscous» finiva sulla pagina dopo."""
+    pdf = piano_pdf._Documento(DATA)
+    pdf.add_page()
+    pdf.set_y(pdf.h - pdf.b_margin - 3)        # meno di una riga prima del margine
+    pagine = []
+    disegna = pdf.circle
+    pdf.circle = lambda *a, **k: (pagine.append(pdf.page), disegna(*a, **k))
+    pdf.voce("225 g couscous")
+    assert pagine == [pdf.page] == [2]
+
+
 def test_caratteri_tipografici_sostituiti():
     assert piano_pdf.latino("l’olio “extra” – 1,5—2 litri… ⚠ ≈ 3 · ok") == \
         "l'olio \"extra\" - 1,5-2 litri... (!) circa 3 - ok"

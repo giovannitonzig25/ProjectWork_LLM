@@ -89,7 +89,10 @@ class _Documento(FPDF):
                         new_x="LMARGIN", new_y="NEXT")
 
     def voce(self, testo: str, evidenza: bool = False, rientro: float = 0):
-        """Voce di elenco con un pallino; con `evidenza` lo sfondo è giallo."""
+        """Voce di elenco con un pallino; con `evidenza` lo sfondo è giallo. Se la prima riga
+        non entra nella pagina si va a quella dopo prima del pallino, che resterebbe da solo."""
+        if self.will_page_break(5.6):
+            self.add_page()
         x = self.l_margin + rientro
         self.set_font("Times", "", 11)
         self.set_text_color(0, 0, 0)

@@ -48,6 +48,7 @@ Ogni decisione riporta la motivazione e le alternative scartate.
 | D24 | **Prodotti con nome commerciale in ambito**: in `config/ambito.txt` una voce dice che un prodotto indicato con il nome commerciale o la marca è in ambito anche se il nome non fa pensare a un alimento, perché il router non conosce il catalogo e la ricerca la fa l'assistente. Gli esempi (Tegolino, Pan di Stelle) sono diversi dal caso di prova. Solo configurazione, come D21 | Il router aveva rifiutato «Posso mangiare le Kinder Cards?» come «oggetto non identificabile come prodotto alimentare del catalogo» (1 volta su 4, 10/12/2026): «Cards» può non sembrare un alimento, e riconoscere un prodotto spetta agli strumenti | Riga nel prompt del router (file "caldo", tenuta come ripiego); passare al router i nomi del catalogo (prompt più lungo, router legato al catalogo); solo limite noto |
 | D25 | **Scheda alimentare come ramo del grafo** (estensione, change `scheda-alimentare`): il router ha una terza categoria `scheda`; il ramo è una procedura fissa nel codice (estrazione del profilo con output strutturato → controlli → `calcola_fabbisogno` → composizione con `cerca_alimento`, `cerca_prodotto`, `verifica_allergeni` → redazione dalla bozza → controllo finale con avvertenza). Server MCP `scheda` nuovo; i suoi strumenti non vanno al modello del ciclo (`STRUMENTI_SCHEDA`). Seguito deterministico: dopo la richiesta dei dati il turno torna nel ramo senza router. Solo adulti sani e mantenimento; rinvio al medico per patologie, gravidanza, minori, BMI fuori 18,5–30 | Funzione richiesta oltre i minimi; la Spec §4.5 vieta solo le diete per patologie. Il ciclo libero non regge con E4B su CPU: 12–15 chiamate contro `MAX_PASSI`=5, contesto 8192 sforato, turno oltre `TURNO_TIMEOUT` | Agente separato in `estensioni/` (non visibile dal web); ciclo libero con procedura nel prompt; moduli chiamati senza MCP (chiamate fuori da `strumenti_usati`); tabella che blocca l'avvio del server se non valida (bloccherebbe tutto l'agente) |
 | D26 | **Piano settimanale "da nutrizionista"** (change `scheda-settimanale`): il ramo `scheda` compone 7 giorni × 5 pasti. Le fonti proteiche di pranzo e cena seguono la **Tabella 9.1 delle Linee guida CREA 2018** (colonna 1500/2000/2500 kcal più vicina al fabbisogno, numeri non ritoccati: 0–2 porzioni per pasto). Gli alimenti ruotano con un puntatore per componente (deterministico). Gli alimenti fuori dai 14 allergeni UE si escludono per nome dalla tabella e, non potendo verificarli, si tolgono i prodotti del catalogo. **Le tabelle le scrive il codice**, il modello solo introduzione e consigli da un riepilogo; riga «Esclusi dal piano» dal codice | L'utente vuole un piano da seguire a lungo termine, non una giornata; un'allergia detta prima della richiesta deve valere per tutto il piano. 35 pasti con grammi e kcal non entrano nel contesto (8192) né nel tempo di Gemma E4B, e ricopiarli sarebbe una fonte di errori per il controllo dei valori (D23) | Schema a scambi (alternative equivalenti per componente; l'utente ha preferito i 7 giorni); obiettivo di peso e percorso nel tempo (Spec §4.5); frequenze riscalate a 14 (numeri non presenti nella fonte); un campo `tipo` in `alimenti.json` (avrebbe cambiato la spec `strumenti-scheda`); far scrivere tutto il piano al modello |
+| D27 | **Piano a scelta libera con PDF allegato** (change `piano-scelta-libera-pdf`), sul modello di un piano reale di una dietista. Il ramo `scheda` compone: 6 alternative equivalenti per la colazione; opzioni a scelta per spuntino e merenda; un pasto principale unico per pranzo e cena (35%, interscambiabili) con verdura libera, un carboidrato a scelta, una fonte proteica con le volte della Tabella 9.1 (2 uova per pasto) e l'olio; la settimana tipo (calendario di D26); 11 consigli (3 d'uso e 8 delle Linee guida con la pagina). Chat (Markdown) e PDF (`fpdf2`, nodo `allega_pdf`, campo `allegato` del contratto 2) vengono dallo stesso modello `bozza["piano"]`. **Composizione corporea** per chi si allena: con la massa grassa dichiarata, Katch-McArdle ed esclusione sulla massa grassa (ACE: 25% uomini, 32% donne); senza, default 17%/24% con un avviso e il tetto BMI 35 | Il piano a 7 giorni era lungo (circa 10 mila caratteri in 8 tabelle) e rigido. Il PDF serve a stampare e conservare il piano. Con il solo BMI una persona muscolosa risultava obesa e veniva rinviata al medico | Settimana fissa più curata (resta lontana dal modello della dietista); scelta libera senza settimana tipo (si perde il calendario); piano solo nel PDF con un riepilogo in chat (senza pulsante di download l'utente non lo vede); reportlab o weasyprint (più da spiegare, dipendenze di sistema); default senza tetto (una persona obesa che si allena non verrebbe mai rinviata) |
 | D13 | Branch a due livelli: `feature/agente` è il branch della parte e contiene solo feature finite; ogni feature ha il suo `feature/agente-<cosa>`, creato da `feature/agente` e riunito lì quando i test passano. Si passa a `dev` da `feature/agente` | La parte ha sempre una versione funzionante; una feature andata male non tocca il resto; un branch per ogni change OpenSpec | Un unico branch per tutta la parte |
 
 ---
@@ -639,6 +640,54 @@ Merge di prova di `origin/feature/app` (06/12) in un branch temporaneo creato da
   - attese `testo_contiene` e `testo_non_contiene` nel README dell'agente;
   - numeri dell'Agente nel README principale.
 
+### 12/12/2026: piano a scelta libera con PDF (`piano-scelta-libera-pdf`, D27)
+- **Richiesta dell'utente** (sera): un «salto di qualità» del piano, nel contenuto e nella grafica. Il modello è un piano vero preparato da una dietista, portato dall'utente; il file sta in `docs/materiali/`, fuori da Git, perché contiene dati personali.
+- **Decisioni dell'utente**:
+  - piano **a scelta libera più una settimana tipo**;
+  - **PDF solo quando si chiede un piano**, con la stessa impostazione grafica del piano della dietista; in chat resta il piano completo;
+  - database e pulsante di download li fa l'Applicazione, con il contratto già pronto;
+  - circa 20 alimenti CREA in più;
+  - per chi si allena, massa grassa dichiarata oppure un default, con il tetto BMI 35.
+- **Scelte mie, approvate con il piano**:
+  - il PDF della dietista è un **modello di struttura, non una fonte di dati**: i grammi li calcola il codice, le frequenze vengono dalla Tabella 9.1 e i consigli dalle Linee guida con la pagina;
+  - niente logo, marchio o nomi dello studio, e niente regole senza una fonte CREA (es. i «pasti liberi»);
+  - pranzo e cena hanno la stessa quota (35%) e sono interscambiabili;
+  - 2 uova contano come un pasto;
+  - PDF con `fpdf2` e i font di base, senza file di font: la libreria è fuori dallo stack del corso e l'utente avvisa il gruppo.
+- **Preliminari**: archiviato `scheda-settimanale` (spec sincronizzate), creati il branch `feature/agente-piano-pdf` e il change.
+- **Passi**, un commit per incremento verificato:
+  1. `41a0abb`: 21 alimenti dalle Tabelle CREA, ognuno con codice e URL:
+     - patate, farro e orzo perlati, farina di mais per polenta, gnocchi di patate, couscous, crackers salati, fiocchi d'avena;
+     - biscotti secchi, marmellata, miele;
+     - mandorle, noci, nocciole;
+     - yogurt greco magro, Parmigiano Reggiano;
+     - fagioli cannellini e piselli secchi;
+     - sgombro, spigola, lombo di maiale.
+
+     Nello stesso commit, i dati del piano in `ripartizione.json`: alternative, opzioni, pasto principale e 11 consigli.
+  2. `6053375`: **composizione corporea** in `calcola_fabbisogno`. La massa grassa si dichiara in %, in kg o come massa magra; con la composizione si usa Katch-McArdle e l'esclusione guarda la massa grassa (ACE: 25% uomini, 32% donne). Chi si allena senza dati ha il default 17%/24%, con un avviso e il tetto BMI 35.
+  3. `b58ee17`: **piano a scelta libera** in `grafo/scheda.py`. Il compositore è riscritto e il codice dei 7 giorni è tolto. 37 test in `tests/test_piano.py` usano la tabella vera: su profili da 1500, 2000 e 2500 kcal e su uno da palestra, il controllo dei valori non trova sconosciuti e il Markdown resta sotto i 6000 caratteri.
+  4. `b13c864`: **PDF** in `grafo/piano_pdf.py`, dallo stesso modello del Markdown. Ho confrontato le pagine con il piano della dietista: copertina con le forme verdi, consigli evidenziati, «Alternativa n. X» sottolineata, «+ Proteine a scelta tra».
+  5. `72eebbd`: nodo `allega_pdf`, campo `allegato` in turno, API e **contratto 2** (aggiunta compatibile), `grafo.prova --pdf`.
+  6. `2f67bb6`: casi di prova con l'attesa `allegato` e due casi nuovi per chi si allena.
+- **Calibrazione** con la tabella vera:
+  - nessun valore sconosciuto in nessun profilo;
+  - Markdown di 4,1–4,3 mila caratteri, contro i circa 10 mila del piano settimanale.
+  
+  Correzioni durante la calibrazione:
+  - carboidrati fino a 3,5 porzioni, perché a 3626 kcal superavano tutti il massimo;
+  - l'uovo tolto dalla colazione, perché sforava le 4 uova a settimana;
+  - una colazione senza glutine;
+  - il massimo arrotondato per difetto a 5 g, perché «312 g latte» non risultava.
+- **Prove manuali con Gemma**, nessuna con valori sconosciuti o note ⚠:
+  - 72 kg, attività moderata: 2630 kcal, 50 valori verificati;
+  - 95 kg, «mi alleno in palestra»: composizione stimata al 17%, nessun rinvio;
+  - 95 kg con il 14% di massa grassa dichiarato: Katch-McArdle, PDF di 9110 byte.
+- **Correzioni emerse dalle prove** (task 5.4):
+  - con «mi alleno in palestra» Gemma sceglieva l'attività «sedentaria». La descrizione del campo non bastava (con LM Studio lo schema vincola l'uscita), quindi i tre livelli ora sono spiegati nel prompt del profilo. Verifica mirata: «moderata» con e senza frequenza, «sedentaria» per chi lo dichiara;
+  - nel rinvio la frase «rivolgersi a un medico o a un dietista» compariva due volte quando l'esclusione veniva da `calcola_fabbisogno`. Il difetto c'era dal D25: il messaggio dello strumento la contiene già, quindi il grafo ora la aggiunge solo ai rinvii decisi dal profilo.
+- Test: **442 verdi**.
+
 ---
 
 ## Da fare
@@ -669,6 +718,7 @@ I **blocchi** raggruppano compiti che toccano gli stessi file: un blocco intero 
 | 13 | *(facoltativo)* | Revisore ([Estensioni future](#estensioni-future)), ottimizzazioni di velocità (router senza ragionamento, prompt con procedure (✅ fatto il 01/12/2026, D20), MoE) | `agente/grafo/` | | |
 | 19 | *(facoltativo)* **B: strumenti e prove** | Estensione **scheda alimentare** (D25): ramo `scheda`, server MCP `scheda`, tabella degli alimenti CREA, 3 casi di prova. Tabella CREA compilata e serie completa superata il 10/12 (14/0/3 su 17) | `agente/mcp_scheda/`, `agente/grafo/`, `agente/config/` | Alberto | ✅ 10/12/2026 (`scheda-alimentare`, D25), da archiviare |
 | 20 | *(facoltativo)* **B: strumenti e prove** | Piano settimanale (D26): 7 giorni, frequenze delle fonti proteiche dalla Tabella 9.1, rotazione, esclusione per nome, tabelle dal codice, 2 casi di prova nuovi su più turni | `agente/grafo/scheda.py`, `agente/config/ripartizione.json`, `agente/casi_di_prova/` | Alberto | ✅ 12/12/2026 (`scheda-settimanale`, D26): serie finale 16/0/3 su 19; da archiviare |
+| 21 | *(facoltativo)* **B: strumenti e prove** | Piano a scelta libera con PDF (D27): alternative per pasto, settimana tipo, consigli CREA, PDF allegato (contratto 2), composizione corporea per chi si allena, 21 alimenti CREA, 2 casi di prova nuovi | `agente/grafo/scheda.py`, `agente/grafo/piano_pdf.py`, `agente/mcp_scheda/calcolo.py`, `agente/config/`, `docs/contratti.md` | Alberto | in corso dal 12/12/2026 (`feature/agente-piano-pdf`); manca il pulsante di download nell'Applicazione |
 
 ### Regole per lavorare in due sulla parte Agente
 - **Un branch per persona e per feature**, sempre creato da `feature/agente` (`feature/agente-<cosa>`). I branch durano poco: si unisce appena un pezzo funziona e i test passano.

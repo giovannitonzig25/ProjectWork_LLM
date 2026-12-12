@@ -41,7 +41,7 @@ I valori di riferimento SHALL essere tutti i numeri presenti nei risultati degli
 - **THEN** il valore non è verificato
 
 ### Requirement: Abbinamento della quantità al nutriente
-Una quantità abbinata a un nutriente (energia, grassi, zuccheri, sale, proteine) SHALL essere confrontata solo con i valori di quel nutriente nei risultati degli strumenti, più i numeri scritti nei testi e nei messaggi. È abbinata se è seguita da «di <nutriente>», se è in `kcal` o `kJ` (energia), oppure se il nutriente la precede sulla stessa riga senza altre quantità in mezzo. Altrimenti valgono tutti i riferimenti.
+Una quantità abbinata a un nutriente (energia, grassi, zuccheri, sale, proteine, carboidrati, fibre) SHALL essere confrontata solo con i valori di quel nutriente nei risultati degli strumenti, più i numeri scritti nei testi e nei messaggi. È abbinata se è seguita da «di <nutriente>», se è in `kcal` o `kJ` (energia), oppure se il nutriente la precede sulla stessa riga senza altre quantità in mezzo. Altrimenti valgono tutti i riferimenti.
 
 #### Scenario: Zero preso dalla memoria (caso del 01/12/2026)
 - **WHEN** nel turno `cerca_prodotto` ha restituito un prodotto con `"zuccheri": 10.6` e `"grassi": 0.0`, e la risposta scrive «contengono **0 g** di zuccheri»
@@ -62,6 +62,14 @@ Una quantità abbinata a un nutriente (energia, grassi, zuccheri, sale, proteine
 #### Scenario: Valore citato da un testo
 - **WHEN** un passaggio restituito nel turno contiene «non superare 5 g di sale al giorno» e la risposta scrive «al massimo 5 g di sale»
 - **THEN** il valore è verificato
+
+#### Scenario: Carboidrati dopo un altro nutriente (caso del 12/12/2026)
+- **WHEN** nel turno `calcola_fabbisogno` ha restituito i macronutrienti con `"grassi": 61` e `"carboidrati": 252`, e la risposta scrive «61 g di grassi e 252 g di carboidrati»
+- **THEN** entrambi i valori sono verificati: 252 g è abbinato ai carboidrati che lo seguono, non ai grassi che lo precedono
+
+#### Scenario: Fibre di un alimento
+- **WHEN** nel turno `cerca_alimento` ha restituito un alimento con `"fibre": 2.4` e `"grassi": 0.3`, e la risposta scrive «2,4 g di fibre»
+- **THEN** il valore è verificato, mentre «0,3 g di fibre» non lo è
 
 ### Requirement: Tolleranza di arrotondamento
 Una quantità scritta con `d` cifre decimali SHALL essere verificata se differisce da un valore di riferimento al più di mezza unità della sua ultima cifra (0,5 per un intero, 0,05 con un decimale, 0,005 con due). L'unità di misura scritta non viene confrontata.

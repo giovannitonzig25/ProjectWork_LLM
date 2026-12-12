@@ -14,9 +14,15 @@ import sys
 import unicodedata
 from pathlib import Path
 
+from qdrant_client import QdrantClient
+
 from rag.chunking import Chunk, calcola_impronta, genera_chunk
 from rag.configurazione import CARTELLA_RETRIEVAL, Configurazione, ConfigurazioneNonValida, carica
+from rag.embedding import (DimensioneIncoerente, EmbeddingNonDisponibile, FunzioneEmbedding, client_lm_studio,
+                           embed_documenti)
 from rag.estrazione import PdfNonLeggibile, estrai_righe
+from rag.indice import (CollezioneAssente, ModelloIncompatibile, QdrantNonRaggiungibile, conta_punti, crea_client,
+                        leggi_metadati, prepara_collezione, rimuovi_obsoleti, upsert, verifica_compatibilita)
 from rag.struttura import Documento, StrutturaNonRiconosciuta, analizza, carica_esclusioni
 
 FILE_CHUNK = CARTELLA_RETRIEVAL / "dati" / "chunk.jsonl"
@@ -104,8 +110,36 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
 
-def indicizza(config: Configurazione, chunk: list[Chunk], ricrea: bool = False) -> int:
-    raise ErroreIngestion("Indicizzazione non ancora disponibile: usare --solo-analisi.")
+def indicizza(config: Configurazione, chunk: list[Chunk], ricrea: bool = False,
+              embed: FunzioneEmbedding | None = None, client: QdrantClient | None = None) -> int:
+    """Passi 5-6. L'ordine protegge la collezione: nessuna modifica finché gli embedding non sono
+    tutti calcolati; i punti obsoleti si rimuovono solo dopo un upsert riuscito."""
+    if not chunk:
+        raise ErroreIngestion("Nessun chunk da indicizzare.")
+    embed = embed or client_lm_studio(config)
+    client = client or crea_client(config)
+    try:
+        if not ricrea:
+            verifica_compatibilita(client, config)          # prima di calcolare gli embedding
+        prima = conta_punti(client, config) if leggi_metadati(client, config) is not None else 0
+        print(f"\nEmbedding di {len(chunk)} chunk con {config.embedding_modello} "
+              f"(lotti da {config.embedding_lotto})...", flush=True)
+        vettori = embed_documenti(embed, [c.testo for c in chunk], config.prefisso_documento, config.embedding_lotto)
+        dimensione = len(vettori[0])
+        creata = prepara_collezione(client, config, dimensione, ricrea=ricrea)
+        upsert(client, config, chunk, vettori)
+        rimossi = rimuovi_obsoleti(client, config, chunk[0].impronta)
+        dopo = conta_punti(client, config)
+    except (EmbeddingNonDisponibile, DimensioneIncoerente, QdrantNonRaggiungibile,
+            ModelloIncompatibile, CollezioneAssente) as errore:
+        raise ErroreIngestion(f"{errore} La collezione non è stata modificata in modo parziale: "
+                              "i punti esistenti restano.") from None
+    print(f"Collezione {config.qdrant_collezione} ({config.qdrant_url}): "
+          f"{'creata' if creata else 'esistente'}, dimensione {dimensione}, distanza coseno")
+    print(f"Punti: prima {prima}, scritti {len(chunk)} (upsert), obsoleti rimossi {rimossi}, dopo {dopo}")
+    if dopo != len(chunk):
+        raise ErroreIngestion(f"Attesi {len(chunk)} punti, trovati {dopo}: controllare la collezione.")
+    return 0
 
 
 if __name__ == "__main__":

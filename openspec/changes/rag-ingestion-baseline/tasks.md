@@ -58,9 +58,9 @@
 
 ## 4. Embedding e indicizzazione in Qdrant
 
-- [ ] 4.1 Scrivere `rag/embedding.py` (D10): lotti, prefissi, controllo della dimensione, errore di connessione con URL e modello. Aggiungere `EmbedderFinto` a `tests/finti.py`.
+- [x] 4.1 Scrivere `rag/embedding.py` (D10): lotti, prefissi, controllo della dimensione, errore di connessione con URL e modello. Aggiungere `EmbedderFinto` a `tests/finti.py`.
   Verifica: test con client finto: 450 testi a lotti di 32 producono 15 chiamate; prefisso applicato al testo inviato e non al payload; dimensione incoerente → errore.
-- [ ] 4.2 Scrivere `rag/indice.py` (D9–D11):
+- [x] 4.2 Scrivere `rag/indice.py` (D9–D11):
   - collezione coseno con metadati e indice su `direttiva`;
   - upsert;
   - pulizia per `impronta`;
@@ -72,7 +72,7 @@
   - dopo il cambio di dimensione dei chunk restano solo i nuovi punti;
   - un modello diverso è rifiutato e la collezione resta invariata;
   - con `--ricrea` la collezione viene ricreata.
-- [ ] 4.3 Completare `python -m rag.ingestion` (analisi → embedding → indice) con messaggi chiari per LM Studio o Qdrant non raggiungibili e senza modifiche alla collezione in caso di errore di embedding. Aggiornare il README.
+- [x] 4.3 Completare `python -m rag.ingestion` (analisi → embedding → indice) con messaggi chiari per LM Studio o Qdrant non raggiungibili e senza modifiche alla collezione in caso di errore di embedding. Aggiornare il README.
   Verifica: test del comando con embedder finto e Qdrant in memoria; test con embedder che fallisce (messaggio con URL e modello, codice di uscita diverso da zero).
 - [ ] 4.4 Prova reale: avviare Qdrant (D11) e LM Studio con il modello di embedding, poi:
   - eseguire due ingestion e registrare il numero di punti dopo ciascuna;
@@ -83,7 +83,7 @@
 
 ## 5. Ricerca e contratto
 
-- [ ] 5.1 Scrivere `cerca(query, direttiva, k)` in `rag/ricerca.py` (D12, D14): validazione, `nota` per `k` ridotto, controllo di modello e dimensione, filtro durante la ricerca, errori con `codice`, `nessun_risultato`, una riga di log per chiamata.
+- [x] 5.1 Scrivere `cerca(query, direttiva, k)` in `rag/ricerca.py` (D12, D14): validazione, `nota` per `k` ridotto, controllo di modello e dimensione, filtro durante la ricerca, errori con `codice`, `nessun_risultato`, una riga di log per chiamata.
   Verifica: test con `:memory:` ed embedder finto:
   - query vuota senza chiamate all'embedder;
   - direttiva 14 con l'elenco dei titoli;
@@ -102,9 +102,9 @@
 
 ## 6. Valutazione iniziale
 
-- [ ] 6.1 Leggere il PDF e scrivere `valutazione/domande.json` **prima di qualsiasi ricerca**: almeno 8 domande con `direttiva_attesa`, `pagine_attese` e nota sulla risposta, più 2 domande senza risposta nel corpus, scritte senza copiare le parole del testo.
+- [x] 6.1 Leggere il PDF e scrivere `valutazione/domande.json` **prima di qualsiasi ricerca**: almeno 8 domande con `direttiva_attesa`, `pagine_attese` e nota sulla risposta, più 2 domande senza risposta nel corpus, scritte senza copiare le parole del testo.
   Verifica: file con almeno 10 domande; per ognuna con risposta, il testo è stato ritrovato nel PDF alle pagine indicate.
-- [ ] 6.2 Scrivere `python -m rag.valutazione --k 5`: pertinenza (direttiva uguale e pagine sovrapposte), tabella Markdown e JSONL in `valutazione/risultati/` con configurazione nel nome, riepilogo «trovata in X casi su N». Aggiornare il README.
+- [x] 6.2 Scrivere `python -m rag.valutazione --k 5`: pertinenza (direttiva uguale e pagine sovrapposte), tabella Markdown e JSONL in `valutazione/risultati/` con configurazione nel nome, riepilogo «trovata in X casi su N». Aggiornare il README.
   Verifica: test della pertinenza (sovrapposizione delle pagine, direttiva diversa) e della tabella con risultati finti.
 - [ ] 6.3 Eseguire la valutazione reale due volte e controllare che posizioni e punteggi coincidano. Scrivere le osservazioni nella tabella. Riportare in `docs/retrieval.md` la tabella, il confronto tra i punteggi delle domande con e senza risposta e i limiti emersi.
   Verifica: tabella versionata in `valutazione/risultati/` e sezione «Valutazione iniziale» in `docs/retrieval.md`.

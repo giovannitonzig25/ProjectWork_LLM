@@ -1,0 +1,93 @@
+{
+ "nota": "Fonti attese fissate leggendo il testo del PDF (pagine verificate con PyMuPDF) il 12/12/2026, PRIMA di eseguire qualsiasi ricerca sulla collezione. Le domande sono riformulate senza copiare le parole del testo. Pagine = pagine stampate; un passaggio è pertinente se ha la direttiva attesa e pagine che si sovrappongono.",
+ "domande": [
+  {
+   "id": "sale_massimo",
+   "domanda": "Qual è la quantità massima di sale che un adulto dovrebbe assumere in una giornata?",
+   "direttiva_attesa": 7,
+   "pagine_attese": [
+    101
+   ],
+   "risposta": "meno di 5 g al giorno (sezione «1. Abbiamo bisogno del sale?»)"
+  },
+  {
+   "id": "acqua_giornaliera",
+   "domanda": "Quanta acqua bisognerebbe bere in un giorno?",
+   "direttiva_attesa": 4,
+   "pagine_attese": [
+    61
+   ],
+   "risposta": "1,5-2 litri, almeno 6-8 bicchieri (COME COMPORTARSI)"
+  },
+  {
+   "id": "porzioni_frutta_verdura",
+   "domanda": "Quante porzioni di frutta e verdura al giorno?",
+   "direttiva_attesa": 2,
+   "pagine_attese": [
+    46
+   ],
+   "risposta": "almeno 5: due di verdura e tre di frutta (sezione «5. Quanta frutta e quanta verdura»)"
+  },
+  {
+   "id": "alcol_donna",
+   "domanda": "Quanto vino o birra può bere al massimo una donna per restare a basso rischio?",
+   "direttiva_attesa": 8,
+   "pagine_attese": [
+    111
+   ],
+   "risposta": "fino a 1 unità alcolica al giorno (COME COMPORTARSI, regola 2-1-0)"
+  },
+  {
+   "id": "girovita_uomo",
+   "domanda": "Da quale misura del giro vita un uomo deve iniziare a preoccuparsi?",
+   "direttiva_attesa": 1,
+   "pagine_attese": [
+    26
+   ],
+   "risposta": "oltre 94 cm nel maschio (80 cm nella femmina), sezione «5. Circonferenza vita»"
+  },
+  {
+   "id": "zuccheri_oms",
+   "domanda": "Che tetto fissa l'Organizzazione Mondiale della Sanità per gli zuccheri liberi?",
+   "direttiva_attesa": 6,
+   "pagine_attese": [
+    92
+   ],
+   "risposta": "10% dell'energia complessiva (sezione «1. Quali e quanti zuccheri?»)"
+  },
+  {
+   "id": "caffe_gravidanza",
+   "domanda": "Una donna incinta quante tazzine di caffè può prendere ogni giorno?",
+   "direttiva_attesa": 10,
+   "pagine_attese": [
+    149
+   ],
+   "risposta": "non più di 2 caffè al giorno durante la gravidanza"
+  },
+  {
+   "id": "legumi_bambini",
+   "domanda": "Ogni quanto dovrebbe mangiare legumi un bambino?",
+   "direttiva_attesa": 10,
+   "pagine_attese": [
+    164
+   ],
+   "risposta": "almeno 2-4 volte a settimana (Bambini fino all'età scolare – COME COMPORTARSI)"
+  },
+  {
+   "id": "senza_risposta_tiramisu",
+   "domanda": "Qual è la ricetta del tiramisù?",
+   "direttiva_attesa": null,
+   "pagine_attese": [],
+   "risposta": null,
+   "nota": "il corpus cita il tiramisù solo tra i cibi con uova crude da evitare in gravidanza: nessuna ricetta"
+  },
+  {
+   "id": "senza_risposta_prezzo_olio",
+   "domanda": "Quanto costa in media un litro di olio extravergine d'oliva?",
+   "direttiva_attesa": null,
+   "pagine_attese": [],
+   "risposta": null,
+   "nota": "nessun prezzo di prodotti nel corpus"
+  }
+ ]
+}

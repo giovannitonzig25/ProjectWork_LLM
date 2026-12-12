@@ -111,7 +111,7 @@
 
 ## 7. Verifica d'insieme
 
-- [ ] 7.1 Con LM Studio e Qdrant spenti, eseguire `pytest` da `retrieval/`: tutti i test passano, quelli sul PDF reale passano o si saltano se il PDF manca. Eseguire `openspec validate rag-ingestion-baseline --strict`. Verificare con `git status` che PDF, `dati/` e `.env` non siano tracciati.
+- [x] 7.1 Con LM Studio e Qdrant spenti, eseguire `pytest` da `retrieval/`: tutti i test passano, quelli sul PDF reale passano o si saltano se il PDF manca. Eseguire `openspec validate rag-ingestion-baseline --strict`. Verificare con `git status` che PDF, `dati/` e `.env` non siano tracciati.
   Verifica: output dei tre comandi riportato nel riepilogo del change.
 
 ## Workflow follow-up

@@ -2,7 +2,7 @@
 
 ## 1. Preparazione e verifica delle librerie
 
-- [ ] 1.1 Creare lo scheletro di `retrieval/`:
+- [x] 1.1 Creare lo scheletro di `retrieval/`:
   - `rag/__init__.py`, `tests/__init__.py`;
   - `requirements.txt` con PyMuPDF, `qdrant-client`, `openai`, `pytest`, versioni fissate all'installazione;
   - `.gitignore` con `dati/`;
@@ -10,12 +10,12 @@
 
   Copiare il PDF in `retrieval/dati/linee-guida-crea-2018.pdf`.
   Verifica: `pip install -r requirements.txt` riesce; `git status` non mostra file di `dati/`.
-- [ ] 1.2 Verifica delle librerie sul PDF reale e sui client, senza scrivere ancora codice di produzione:
+- [x] 1.2 Verifica delle librerie sul PDF reale e sui client, senza scrivere ancora codice di produzione:
   - con PyMuPDF (`get_text("dict")`): flag del grassetto e dimensione dei titoli di sezione (direttive 4, 7 e 10), testo dei glifi `ϰ`, `͘` e `\x9f`, coordinate verticali delle Tabelle 7.1 e 9.1;
   - con `qdrant-client`: metadati di collezione, `create_payload_index` e `query_points` con filtro, in `:memory:` e contro `qdrant/qdrant:v1.20.3`.
 
   Verifica: esiti scritti nella sezione «Ispezione del PDF e delle librerie» di `docs/retrieval.md`, con la scelta tra grassetto ed espressioni regolari (D4) e tra metadati di collezione e payload (D10).
-- [ ] 1.3 Scrivere `rag/configurazione.py`: dataclass con le variabili di D13 e i default; un valore numerico non valido dà un messaggio che nomina la variabile. Aggiungere la sezione Retrieval a `.env.example`.
+- [x] 1.3 Scrivere `rag/configurazione.py`: dataclass con le variabili di D13 e i default; un valore numerico non valido dà un messaggio che nomina la variabile. Aggiungere la sezione Retrieval a `.env.example`.
   Verifica: `pytest tests/test_configurazione.py` passa (default, valori dall'ambiente, numero non valido).
 
 ## 2. Estrazione, pulizia e struttura (senza servizi)

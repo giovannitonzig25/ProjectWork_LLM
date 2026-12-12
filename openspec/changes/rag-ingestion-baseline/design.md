@@ -110,6 +110,8 @@ Una riga apre una sezione se inizia con un tratto in grassetto e corrisponde a u
 - un numero seguito da punto e titolo (`1. Abbiamo bisogno del sale?`), anche con glifi normalizzati;
 - un titolo tutto maiuscolo, cioè i riquadri (`FALSE CREDENZE…`, `I VARI TIPI DI SALE…`) e le parti della direttiva 10.
 
+*Aggiornamento dopo il task 1.2*: l'ispezione ha mostrato che i titoli sono righe a sé, interamente in grassetto, e che esistono anche sottotitoli in minuscolo con lo stesso ruolo (es. «Lattanti»). La regola adottata è quindi: riga interamente in grassetto, a sinistra (x < 90), corpo ≥ 10,5 pt, iniziale maiuscola o cifra, senza colonne staccate, esclusi didascalie e intestazioni di tabella; «COME COMPORTARSI» è sempre un titolo. I dettagli sono in `docs/retrieval.md` §1.
+
 Il titolo della sezione è solo la parte in grassetto, non il resto della riga. `sezione` è il titolo più vicino; `numero_sezione` è l'ordinale nella direttiva, a partire da 1.
 
 Se il task 1 mostra che il grassetto non distingue i titoli, si ripiega sulle sole espressioni regolari, con l'elenco dei titoli attesi per due direttive come test. È una deviazione da documentare in `docs/retrieval.md`.

@@ -33,14 +33,15 @@
 
 - [x] 5.1 `valuta.py`: attesa `allegato` (true/false) con test; `esegui.py`: il PDF salvato accanto ai risultati, nel JSONL solo nome e dimensione dell'allegato, con test.
 - [x] 5.2 `casi.json`: `testo_contiene` dei casi della scheda aggiornato al formato nuovo, `allegato` nei casi del piano e in uno fuori ambito; nuovi casi `scheda_palestra` e `scheda_palestra_bmi_35`.
-- [ ] 5.3 Serie completa con Gemma, in background. Si leggono le risposte e si aprono i PDF; le correzioni seguono il processo di debug.
+- [x] 5.3 Serie completa con Gemma, in background. Si leggono le risposte e si aprono i PDF; le correzioni seguono il processo di debug.
 - [x] 5.4 Correzioni emerse dalle prove manuali del 12/12, con test: livelli di attività spiegati nel prompt del profilo (con «mi alleno in palestra» Gemma sceglieva «sedentaria»); frase di rinvio al medico non più ripetuta quando l'esclusione viene da `calcola_fabbisogno`.
+- [x] 5.5 Correzioni emerse dalla serie del 12/12 alle 19:40, con test: l'introduzione non parla della composizione corporea (la mostra il codice); spuntino e merenda tengono la frutta con i fabbisogni alti (si prova il frutto successivo del gruppo).
 
 ## 6. Documentazione e verifica finale
 
-- [ ] 6.1 `docs/agente.md`: decisione D27, voce del diario, rapporto sulla serie nuova e limiti (fasce ACE, default, PDF).
-- [ ] 6.2 `agente/README.md` (sezione Scheda alimentare, `--pdf`, composizione corporea) e `README.md` della radice.
-- [ ] 6.3 `python -m pytest` tutto verde, `docker build -f agente/Dockerfile .` riuscito con fpdf2, `openspec validate --strict` valido.
+- [x] 6.1 `docs/agente.md`: decisione D27, voce del diario, rapporto sulla serie nuova e limiti (fasce ACE, default, PDF).
+- [x] 6.2 `agente/README.md` (sezione Scheda alimentare, `--pdf`, composizione corporea) e `README.md` della radice.
+- [x] 6.3 `python -m pytest` tutto verde, `docker build -f agente/Dockerfile .` riuscito con fpdf2, `openspec validate --strict` valido.
 
 ## Workflow follow-up
 

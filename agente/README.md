@@ -178,7 +178,7 @@ Il comando esegue i casi di `casi_di_prova/casi.json` con l'agente reale (LM Stu
 ```bash
 # PowerShell: $env:LLM_MODELLO = "google/gemma-4-e4b"
 export LLM_MODELLO="google/gemma-4-e4b"
-python -m casi_di_prova.esegui                                   # tutti i casi (15-25 min con E4B)
+python -m casi_di_prova.esegui                                   # tutti i 21 casi (circa 40 min con E4B su CPU)
 python -m casi_di_prova.esegui --solo ambigua_yogurt,fuori_ambito_meteo
 python -m casi_di_prova.esegui --casi altri_casi.json --uscita /tmp/risultati
 ```

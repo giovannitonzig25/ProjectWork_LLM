@@ -102,6 +102,19 @@ def test_ambito_prodotti_con_nome_commerciale(config):
     assert "Kinder Cards" not in config.testo_ambito()
 
 
+def test_ambito_dichiarazione_di_allergia_da_sola(config):
+    """Change scheda-settimanale: una dichiarazione di allergia fatta da sola, senza sintomi né
+    terapie, è in ambito; l'esempio non usa gli alimenti dei casi di prova."""
+    testo = config.testo_ambito()
+    in_ambito = testo.split("SCHEDA (categoria")[0]
+    assert "fatta da sola" in in_ambito
+    assert "senza sintomi né richieste di terapia" in in_ambito
+    esempio = in_ambito.split("fatta da sola")[1].split("\n")[0]
+    for alimento in ("fagioli", "latte", "frutta a guscio", "uova"):
+        assert alimento not in esempio
+    assert "sintomi e reazioni (anche allergiche)" in testo.split("FUORI AMBITO:")[1]
+
+
 def test_ambito_letto_dal_file(monkeypatch, tmp_path):
     file_ambito = tmp_path / "ambito.txt"
     file_ambito.write_text("AMBITO MODIFICATO", encoding="utf-8")

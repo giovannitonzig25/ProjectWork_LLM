@@ -17,11 +17,13 @@ QUANTITA = re.compile(r"(?<![\w.,])(\d+(?:[.,]\d+)?)\s?(kcal|kj|mg|g)\b", re.IGN
 BASE = re.compile(r"(?:\bper|/)\s*$", re.IGNORECASE)
 NUMERO = re.compile(r"\d+(?:[.,]\d+)?")
 
-# nutrienti del catalogo: parola nel testo → chiave nei risultati di cerca_prodotto
-PAROLA_NUTRIENTE = re.compile(r"\b(zuccher\w*|grass\w*|sale|protein\w*|energia|calori\w*)\b",
-                              re.IGNORECASE)
+# nutrienti: parola nel testo → chiave nei risultati di cerca_prodotto e degli strumenti della
+# scheda (carboidrati, fibre). «fibre» è una parola intera: il catalogo ha «Frutta e fibra».
+PAROLA_NUTRIENTE = re.compile(r"\b(zuccher\w*|grass\w*|sale|protein\w*|energia|calori\w*"
+                              r"|carboidrat\w*|fibre)\b", re.IGNORECASE)
 CAMPI = {"zuccher": "zuccheri", "grass": "grassi", "sale": "sale", "protein": "proteine",
-         "energia": "energia_kcal", "calori": "energia_kcal"}
+         "energia": "energia_kcal", "calori": "energia_kcal", "carboidrat": "carboidrati",
+         "fibre": "fibre"}
 # «0 g di zuccheri», «**0 g** di zuccheri»
 DI_NUTRIENTE = re.compile(r"[\s*]*di\s+[\s*]*" + PAROLA_NUTRIENTE.pattern, re.IGNORECASE)
 

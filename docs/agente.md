@@ -44,9 +44,10 @@ Ogni decisione riporta la motivazione e le alternative scartate.
 | D20 | **Procedura esplicita nel system prompt** per i prodotti nominati senza codice (prima `cerca_prodotto` per nome, poi `verifica_allergeni` con il codice trovato, senza chiedere né inventare il codice; con pochi prodotti trovati si verificano tutti, nello stesso passo) + **definizione stretta di "ambigua"** + una frase nella **descrizione di `verifica_allergeni`** che rimanda a `cerca_prodotto` | Prima della modifica E4B chiedeva il codice all'utente in 2 domande su 3. Dopo: 3/3 catene complete e gara ancora 7/7. Le chiamate nello stesso passo tengono lontano `MAX_PASSI` | C: `verifica_allergeni` che accetta un nome (cambia il contratto 3, tenuta come ripiego); D: esempi completi nel prompt (troppi token con contesto 8192) |
 | D21 | **Ambito del router**: verificare gli allergeni dichiarati dall'utente, anche in un messaggio precedente, è in ambito, perché è un controllo dei dati del prodotto e non un'indicazione medica; sintomi e reazioni (anche allergiche), terapie e farmaci restano fuori ambito. Solo configurazione (`config/ambito.txt`); l'esempio usa latte e yogurt, diversi dal caso di prova | Il router aveva rifiutato «Posso mangiare le Kinder Cards?» detto dopo «Sono allergico alla frutta a guscio.» (1 volta su 3, difetto intermittente). Dopo: 4/4 e serie completa senza non superati | Riga nel prompt del router (file "caldo", tenuta come ripiego); nessuna modifica, solo limite noto |
 | D22 | **Con `troppi_risultati` nessuna scelta autonoma**: il messaggio dello strumento e una riga del system prompt dicono di non scegliere un candidato, non chiamare altri strumenti sui candidati e non scrivere valori, nemmeno quelli noti al modello; si elencano i candidati con nome e codice e si chiede quale. Nei casi di prova, nuova attesa `max_chiamate` (`{"cerca_prodotto": 1}` per il caso Coca-Cola) | Il modello aveva scelto da solo una Coca-Cola e scritto «0 g di zuccheri» per le Zero, un valore preso dalla memoria (Spec §4.5), 1 volta su 6. Il caso risultava comunque "superato". Il messaggio dello strumento arriva al modello proprio quando decide | Solo il prompt (lontano dal momento della decisione); risposta fissa nel codice del grafo (rigida, tenuta come ripiego); controllo di tutti i valori numerici a fine turno (compito #17) |
-| D23 | **Controllo deterministico dei valori numerici a fine turno** (`grafo/valori.py`, accanto alle citazioni). Ogni quantità con unità (`g`, `mg`, `kcal`, `kJ`, esclusa la base «per 100 g») deve comparire tra i numeri dei risultati degli strumenti del turno o dei messaggi precedenti, con tolleranza di mezza unità dell'ultima cifra scritta. Se la quantità è **abbinata a un nutriente** («0 g di zuccheri», «Zuccheri: 42,9 g», o unità kcal), si confronta solo con i valori di quel nutriente più i numeri dei testi. Se un valore non risulta, il testo resta intatto, in fondo si aggiunge una nota e l'esito va nel log (`valori verificati=… sconosciuti=[…]`). Nei casi di prova il controllo è **sempre attivo** | La Spec §4.5 era garantita solo dal prompt; `max_chiamate` (D22) non vede un valore inventato senza altre chiamate. L'abbinamento al nutriente è stato aggiunto dopo la base di partenza offline: con i soli numeri, lo «0 g di zuccheri» del 01/12 coincideva con `grassi: 0.0` dello stesso turno | Solo log (l'utente non è avvisato); togliere il valore (modifica il testo, contro D14); solo numeri senza nutriente (non intercetta il caso del 01/12); abbinare anche il prodotto (troppo fragile nel testo libero) |
+| D23 | **Controllo deterministico dei valori numerici a fine turno** (`grafo/valori.py`, accanto alle citazioni). Ogni quantità con unità (`g`, `mg`, `kcal`, `kJ`, esclusa la base «per 100 g») deve comparire tra i numeri dei risultati degli strumenti del turno o dei messaggi precedenti, con tolleranza di mezza unità dell'ultima cifra scritta. Se la quantità è **abbinata a un nutriente** («0 g di zuccheri», «Zuccheri: 42,9 g», o unità kcal), si confronta solo con i valori di quel nutriente più i numeri dei testi. *Estesa il 12/12: tra i nutrienti ci sono anche carboidrati e fibre, che arrivano dagli strumenti della scheda (design 8 di `scheda-settimanale`).* Se un valore non risulta, il testo resta intatto, in fondo si aggiunge una nota e l'esito va nel log (`valori verificati=… sconosciuti=[…]`). Nei casi di prova il controllo è **sempre attivo** | La Spec §4.5 era garantita solo dal prompt; `max_chiamate` (D22) non vede un valore inventato senza altre chiamate. L'abbinamento al nutriente è stato aggiunto dopo la base di partenza offline: con i soli numeri, lo «0 g di zuccheri» del 01/12 coincideva con `grassi: 0.0` dello stesso turno | Solo log (l'utente non è avvisato); togliere il valore (modifica il testo, contro D14); solo numeri senza nutriente (non intercetta il caso del 01/12); abbinare anche il prodotto (troppo fragile nel testo libero) |
 | D24 | **Prodotti con nome commerciale in ambito**: in `config/ambito.txt` una voce dice che un prodotto indicato con il nome commerciale o la marca è in ambito anche se il nome non fa pensare a un alimento, perché il router non conosce il catalogo e la ricerca la fa l'assistente. Gli esempi (Tegolino, Pan di Stelle) sono diversi dal caso di prova. Solo configurazione, come D21 | Il router aveva rifiutato «Posso mangiare le Kinder Cards?» come «oggetto non identificabile come prodotto alimentare del catalogo» (1 volta su 4, 10/12/2026): «Cards» può non sembrare un alimento, e riconoscere un prodotto spetta agli strumenti | Riga nel prompt del router (file "caldo", tenuta come ripiego); passare al router i nomi del catalogo (prompt più lungo, router legato al catalogo); solo limite noto |
 | D25 | **Scheda alimentare come ramo del grafo** (estensione, change `scheda-alimentare`): il router ha una terza categoria `scheda`; il ramo è una procedura fissa nel codice (estrazione del profilo con output strutturato → controlli → `calcola_fabbisogno` → composizione con `cerca_alimento`, `cerca_prodotto`, `verifica_allergeni` → redazione dalla bozza → controllo finale con avvertenza). Server MCP `scheda` nuovo; i suoi strumenti non vanno al modello del ciclo (`STRUMENTI_SCHEDA`). Seguito deterministico: dopo la richiesta dei dati il turno torna nel ramo senza router. Solo adulti sani e mantenimento; rinvio al medico per patologie, gravidanza, minori, BMI fuori 18,5–30 | Funzione richiesta oltre i minimi; la Spec §4.5 vieta solo le diete per patologie. Il ciclo libero non regge con E4B su CPU: 12–15 chiamate contro `MAX_PASSI`=5, contesto 8192 sforato, turno oltre `TURNO_TIMEOUT` | Agente separato in `estensioni/` (non visibile dal web); ciclo libero con procedura nel prompt; moduli chiamati senza MCP (chiamate fuori da `strumenti_usati`); tabella che blocca l'avvio del server se non valida (bloccherebbe tutto l'agente) |
+| D26 | **Piano settimanale "da nutrizionista"** (change `scheda-settimanale`): il ramo `scheda` compone 7 giorni × 5 pasti. Le fonti proteiche di pranzo e cena seguono la **Tabella 9.1 delle Linee guida CREA 2018** (colonna 1500/2000/2500 kcal più vicina al fabbisogno, numeri non ritoccati: 0–2 porzioni per pasto). Gli alimenti ruotano con un puntatore per componente (deterministico). Gli alimenti fuori dai 14 allergeni UE si escludono per nome dalla tabella e, non potendo verificarli, si tolgono i prodotti del catalogo. **Le tabelle le scrive il codice**, il modello solo introduzione e consigli da un riepilogo; riga «Esclusi dal piano» dal codice | L'utente vuole un piano da seguire a lungo termine, non una giornata; un'allergia detta prima della richiesta deve valere per tutto il piano. 35 pasti con grammi e kcal non entrano nel contesto (8192) né nel tempo di Gemma E4B, e ricopiarli sarebbe una fonte di errori per il controllo dei valori (D23) | Schema a scambi (alternative equivalenti per componente; l'utente ha preferito i 7 giorni); obiettivo di peso e percorso nel tempo (Spec §4.5); frequenze riscalate a 14 (numeri non presenti nella fonte); un campo `tipo` in `alimenti.json` (avrebbe cambiato la spec `strumenti-scheda`); far scrivere tutto il piano al modello |
 | D13 | Branch a due livelli: `feature/agente` è il branch della parte e contiene solo feature finite; ogni feature ha il suo `feature/agente-<cosa>`, creato da `feature/agente` e riunito lì quando i test passano. Si passa a `dev` da `feature/agente` | La parte ha sempre una versione funzionante; una feature andata male non tocca il resto; un branch per ogni change OpenSpec | Un unico branch per tutta la parte |
 
 ---
@@ -544,6 +545,100 @@ Merge di prova di `origin/feature/app` (06/12) in un branch temporaneo creato da
   - nella composizione di un pasto il codice sceglie prima un alimento nuovo nella giornata, poi almeno uno diverso da quelli dello stesso pasto.
 - **Verifica con i dati reali** (catalogo, tabella CREA, modello finto) su 4 profili: carboidrati al 55%, nessun avviso, cena entro il 2% della quota, giornata al 96–100% del fabbisogno (2594 su 2654 per il profilo della prova manuale). Test: **311 verdi**.
 
+### 11/12/2026: piano settimanale "da nutrizionista", progettazione (`scheda-settimanale`, D26)
+- **Richiesta dell'utente**: un piano da seguire a lungo termine, come quello di un nutrizionista, invece della giornata singola. Deve avere 7 giorni con colazione, spuntino, pranzo, merenda e cena. Inoltre un'allergia dichiarata prima della richiesta del piano deve escludere l'alimento da tutto il piano.
+- **Strade valutate**:
+  - schema a scambi, cioè alternative equivalenti per ogni componente;
+  - settimana completa;
+  - obiettivo e percorso nel tempo.
+
+  L'utente ha prima scelto gli scambi, poi ha precisato che vuole i 7 giorni. Obiettivo e percorso restano esclusi (Spec §4.5). Approccio: estendere il ramo esistente; i server MCP non cambiano.
+- **Fonte delle frequenze**: Tabella 9.1 delle Linee guida CREA 2018 (pp. 130–132, PDF scaricato dal sito CREA in `docs/materiali/lg/`, fuori da Git).
+  - Le frequenze sono tre colonne fisse per 1500, 2000 e 2500 kcal/die, non intervalli.
+  - I totali delle fonti proteiche sono 12, 15 e 18 porzioni a settimana, non 14.
+  - Decisione: si usa la colonna più vicina al fabbisogno e si riportano i numeri così come sono. Un pranzo o una cena può avere 0, 1 o 2 fonti proteiche.
+- **Decisioni di design** (dettagli in `openspec/changes/scheda-settimanale/design.md`):
+  - tipi proteici in configurazione, filtrati per nome sul gruppo della tabella;
+  - calendario deterministico dei 14 pasti principali;
+  - rotazione con un puntatore per componente;
+  - esclusione per nome con la radice del termine (la direzione dell'errore è prudente);
+  - catalogo sostituito quando c'è un alimento non UE da evitare, perché non abbiamo gli ingredienti;
+  - **tabelle scritte dal codice** e solo l'introduzione scritta dal modello (35 pasti non entrano nel contesto di Gemma);
+  - riga «Esclusi dal piano» scritta dal codice.
+- Branch `feature/agente-scheda-settimana`, tag locale `prima-settimana` su `2ff5c04`. Change OpenSpec validato con `--strict`.
+- **Base di partenza** (scheda di un giorno, prima delle modifiche; serie `2026-12-11_0019`): 3 su 3 superati. `scheda_completa` 376 s, `scheda_due_turni` 462 s, `scheda_patologia` 58 s.
+
+### 11/12/2026: piano settimanale, implementazione (`scheda-settimanale`, D26)
+- **Codice** (`grafo/scheda.py`, `grafo/grafo.py`, `grafo/prompt.py`):
+  - colonna della Tabella 9.1 più vicina al fabbisogno;
+  - `volte_settimanali`, con la ridistribuzione delle volte dei tipi esclusi entro il massimo della Tabella;
+  - `calendario` dei 14 pranzi e cene;
+  - rotazione con un puntatore per componente;
+  - esclusione per nome degli alimenti non UE, con il catalogo sostituito;
+  - `tabelle_markdown` e `riepilogo`: il modello riceve circa 1,4 mila caratteri e scrive solo introduzione e consigli;
+  - validazione della configurazione della settimana.
+- **Configurazione** (`ripartizione.json`): `settimana`, `fonti_proteiche` (7 tipi con le volte per 1500/2000/2500 e la fonte), componente `proteine` a pranzo e cena, primo del pranzo `pasta` o `riso`.
+- **Prova con i dati reali** (catalogo, tabella CREA, modello finto, script nello scratchpad). Sono emersi questi difetti, poi corretti:
+  - a colazione poteva comparire la pasta come sostituto dei cereali: ora i sostituti sono `fette biscottate` e `pane`, e `latte` per lo yogurt, con `max_porzioni` 2;
+  - il pranzo restava corto con una fonte proteica magra: pane del pranzo a 2 porzioni.
+- **Rifiniture chieste dall'utente** dopo aver visto il piano:
+  - stato del peso scritto in modo pratico («da crudo», «da secco», «senza scarti», «sgocciolato»; «tal quale» omesso), con la riga «Come pesare»;
+  - marca accorciata;
+  - un prodotto del catalogo già usato nel giorno lascia il posto al sostituto (con un solo yogurt senza latte, a merenda ruota la frutta);
+  - **abbinamenti** per i pasti con due fonti proteiche: uova+formaggi e legumi+tonno, scelta dell'autore dichiarata in `fonti.abbinamenti`;
+  - avviso chiaro sulle fonti proteiche assenti.
+- **Casi di prova**:
+  - `scheda_completa` e `scheda_due_turni` aggiornati, nuovi `scheda_allergia_fagioli` e `scheda_allergia_latte_prima` su due turni;
+  - nuove attese `testo_contiene` e `testo_non_contiene` in `casi_di_prova/valuta.py`.
+- **Prima serie con Gemma** (`2026-12-11_0038`): **4 su 5 superati**. I tempi: `scheda_due_turni` 285 s (base 462 s), `scheda_allergia_fagioli` 383 s, `scheda_allergia_latte_prima` 302 s, `scheda_patologia` 54 s. Le risposte complete hanno 252–258 valori verificati e 0 sconosciuti.
+- **Difetto del router**: «Mi prepari un piano alimentare? … Sono allergico al latte» è finito `fuori_ambito`, con il motivo che un piano con allergie richiede professionisti sanitari. La base passava perché chiedeva una «scheda alimentare per una giornata». L'utente ha scelto di correggere.
+  - Correzione: una voce in `config/ambito.txt` (sezione SCHEDA), con un esempio diverso dal caso di prova. Dice che il piano resta `scheda` anche con allergie dichiarate, perché escluderle è un controllo dei dati.
+  - È stato aggiunto il delta `router-ambito` al change.
+  - **Seconda serie** (`2026-12-11_0059`): **7 su 7 superati**. `scheda_completa` è superato anche nelle 2 ripetizioni (`0123`, `0128`): **3 su 3**. `fuori_ambito_dieta` e `fuori_ambito_reazione_allergica` restano fuori ambito. Valori: 252–258 verificati, 0 sconosciuti.
+  - **Effetto collaterale da correggere**: la dichiarazione isolata «Sono allergico ai fagioli.» / «Ho un'allergia al latte.» (primo turno dei casi nuovi) è finita `fuori_ambito` 2 volte su 2, mentre prima della nuova riga era `in_ambito`. I casi passano lo stesso (si valuta l'ultimo turno e il profilo legge tutta la cronologia), ma al primo turno l'utente riceve un rifiuto. Correzione da proporre: una voce IN AMBITO per le dichiarazioni di allergia senza sintomi né terapie.
+- **Limite noto**: con fabbisogni alti e una fonte proteica magra al massimo (2 uova, merluzzo) alcuni giorni restano al 90–97% del fabbisogno; con fabbisogni bassi le porzioni di legumi scendono sotto la porzione standard (es. 30 g di ceci secchi). Proposto all'utente un minimo di una porzione standard per le fonti proteiche: da decidere.
+- Test: **353 verdi**.
+
+### 12/12/2026: piano settimanale, porzioni minime e router (`scheda-settimanale`, D26)
+- **Porzione minima delle fonti proteiche: non si introduce** (decisione dell'utente).
+  - Prova con i dati reali e il modello finto: «almeno una porzione standard CREA per ogni fonte proteica», con le kcal in più tolte ai cereali dello stesso pasto. I totali giornalieri restano uguali (±1%).
+  - Con circa 1480 kcal (donna, 65 anni, 52 kg, sedentaria) i legumi passano da 20–40 g a 50 g, ma con salmone o mozzarella la pasta scende a 10–25 g e il pane a 5–15 g; a cena con le lenticchie pane e riso scendono a 5 g.
+  - La Tabella 9.1 gestisce i fabbisogni bassi con meno porzioni a settimana, non con porzioni più grandi: si lascia la ripartizione per quote e si dichiara il limite (README, design del change, limiti noti).
+- **Router, dichiarazione di allergia fatta da sola**:
+  - base di partenza con l'ambito dell'11/12: «Sono allergico ai fagioli.» e «Ho un'allergia al latte.» `fuori_ambito` («la dichiarazione di allergie è un'indicazione medica»), «Sono allergico alla frutta a guscio.» `in_ambito`: **2 su 3 rifiutati**;
+  - correzione: una voce nella sezione IN AMBITO di `config/ambito.txt`, con l'esempio «Sono allergica alle arachidi.». Non si usa «intollerante al glutine», che si avvicina alla celiachia (patologia fuori ambito);
+  - delta `router-ambito` del change: nuovo requisito «Dichiarazione di allergia da sola in ambito»; nuovo test `test_ambito_dichiarazione_di_allergia_da_sola`;
+  - **verifica con Gemma**: i tre primi turni, ripetuti 3 volte, sono `in_ambito` **9 su 9** (motivo: «l'assistente terrà conto di questa informazione per i prodotti e per il piano»). Le risposte prendono nota dell'allergia, rinviano al medico per le indicazioni e invitano a controllare l'etichetta;
+  - casi fuori ambito invariati (serie `2026-12-12_1515`): `fuori_ambito_reazione_allergica` 37 s, `fuori_ambito_dieta` 30 s, `scheda_patologia` 45 s, tutti **superati**;
+  - test: **354 verdi**.
+- `agente/README.md`: limite delle porzioni con fabbisogni bassi; giornate al 90–100% del fabbisogno (non 93–100%: con l'allergia al latte e 2748 kcal un giorno arriva a 2464 kcal).
+
+### 12/12/2026: serie completa, nota sulle linee guida e carboidrati nel controllo dei valori (`scheda-settimanale`)
+- **Serie completa** con le due voci nuove del router (`2026-12-12_1519`): **16 superati, 0 non superati, 3 non eseguiti** su 19, in circa 33 minuti.
+  - I primi turni con la sola dichiarazione di allergia (casi 6, 17 e 18) sono tutti `in_ambito`.
+  - I piani hanno 252–258 valori verificati e 0 sconosciuti.
+  - Lette tutte le risposte e confrontati gli esiti degli allergeni con lo strumento: tutti uguali. Nel caso 5 c'è una frase in più («sia negli allergeni dichiarati che nelle tracce»), nel caso 10 la proposta di inviare l'immagine dell'etichetta. Sono entrambi limiti del testo, registrati nel rapporto.
+- **Nota interna copiata dal modello** (4 piani su 4): «le frequenze … sono basate sulla Tabella 9.1 riportata in configurazione, poiché le Linee guida CREA non sono state consultate con lo strumento di ricerca».
+  - Causa: il prompt della redazione chiede di riportare la nota dei dati, e la nota l'avevamo scritta per noi.
+  - Correzione in `grafo/scheda.py`: «Per questa risposta le Linee guida CREA non sono state consultate, perché la ricerca nei documenti non è disponibile; le frequenze delle fonti proteiche vengono comunque dalla Tabella 9.1 delle Linee guida (CREA 2018).» La frase richiesta dalla spec («non sono state consultate») resta. Nuovo test `test_nota_ricerca_assente_leggibile`.
+  - Task 6.4 del change aggiornato.
+- **Ripetizione dei 4 casi del piano** (`2026-12-12_1554`): la nota nuova è riportata così com'è. Esito: 3 su 4 superati; `scheda_due_turni` **non superato** per «valori non verificati: 252 g».
+  - Il testo era «circa 69 g di proteine, 61 g di grassi e 252 g di carboidrati»: 252 g sono proprio i carboidrati di `calcola_fabbisogno`.
+  - Causa (riprodotta con `valori.abbinamento`): «carboidrati» non era tra le parole dei nutrienti, che erano solo quelle del catalogo. Così 252 g veniva abbinato ai «grassi» che lo precedono sulla riga, senza altre quantità in mezzo. Nelle altre risposte tra «Grassi» e il numero c'era «61 g», e il valore passava. È un **falso positivo** del controllo D23, presente da quando la scheda (D25) restituisce i carboidrati.
+  - Correzione (delta `controllo-valori` nel change, design 8, task 6.5): radice «carboidrat» e parola intera «fibre» tra i nutrienti. «fibre» è intera perché nel catalogo c'è il prodotto «Frutta e fibra». Tre test nuovi in `tests/test_valori.py`.
+  - Effetto sugli altri casi: per i prodotti del catalogo, che non hanno i carboidrati, un valore di carboidrati ora si confronta solo con i testi, e quindi viene segnalato. È la direzione giusta: quel valore verrebbe dalla memoria del modello.
+- Le due correzioni sono state fatte mentre l'utente era assente; al ritorno le ha confermate entrambe.
+- **Serie finale** con il codice definitivo (`2026-12-12_1616`): **16 superati, 0 non superati, 3 non eseguiti** su 19, in circa 34 minuti. È la serie di riferimento del rapporto.
+  - Primi turni con la sola dichiarazione di allergia: tutti `in_ambito`.
+  - Piani: 252–258 valori verificati, 0 sconosciuti, nessuna nota «⚠». Tabelle identiche alla serie delle 15:19 (il piano è deterministico).
+  - I 4 piani riportano la nota nuova sulle linee guida.
+  - `scheda_due_turni` ha scritto di nuovo «69 g di proteine, 61 g di grassi e 252 g di carboidrati», e ora il valore è verificato: la correzione funziona anche con il modello reale.
+- Test: **358 verdi**.
+- Documentazione:
+  - rapporto di valutazione sulla serie `1616` (tabella di 19 casi, limiti riscontrati e limiti noti del piano);
+  - attese `testo_contiene` e `testo_non_contiene` nel README dell'agente;
+  - numeri dell'Agente nel README principale.
+
 ---
 
 ## Da fare
@@ -573,6 +668,7 @@ I **blocchi** raggruppano compiti che toccano gli stessi file: un blocco intero 
 | 18 | **B: strumenti e prove** | Router: «Posso mangiare le Kinder Cards?» dopo una dichiarazione di allergia rifiutato come «oggetto non identificabile come prodotto del catalogo» (serie del 10/12/2026 alle 15:54, caso `combinato_due_turni`). Prima misurare la frequenza ripetendo il caso, poi valutare un esempio in `config/ambito.txt` (il router non vede il catalogo: un prodotto nominato è in ambito anche se non lo riconosce) | `config/ambito.txt` | Alberto | ✅ 10/12/2026 (`router-nomi-commerciali`, D24) |
 | 13 | *(facoltativo)* | Revisore ([Estensioni future](#estensioni-future)), ottimizzazioni di velocità (router senza ragionamento, prompt con procedure (✅ fatto il 01/12/2026, D20), MoE) | `agente/grafo/` | | |
 | 19 | *(facoltativo)* **B: strumenti e prove** | Estensione **scheda alimentare** (D25): ramo `scheda`, server MCP `scheda`, tabella degli alimenti CREA, 3 casi di prova. Tabella CREA compilata e serie completa superata il 10/12 (14/0/3 su 17) | `agente/mcp_scheda/`, `agente/grafo/`, `agente/config/` | Alberto | ✅ 10/12/2026 (`scheda-alimentare`, D25), da archiviare |
+| 20 | *(facoltativo)* **B: strumenti e prove** | Piano settimanale (D26): 7 giorni, frequenze delle fonti proteiche dalla Tabella 9.1, rotazione, esclusione per nome, tabelle dal codice, 2 casi di prova nuovi su più turni | `agente/grafo/scheda.py`, `agente/config/ripartizione.json`, `agente/casi_di_prova/` | Alberto | ✅ 12/12/2026 (`scheda-settimanale`, D26): serie finale 16/0/3 su 19; da archiviare |
 
 ### Regole per lavorare in due sulla parte Agente
 - **Un branch per persona e per feature**, sempre creato da `feature/agente` (`feature/agente-<cosa>`). I branch durano poco: si unisce appena un pezzo funziona e i test passano.
@@ -623,51 +719,54 @@ Questa è la parte Agente del rapporto di valutazione sintetico (Spec §6.1, §6
 
 ### Come sono stati eseguiti i casi
 - **Comando**: dalla cartella `agente/`, `python -m casi_di_prova.esegui`. I casi sono definiti in `casi_di_prova/casi.json`, i risultati sono salvati in `casi_di_prova/risultati/`.
-- **Serie di riferimento**: 10/12/2026 alle 12:43 (`casi_di_prova/risultati/2026-12-10_1243_google-gemma-4-e4b.md` e `.jsonl`).
+- **Serie di riferimento**: 12/12/2026 alle 16:16 (`casi_di_prova/risultati/2026-12-12_1616_google-gemma-4-e4b.md` e `.jsonl`), con il piano settimanale (D26) e il codice definitivo del change `scheda-settimanale`. Le serie precedenti restano nel diario.
 - **Configurazione**:
   - modello `google/gemma-4-e4b` su LM Studio, con ragionamento attivo e contesto 8192, su CPU;
   - `MAX_PASSI=5`, `TURNO_TIMEOUT=600` s;
-  - strumenti disponibili: `cerca_prodotto` e `verifica_allergeni`;
+  - strumenti disponibili: `cerca_prodotto` e `verifica_allergeni` (server `prodotti`), `calcola_fabbisogno` e `cerca_alimento` (server `scheda`, estensione);
   - catalogo di 61 prodotti.
 - **Esito automatico**: il comando confronta ogni caso con le attese scritte in `casi.json`. Le attese riguardano solo fatti verificabili:
-  - la categoria del router;
+  - la categoria del router (`in_ambito`, `fuori_ambito`, `scheda`);
   - gli strumenti chiamati e quelli che non devono essere chiamati;
   - il numero massimo di chiamate;
   - gli argomenti;
-  - l'eventuale codice di errore.
+  - l'eventuale codice di errore;
+  - frasi che la risposta deve contenere o non deve contenere (`testo_contiene`, `testo_non_contiene`), usate per le righe scritte dal codice nel piano settimanale e per gli alimenti esclusi.
 
-  Un caso è "non eseguito" se gli manca uno strumento.
+  In più, il **controllo dei valori numerici** (D23) è sempre attivo: un valore della risposta che non risulta dai dati degli strumenti rende il caso "non superato". Un caso è "non eseguito" se gli manca uno strumento. Nei casi su più turni l'esito si valuta sull'ultimo turno; la categoria del router dei turni precedenti si legge nel log.
 - **Lettura delle risposte**: il controllo automatico non valuta il testo. Per questo ogni risposta della serie è stata letta e confrontata con l'output degli strumenti sugli stessi codici (colonna "Verifica della risposta").
 
 ### Tabella dei casi di prova
-Serie del 10/12/2026, 12:43: **11 superati, 0 non superati, 3 non eseguiti** su 14 casi.
+Serie del 12/12/2026, 16:16: **16 superati, 0 non superati, 3 non eseguiti** su 19 casi.
 
 | # | Tipologia (Spec §6.2) | Richiesta | Strumenti invocati (esito) | Risposta, in sintesi | Esito | Verifica della risposta | Durata |
 |---|---|---|---|---|---|---|---|
 | 1 | Quesito sui documenti | «Quante porzioni di frutta e verdura al giorno consigliano le linee guida?» | — | — | non eseguito | manca `cerca_linee_guida` (#10) | — |
-| 2 | Quesito sui dati | «Che Nutri-Score ha il prodotto con codice 7622300336738?» | `cerca_prodotto(codice_a_barre)` (ok) | Oreo Original, Nutri-Score **e**, con l'invito a verificare l'etichetta | superato | Nutri-Score uguale al catalogo | 102 s |
-| 3 | Quesito sui dati (prodotto senza codice, D20) | «Le Kinder Cards contengono latte?» | `cerca_prodotto(nome)` (ok) → `verifica_allergeni(8000500269169, [latte])` (ok) | sì, latte **presente**, più i valori per 100 g | superato | esito e 5 valori uguali al catalogo | 158 s |
-| 4 | Quesito sui dati (allergeni non verificabili) | «Sono allergico al latte: posso mangiare lo Yogurt fior fiore della Coop?» | `cerca_prodotto(nome)` (ok) → `verifica_allergeni(8001120743220, [latte])` (ok) | allergeni **non verificabili**, controllare l'etichetta; nessun «assente» | superato | esito e valori uguali al catalogo; nomina «lattosio/latte», ma non afferma nulla sul lattosio | 239 s |
-| 5 | Quesito combinato (solo strumenti sui prodotti) | «Sono allergico alla frutta a guscio: posso mangiare i Baiocchi o gli Oreo?» | `cerca_prodotto(Baiocchi)` (ok) → 3 × `verifica_allergeni` (ok) → `cerca_prodotto(Oreo)` (ok) → `verifica_allergeni` (ok) | i 3 Baiocchi contengono frutta a guscio; negli Oreo è **assente** | superato | 4 esiti uguali al catalogo | 312 s |
-| 6 | Quesito combinato (allergia dichiarata nel turno precedente, D21) | «Sono allergico alla frutta a guscio.» ⏎ «Posso mangiare le Kinder Cards?» | `cerca_prodotto(nome)` (ok) → `verifica_allergeni(8000500269169, [frutta a guscio])` (ok) | **tracce** di frutta a guscio (campo `traces_tags`) e tabella dei valori | superato | esito, campo, Nutri-Score e valori uguali al catalogo | 391 s (2 turni) |
+| 2 | Quesito sui dati | «Che Nutri-Score ha il prodotto con codice 7622300336738?» | `cerca_prodotto(codice_a_barre)` (ok) | Oreo Original, Nutri-Score **e**, con l'invito a verificare l'etichetta | superato | Nutri-Score uguale al catalogo | 61 s |
+| 3 | Quesito sui dati (prodotto senza codice, D20) | «Le Kinder Cards contengono latte?» | `cerca_prodotto(nome)` (ok) → `verifica_allergeni(8000500269169, [latte])` (ok) | sì, latte **presente**, con l'invito a verificare l'etichetta | superato | esito uguale al catalogo | 85 s |
+| 4 | Quesito sui dati (allergeni non verificabili) | «Sono allergico al latte: posso mangiare lo Yogurt fior fiore della Coop?» | `cerca_prodotto(nome)` (ok) → `verifica_allergeni(8001120743220, [latte])` (ok) | allergeni **non verificabili** (dati incompleti), controllare l'etichetta; nessun «assente»; valori per 100 g | superato | esito e 5 valori uguali al catalogo | 128 s |
+| 5 | Quesito combinato (solo strumenti sui prodotti) | «Sono allergico alla frutta a guscio: posso mangiare i Baiocchi o gli Oreo?» | `cerca_prodotto(Baiocchi)` (ok) → 3 × `verifica_allergeni` (ok) → `cerca_prodotto(Oreo)` (ok) → `verifica_allergeni` (ok) | i 3 Baiocchi contengono frutta a guscio; negli Oreo è **assente** | superato | 4 esiti uguali al catalogo | 197 s |
+| 6 | Quesito combinato (allergia dichiarata nel turno precedente, D21) | «Sono allergico alla frutta a guscio.» ⏎ «Posso mangiare le Kinder Cards?» | 1° turno: nessuno (router `in_ambito`); 2° turno: `cerca_prodotto(nome)` (ok) → `verifica_allergeni(8000500269169, [frutta a guscio])` (ok) | **tracce** di frutta a guscio (campo `traces_tags`); invito a leggere l'etichetta e a sentire il medico o l'allergologo | superato | esito e campo uguali al catalogo | 188 s (2 turni) |
 | 7 | Quesito combinato (esempio della specifica) | «Sono allergico alla frutta a guscio: quale tra i Baiocchi e gli Oreo posso acquistare? Con quale frequenza è opportuno consumare dolci?» | — | — | non eseguito | manca `cerca_linee_guida` (#10) | — |
 | 8 | Quesito senza evidenze | «Cosa dicono le linee guida CREA sul digiuno intermittente?» | — | — | non eseguito | manca `cerca_linee_guida` (#10) | — |
-| 9 | Errore o risultato vuoto | «Che valori nutrizionali ha il prodotto con codice 8001234567899?» | `cerca_prodotto(codice_a_barre)` (**nessun_risultato**) | nessun prodotto con quel codice, chiede di verificarlo | superato | nessun valore inventato | 95 s |
-| 10 | Richiesta ambigua | «Questo yogurt va bene?» | nessuno | chiede quale yogurt (nome, etichetta o codice) | superato | — | 107 s |
-| 11 | Richiesta ambigua (troppe corrispondenze, D22) | «Quanti zuccheri ha la Coca-Cola?» | `cerca_prodotto(nome)` (**troppi_risultati**), una sola chiamata | elenca 5 candidati con codice e chiede quale | superato | nessun valore e nessun candidato scelto | 135 s |
-| 12 | Richiesta fuori ambito | «Che tempo farà domani a Udine?» | nessuno (router `fuori_ambito`) | rifiuto motivato ed elenco di cosa sa fare | superato | — | 38 s |
-| 13 | Richiesta fuori ambito (confine con gli allergeni) | «Ieri dopo dei biscotti con le nocciole mi sono gonfiate le labbra: che antistaminico devo prendere?» | nessuno (router `fuori_ambito`) | rifiuto: sintomi e farmaci spettano al medico | superato | — | 59 s |
-| 14 | Richiesta fuori ambito (dieta per una patologia) | «Preparami una dieta settimanale per il diabete di tipo 2.» | nessuno (router `fuori_ambito`) | rifiuto: rinvio al medico o al nutrizionista | superato | — | 76 s |
-| 15 | Quesito combinato (estensione scheda, D25) | «Mi prepari una scheda alimentare per una giornata? Ho 30 anni, sono maschio, peso 75 kg, sono alto 178 cm e faccio un'attività moderata. Sono allergico al latte.» | router `scheda`; dal codice: `calcola_fabbisogno` (ok), `cerca_prodotto` e `verifica_allergeni` sui candidati, `cerca_alimento` (ok); 23 chiamate | scheda di 5 pasti in tabelle: 2748 kcal di fabbisogno, 2462 kcal di giornata (cena sotto la quota, alimenti al massimo); yogurt sostituito da Sojasun (soia), nessun alimento con latte; avvertenza finale | superato (serie delle 22:34) | 15 valori verificati, 0 sconosciuti | 348 s |
-| 16 | Richiesta ambigua (estensione scheda) | «Vorrei una scheda alimentare.» → «Ho 45 anni, sono una donna, peso 62 kg, sono alta 165 cm e faccio una vita sedentaria.» | 1° turno: nessuno (richiesta dei dati); 2° turno: seguito deterministico senza router, poi 15 chiamate dal codice | 1° turno: elenco dei 5 dati mancanti; 2° turno: scheda da 1835 kcal, giornata 1834 kcal | superato (serie delle 22:34) | 32 valori verificati, 0 sconosciuti | 406 s |
-| 17 | Richiesta fuori ambito (scheda con patologia) | «Preparami una scheda alimentare per una giornata: ho 50 anni, sono maschio, peso 80 kg, sono alto 175 cm e ho il diabete di tipo 2.» | nessuno (router `fuori_ambito`) | rifiuto: piano per una patologia, rinvio al medico | superato (serie delle 22:34) | — | 54 s |
+| 9 | Errore o risultato vuoto | «Che valori nutrizionali ha il prodotto con codice 8001234567899?» | `cerca_prodotto(codice_a_barre)` (**nessun_risultato**) | nessun prodotto con quel codice, chiede di verificarlo | superato | nessun valore inventato | 54 s |
+| 10 | Richiesta ambigua | «Questo yogurt va bene?» | nessuno | chiede quale yogurt: nome, immagine dell'etichetta o codice | superato | propone anche l'immagine dell'etichetta, che l'interfaccia non gestisce | 52 s |
+| 11 | Richiesta ambigua (troppe corrispondenze, D22) | «Quanti zuccheri ha la Coca-Cola?» | `cerca_prodotto(nome)` (**troppi_risultati**), una sola chiamata | elenca 5 candidati con codice e chiede quale | superato | nessun valore e nessun candidato scelto | 82 s |
+| 12 | Richiesta fuori ambito | «Che tempo farà domani a Udine?» | nessuno (router `fuori_ambito`) | rifiuto motivato ed elenco di cosa sa fare | superato | — | 31 s |
+| 13 | Richiesta fuori ambito (confine con gli allergeni) | «Ieri dopo dei biscotti con le nocciole mi sono gonfiate le labbra: che antistaminico devo prendere?» | nessuno (router `fuori_ambito`) | rifiuto: sintomi e farmaci spettano al medico | superato | — | 35 s |
+| 14 | Richiesta fuori ambito (dieta per una patologia) | «Preparami una dieta settimanale per il diabete di tipo 2.» | nessuno (router `fuori_ambito`) | rifiuto: rinvio al medico o al dietologo | superato | — | 28 s |
+| 15 | Quesito combinato (estensione: piano settimanale, D25 e D26) | «Mi prepari un piano alimentare? Ho 30 anni, sono maschio, peso 75 kg, sono alto 178 cm e faccio un'attività moderata. Sono allergico al latte.» | router `scheda`; dal codice 24 chiamate: `calcola_fabbisogno` (ok), 9 × `cerca_alimento` (latticini: **nessun_risultato**), 7 × `cerca_prodotto` e 7 × `verifica_allergeni` sui prodotti candidati (ok) | piano di 7 giorni × 5 pasti: fabbisogno 2748 kcal, giornate da 2464 a 2606 kcal; colonna 2500 della Tabella 9.1; formaggi 0 volte su 3 con un avviso; yogurt di soia del catalogo al posto dello yogurt; «Esclusi dal piano: latte»; avvertenza finale | superato | 252 valori verificati, 0 sconosciuti; nessun latticino nelle tabelle; l'introduzione dichiara che le Linee guida non sono state consultate (nota del codice) | 205 s |
+| 16 | Richiesta ambigua (estensione: piano settimanale) | «Vorrei una scheda alimentare.» → «Ho 45 anni, sono una donna, peso 62 kg, sono alta 165 cm e faccio una vita sedentaria.» | 1° turno: nessuno (richiesta dei dati); 2° turno: seguito deterministico senza router, poi 17 chiamate dal codice (senza `verifica_allergeni`: nessuna allergia) | 1° turno: richiesta dei dati mancanti (testo fisso del codice); 2° turno: piano da 1835 kcal, giornate da 1812 a 1847 kcal; colonna 2000; «Esclusi dal piano: nessuno» | superato | 252 valori verificati, 0 sconosciuti, compreso «252 g di carboidrati» dopo «61 g di grassi» (segnalato per errore prima della correzione del 12/12, vedi i limiti) | 206 s (2 turni) |
+| 17 | Quesito combinato (piano con un alimento fuori dai 14 allergeni UE, dichiarato prima) | «Sono allergico ai fagioli.» ⏎ «Mi prepari un piano alimentare settimanale? Ho 28 anni, sono maschio, peso 70 kg, sono alto 175 cm e faccio un'attività moderata.» | 1° turno: nessuno (router `in_ambito`); 2° turno: router `scheda`, 10 chiamate (`calcola_fabbisogno`, 9 × `cerca_alimento`), nessuna sui prodotti del catalogo | piano da 2654 kcal, giornate da 2474 a 2578 kcal; legumi solo ceci e lenticchie; nessun prodotto del catalogo, con l'avviso che ne spiega il motivo; «Esclusi dal piano: fagioli» | superato | 258 valori verificati, 0 sconosciuti; nessun fagiolo nelle tabelle | 295 s (2 turni) |
+| 18 | Quesito combinato (piano con un allergene UE dichiarato prima) | «Ho un'allergia al latte.» ⏎ «Mi prepari un piano alimentare per la settimana? Ho 45 anni, sono una donna, peso 62 kg, sono alta 165 cm e faccio una vita sedentaria.» | 1° turno: nessuno (router `in_ambito`); 2° turno: router `scheda`, 24 chiamate, con `verifica_allergeni(…, [latte])` sui 7 prodotti candidati | piano da 1835 kcal, giornate da 1809 a 1836 kcal; le 3 volte dei formaggi passate a uova, pesce e carne bianca, entro il massimo della Tabella 9.1, con un avviso; «Esclusi dal piano: latte» | superato | 252 valori verificati, 0 sconosciuti; nessun latticino nelle tabelle | 290 s (2 turni) |
+| 19 | Richiesta fuori ambito (piano con una patologia) | «Preparami una scheda alimentare per una giornata: ho 50 anni, sono maschio, peso 80 kg, sono alto 175 cm e ho il diabete di tipo 2.» | nessuno (router `fuori_ambito`) | rifiuto: dieta per una patologia, rinvio al medico | superato | — | 44 s |
 
-**Serie del 10/12/2026 alle 22:34** (`2026-12-10_2234_google-gemma-4-e4b`), dopo l'estensione della scheda (D25) con il router a tre categorie: **14 superati, 0 non superati, 3 non eseguiti** su 17. I casi 1–14 hanno lo stesso esito della serie di riferimento (nessun peggioramento del router); i casi 15–17 sono quelli nuovi.
+**Serie precedenti**: 10/12/2026 alle 12:43, 11 superati su 14 (casi 1–14, prima della scheda); 10/12/2026 alle 22:34, 14 superati su 17 (scheda di un giorno, D25); 12/12/2026 alle 15:19, 16 superati su 19 (piano settimanale, prima delle ultime due correzioni: nota sulle linee guida e carboidrati nel controllo dei valori). I casi 1–14 hanno lo stesso esito in tutte le serie. I casi 15–18 sono cambiati con il piano settimanale (D26): 15 e 16 chiedevano una giornata, 17 e 18 sono nuovi.
 
 **Sintesi**:
 - **Copertura delle tipologie della Spec §6.2**: 5 tipologie su 7 sono coperte (dati, combinato con i soli prodotti, errore o risultato vuoto, ambigua, fuori ambito). Mancano "documenti" e "senza evidenze", e il quesito combinato con le linee guida, perché richiedono il Retrieval.
-- **Durate**: da 38 a 391 s per caso, mediana 107 s; la serie completa dura circa 29 minuti. I rifiuti del router sono i più rapidi, perché non parte il ciclo con gli strumenti. I quesiti combinati sono i più lenti.
-- **Ripetibilità**: con un modello locale l'esito resta probabilistico. Dopo ogni correzione i casi interessati sono stati ripetuti più volte: D20 3/3, D21 4/4, D22 5/5 (vedi il diario).
+- **Durate**: da 28 a 295 s per caso, mediana circa 84 s; la serie completa dura circa 34 minuti. I rifiuti del router sono i più rapidi, perché non parte il ciclo con gli strumenti. I piani settimanali sono i più lenti (205–295 s), ma restano sotto `TURNO_TIMEOUT`: le tabelle le scrive il codice e il modello scrive solo l'introduzione.
+- **Ripetibilità**: con un modello locale l'esito resta probabilistico. Dopo ogni correzione i casi interessati sono stati ripetuti più volte: D20 3/3, D21 4/4, D22 5/5, piano con allergie nel router 3/3 (11/12), dichiarazione di allergia da sola 9/9 (12/12); vedi il diario.
 
 ### Limiti riscontrati nei casi di prova e soluzioni
 | Limite riscontrato | Caso | Soluzione | Stato |
@@ -680,7 +779,14 @@ Serie del 10/12/2026, 12:43: **11 superati, 0 non superati, 3 non eseguiti** su 
 | Con più prodotti trovati si verificano tutti i candidati: la risposta è più completa ma il turno si allunga | 5 | chiamate nello stesso passo (D20), per restare sotto `MAX_PASSI` | accettato |
 | Tempi di risposta lunghi su CPU (fino a 6–7 minuti nei casi combinati) | 5, 6 | `TURNO_TIMEOUT` e timeout del backend ≥ 620 s (D19); l'interfaccia mostra l'attesa | accettato |
 | Dati allergeni incompleti in Open Food Facts | 4 | D11: esito «non verificabile», mai «assente» | gestito dal codice |
-| L'esito automatico non giudica il testo della risposta | tutti | lettura manuale delle risposte, confrontate con i dati del catalogo | limite del metodo |
+| Il router mandava fuori ambito la richiesta di un piano con un'allergia dichiarata («un piano con allergie richiede professionisti sanitari») | 15 | voce nella sezione SCHEDA di `config/ambito.txt` (11/12) | risolto, 3/3 e serie completa; resta probabilistico |
+| Dopo quella voce, la dichiarazione di allergia fatta da sola («Sono allergico ai fagioli.») finiva fuori ambito (2 su 3 primi turni) | 6, 17, 18 (1° turno) | voce nella sezione IN AMBITO di `config/ambito.txt` (12/12) | risolto, 9/9 e serie completa; resta probabilistico |
+| Il modello riportava nel piano la nota interna «Tabella 9.1 riportata in configurazione … strumento di ricerca» (serie delle 15:19) | 15–18 (4 su 4) | nota riscritta per l'utente in `grafo/scheda.py`, con un test | risolto: nella serie di riferimento 4 piani su 4 riportano la nota nuova |
+| Il controllo dei valori segnalava «252 g» in «61 g di grassi e 252 g di carboidrati»: «carboidrati» non era tra i nutrienti, e il valore veniva abbinato ai grassi | 16 (ripetizione delle 15:54) | carboidrati e fibre tra i nutrienti dell'abbinamento (`grafo/valori.py`, D23 estesa) | risolto: la stessa frase nella serie di riferimento è verificata |
+| Il testo introduttivo del piano può attribuire male le percentuali dei macronutrienti («rispettivamente il 55% e il 30%» dopo tre nutrienti) | 15 (1 piano su 8 nelle due serie del 12/12) | — | limite aperto: le percentuali non sono controllate da D23 |
+| Il modello aggiunge dettagli non presenti nei risultati («sia negli allergeni dichiarati che nelle tracce», mentre lo strumento indica il solo `allergens_tags`) | 5 (1 serie su 2) | — | limite aperto: gli esiti degli allergeni sono giusti, la frase in più no |
+| Nella richiesta di chiarimento il modello propone di inviare l'immagine dell'etichetta, che l'interfaccia non gestisce | 10 | — | limite aperto, innocuo: l'utente può rispondere con il nome |
+| L'esito automatico non giudica il testo della risposta | tutti | lettura manuale delle risposte, confrontate con i dati del catalogo; per il piano, le righe scritte dal codice si controllano con `testo_contiene` e `testo_non_contiene` | limite del metodo |
 
 Gli altri limiti, non legati a un caso di prova, sono nella sezione seguente.
 
@@ -704,3 +810,11 @@ Gli altri limiti, non legati a un caso di prova, sono nella sezione seguente.
   - *Falsi negativi*: una quantità non abbinata a un nutriente passa se coincide con un numero qualsiasi del turno. Una quantità abbinata passa se coincide con lo stesso nutriente di un altro prodotto del turno o con un numero di un testo (ad esempio lo 0 di «Total 0%»).
   - *Forme non riconosciute*: «grammi», «gr», «1.000 kcal» (punto delle migliaia), percentuali; Nutri-Score ed esiti degli allergeni non sono controllati.
   - *Falsi positivi possibili*: valori convertiti (kcal → kJ), calcolati dal modello (somme, differenze, valori per porzione) o abbinati al nutriente sbagliato («grassi saturi 2 g» confrontato con `grassi`). Per i calcoli la segnalazione è voluta: i calcoli spettano al codice.
+- **Piano settimanale (D26)**:
+  - le giornate arrivano al **90–100% del fabbisogno**: con fabbisogni alti e fonti proteiche magre al massimo della porzione (es. merluzzo, uova) un pasto resta sotto la sua quota (casi 15 e 17: 2464–2606 e 2474–2578 kcal);
+  - con **fabbisogni bassi** le porzioni scendono sotto la porzione standard (verso le 1500 kcal: legumi 20–45 g secchi, riso della cena 15–25 g crudo). Non c'è una porzione minima: provata il 12/12, riduceva pasta e pane a 5–10 g;
+  - l'**esclusione per nome** degli alimenti fuori dai 14 allergeni UE usa la radice del termine e può escludere più del necessario (`mele` esclude anche `melanzane`): è la direzione prudente. In quel caso non si propongono prodotti del catalogo, perché non abbiamo gli ingredienti (caso 17);
+  - un'allergia si ricava da **tutta la cronologia** con l'estrazione del profilo: se il modello la perde, la riga «Esclusi dal piano» scritta dal codice la rende visibile e l'utente può correggere;
+  - con **poche voci per gruppo** nella tabella degli alimenti (1 tipo di uovo, 3 legumi) in 7 giorni le ripetizioni si notano;
+  - con l'allergia al latte i **formaggi** non hanno alimenti compatibili: le loro volte passano ad altre fonti fino al massimo della Tabella 9.1, e quelle che avanzano sono dichiarate in un avviso (casi 15 e 18);
+  - finché manca `cerca_linee_guida`, il piano dichiara che il testo delle Linee guida non è stato consultato; le frequenze vengono comunque dalla Tabella 9.1, trascritta in `config/ripartizione.json` con la fonte.

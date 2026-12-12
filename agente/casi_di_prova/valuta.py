@@ -17,7 +17,7 @@ TIPOLOGIE = {
     "fuori_ambito": "Richiesta fuori ambito",
 }
 ATTESE_NOTE = {"router", "strumenti_chiamati", "strumenti_non_chiamati", "nessuno_strumento",
-               "max_chiamate", "argomenti", "errore"}
+               "max_chiamate", "argomenti", "errore", "testo_contiene", "testo_non_contiene"}
 LUNGHEZZA_RISPOSTA = 300
 
 SUPERATO, NON_SUPERATO, NON_ESEGUITO = "superato", "non superato", "non eseguito"
@@ -110,6 +110,14 @@ def valuta(caso: dict, risultato: dict, categoria_router: str | None,
         if not ok:
             falliti.append(f"argomenti di {nome}: nessuna chiamata con "
                            f"{json.dumps(argomenti, ensure_ascii=False)}")
+    # testo della risposta finale (es. parti scritte dal codice nel piano settimanale, D26)
+    risposta = risultato.get("risposta") or ""
+    for testo in attese.get("testo_contiene", []):
+        if testo not in risposta:
+            falliti.append(f"risposta senza il testo atteso: {testo}")
+    for testo in attese.get("testo_non_contiene", []):
+        if testo.lower() in risposta.lower():
+            falliti.append(f"risposta con un testo vietato: {testo}")
     return (SUPERATO if not falliti else NON_SUPERATO), falliti
 
 

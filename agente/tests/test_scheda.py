@@ -401,6 +401,21 @@ def test_configurazione_reale_valida():
     assert [sum(t["volte"][l] for t in tipi) for l in ("1500", "2000", "2500")] == [12, 15, 18]
 
 
+@pytest.mark.parametrize("modifica,parola", [
+    (lambda p: p.pop("piano"), "piano"),
+    (lambda p: p["piano"].pop("consigli"), "consigli"),
+    (lambda p: p["piano"]["colazione"].update(alternative=[]), "colazione"),
+    (lambda p: p["piano"]["colazione"]["alternative"][0][0].pop("quota"), "quota"),
+    (lambda p: p["piano"]["spuntino"].update(opzioni=[]), "spuntino"),
+    (lambda p: p["piano"]["principale"].pop("carboidrati"), "carboidrati"),
+])
+def test_configurazione_del_piano_incompleta(modifica, parola):
+    parametri = calcolo.carica_parametri()
+    modifica(parametri)
+    errore = scheda.errore_configurazione(parametri)
+    assert errore and parola in errore
+
+
 @pytest.mark.parametrize("kcal,livello", [(2700, 2500), (1750, 1500), (1800, 2000), (1400, 1500)])
 def test_colonna_piu_vicina(kcal, livello):
     assert scheda.livello_piu_vicino(kcal, [1500, 2000, 2500]) == livello

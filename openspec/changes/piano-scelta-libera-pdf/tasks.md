@@ -2,8 +2,8 @@
 
 ## 1. Dati in configurazione
 
-- [ ] 1.1 Aggiungere a `config/alimenti.json` le 21 voci CREA (valori per 100 g, porzione, stato, allergeni, fonte con codice e URL) e i gruppi nuovi (`tuberi`, `frutta secca`, `dolci`) in `gruppi_alimenti`. Il caricatore della tabella deve passare (test esistenti verdi, più un test sulla frutta a guscio esclusa).
-- [ ] 1.2 In `config/ripartizione.json`: sezione `composizione_corporea` con le fonti; `porzioni_per_pasto` delle uova; nuova `composizione` (alternative di colazione, opzioni di spuntino e merenda, pasto principale con carboidrati, condimento e verdura); `consigli` con pagina ed evidenza. `errore_configurazione` aggiornato, con un test.
+- [x] 1.1 Aggiungere a `config/alimenti.json` le 21 voci CREA (valori per 100 g, porzione, stato, allergeni, fonte con codice e URL) e i gruppi nuovi (`tuberi`, `frutta secca`, `dolci`) in `gruppi_alimenti`. Il caricatore della tabella deve passare (test esistenti verdi, più un test sulla frutta a guscio esclusa).
+- [x] 1.2 In `config/ripartizione.json`: sezione `composizione_corporea` con le fonti; `porzioni_per_pasto` delle uova; nuova `composizione` (alternative di colazione, opzioni di spuntino e merenda, pasto principale con carboidrati, condimento e verdura); `consigli` con pagina ed evidenza. `errore_configurazione` aggiornato, con un test.
 
 ## 2. Composizione corporea (`mcp_scheda/`)
 

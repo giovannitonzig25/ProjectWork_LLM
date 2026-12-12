@@ -125,6 +125,29 @@ def errore_configurazione(parametri: dict) -> str | None:
         if not tipo.get("id") or not tipo.get("gruppo") or mancanti:
             return (f"fonte proteica '{tipo.get('id') or tipo.get('etichetta') or '?'}' senza "
                     f"gruppo o senza le volte per i livelli {', '.join(mancanti) or '?'}")
+    return _errore_piano(parametri.get("piano"))
+
+
+def _errore_piano(piano: dict | None) -> str | None:
+    """Sezione `piano` (piano a scelta libera): alternative, opzioni, pasto principale, consigli."""
+    if not piano:
+        return "configurazione del piano a scelta libera mancante"
+    alternative = (piano.get("colazione") or {}).get("alternative") or []
+    if not alternative:
+        return "alternative della colazione mancanti nel piano"
+    for n, componenti in enumerate(alternative, 1):
+        if not componenti or any("quota" not in c for c in componenti):
+            return f"alternativa {n} della colazione senza componenti o senza quota"
+    for pasto in ("spuntino", "merenda"):
+        if not (piano.get(pasto) or {}).get("opzioni"):
+            return f"opzioni dello {pasto} mancanti nel piano" if pasto == "spuntino" \
+                else f"opzioni della {pasto} mancanti nel piano"
+    principale = piano.get("principale") or {}
+    for parte in ("pasti", "carboidrati", "condimento", "verdura"):
+        if not principale.get(parte):
+            return f"pasto principale senza {parte} nel piano"
+    if not piano.get("consigli") or any(not c.get("testo") for c in piano["consigli"]):
+        return "consigli del piano mancanti o senza testo"
     return None
 
 

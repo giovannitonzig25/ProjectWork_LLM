@@ -633,6 +633,11 @@ def test_titolo_del_modello_tolto(config):
 def test_prompt_della_redazione():
     assert "a scelta libera" in SYSTEM_PROMPT_SCHEDA and "introduzione" in SYSTEM_PROMPT_SCHEDA
     assert "titoli" in SYSTEM_PROMPT_SCHEDA
+    # serie del 12/12 sera: con la composizione tra i compiti, 3 piani su 4 senza composizione
+    # dicevano «non sono disponibili dati sulla composizione corporea». La mostra il codice.
+    assert "dichiarata o stimata" not in SYSTEM_PROMPT_SCHEDA
+    [regola] = [r for r in SYSTEM_PROMPT_SCHEDA.splitlines() if r.startswith("- Non ripetere")]
+    assert "composizione corporea" in regola
 
 
 def test_regola_dei_pesi_nei_consigli(config):

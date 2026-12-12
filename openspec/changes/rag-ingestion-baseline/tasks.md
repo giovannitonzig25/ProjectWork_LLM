@@ -20,9 +20,9 @@
 
 ## 2. Estrazione, pulizia e struttura (senza servizi)
 
-- [ ] 2.1 Scrivere `rag/estrazione.py`: dal PDF alle righe (pagina fisica, testo, grassetto, dimensione, bbox); PDF mancante o illeggibile → errore con il percorso.
+- [x] 2.1 Scrivere `rag/estrazione.py`: dal PDF alle righe (pagina fisica, testo, grassetto, dimensione, bbox); PDF mancante o illeggibile → errore con il percorso.
   Verifica: test su un PDF di due pagine generato con PyMuPDF nel test stesso (pagina e grassetto corretti) e sul percorso inesistente.
-- [ ] 2.2 Scrivere la pulizia in `rag/struttura.py`:
+- [x] 2.2 Scrivere la pulizia in `rag/struttura.py`:
   - rimozione del numero di pagina e calcolo della pagina stampata;
   - pagine vuote e separatrici;
   - tabella dei glifi;
@@ -30,13 +30,13 @@
   - mappa offset → pagina.
 
   Verifica: test su righe costruite a mano: «fun-» / «21» / «zione» dà «funzione»; `\x9f` diventa punto elenco; la pagina separatrice «Più è meglio» viene scartata.
-- [ ] 2.3 Riconoscere le 13 direttive (D3): titoli noti, normalizzazione, fail-fast con l'elenco di quelle trovate.
+- [x] 2.3 Riconoscere le 13 direttive (D3): titoli noti, normalizzazione, fail-fast con l'elenco di quelle trovate.
   Verifica: test sintetici per `ϰ. BEVI OGNI GIORNO…` (direttiva 4), per «2. LE ETA' DELLA CRESCITA» che resta nella 10 e per una direttiva mancante che ferma l'analisi.
-- [ ] 2.4 Riconoscere le sezioni (D4), con `sezione` e `numero_sezione`.
+- [x] 2.4 Riconoscere le sezioni (D4), con `sezione` e `numero_sezione`.
   Verifica:
   - test sintetico con un titolo in linea col testo;
   - test sul PDF reale, saltato se il PDF manca: 13 direttive alle pagine fisiche 22, 40, 52, 62, 76, 92, 102, 112, 126, 146, 184, 204 e 224, e sezioni della direttiva 7 come nella spec.
-- [ ] 2.5 Applicare le esclusioni: pagine fisiche 1–19 e aree di `config/esclusioni.json` (`escludi` toglie, `degradata` marca), con un elenco delle esclusioni per il riepilogo.
+- [x] 2.5 Applicare le esclusioni: pagine fisiche 1–19 e aree di `config/esclusioni.json` (`escludi` toglie, `degradata` marca), con un elenco delle esclusioni per il riepilogo.
   Verifica: test sintetico di una pagina con un'area esclusa e un paragrafo leggibile (il paragrafo resta, l'area no).
 - [ ] 2.6 Compilare `config/esclusioni.json` guardando ogni pagina con «Tabella» e registrare le decisioni (tabella, pagina, decisione, motivo) in `docs/retrieval.md`, sezione «Tabelle e limiti dell'estrazione». Documentare anche l'esclusione delle pagine iniziali.
   Verifica: test sul PDF reale per una pagina esclusa (testo tabellare assente, paragrafo leggibile presente).

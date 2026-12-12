@@ -143,3 +143,20 @@ def test_reale_sezioni_della_direttiva_7(documento_reale):
         "IL SALE NELLE PAPPE: MEGLIO IL PIÙ TARDI POSSIBILE", "ASPETTI TECNOLOGICI DELL’USO DEL SALE",
         "9. Le strategie di popolazione per ridurre il consumo di sale", "FALSE CREDENZE SUL SALE",
     ]
+
+
+def test_reale_tabella_esclusa_e_testo_della_pagina_preservato(documento_reale):
+    """Pagina fisica 28: la Tabella 1.3 (associazioni perse) è esclusa, il testo dopo la tabella resta."""
+    d1 = documento_reale.direttive[0]
+    tutto = "\n".join(s.testo for s in d1.sezioni)
+    assert "Rischio Molto alto" not in tutto
+    sezione = next(s for s in d1.sezioni if s.titolo.startswith("Insulino-resistenza"))
+    assert sezione.pagine[0][1] == 28 and len(sezione.testo) > 200
+    assert any(e["pagina_pdf"] == 28 and e["motivo"].startswith("Tabella 1.3") for e in documento_reale.esclusioni)
+
+
+def test_reale_pagine_ruotate_9x_escluse(documento_reale):
+    d9 = documento_reale.direttive[8]
+    pagine = {p for s in d9.sezioni for _, p in s.pagine}
+    assert not pagine & set(range(131, 142))
+    assert all(s.titolo != "Tabella" for s in d9.sezioni)

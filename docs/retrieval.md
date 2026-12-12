@@ -55,3 +55,33 @@ In PyMuPDF sono meno di quelli visti con `pdftotext`:
   - `query_points` con `query_filter` filtra durante la ricerca;
   - `delete` con `FilterSelector` e `must_not` rimuove i punti obsoleti.
 - **LM Studio**: `text-embedding-nomic-embed-text-v1.5` restituisce vettori di **768** dimensioni. Con i prefissi `search_document: ` / `search_query: `, la domanda «Quanto sale al giorno?» ha similarità 0,728 con una frase sul sale e 0,47 con una sull'acqua.
+
+## 2. Contenuti esclusi, tabelle e limiti dell'estrazione
+
+### Pagine escluse (motivate)
+| Pagine fisiche (stampate) | Contenuto | Motivo |
+|---|---|---|
+| 1–21 (–1–20) | frontespizio, autori, indice, Presentazione, Preface (in inglese), Introduzione, separatrice «Bilancia i nutrienti e mantieni il peso» | non appartengono a nessuna delle 13 direttive: sono presentazioni del documento, senza raccomandazioni nutrizionali proprie (decisione dell'utente: niente direttiva artificiale 0) |
+| 38, 74, 124 | separatrici «Più è meglio», «Meno è meglio», «Scegli la varietà…» | solo il titolo del gruppo |
+| pagine vuote (22 in tutto) | — | nessun testo |
+
+### Tabelle
+Ogni tabella è censita in `retrieval/config/esclusioni.json`, con pagina fisica, intervallo verticale `y0–y1` in pt, decisione e motivo. Le decisioni sono tre:
+- **`tabella`**: testo tenuto, `contiene_tabella` vero e `qualita_estrazione` uguale a `buona`.
+- **`degradata`**: testo tenuto, `contiene_tabella` vero e `qualita_estrazione` uguale a `degradata`.
+- **`escludi`**: testo tolto dall'indice. Il resto della pagina resta.
+
+Il criterio è quello concordato: si esclude solo ciò che è illeggibile o che ha perso l'associazione tra righe, colonne e valori numerici.
+
+| Decisione | Tabelle | Motivo |
+|---|---|---|
+| `tabella` (13 aree) | 1.1, 1.2, 2.1, 4.3, 5.3, 6.1, 6.2, 6.3, 7.1, 7.2, 10.1, 10.4 | una riga per voce con i valori in ordine (es. «Pane 50 (1 fetta media) 0.75») |
+| `degradata` (20 aree) | 1.4, 1.5, 2.2, 2.3, 4.2, 5.1, 5.2, 7.3, 8.1, 8.2, 10.2, 10.3, 11.1, 11.2, 12.1 | celle di testo su più colonne intrecciate nella stessa riga, o intestazioni frammentate: le parole si leggono, ma l'associazione riga/colonna è parziale |
+| `escludi` | 1.3 (pagina fisica 28) | griglia IMC × circonferenza vita: i livelli di rischio si staccano dalle soglie |
+| `escludi` | 9.1–9.3 (pagine fisiche 131–141, stampate 130–140) | pagine ruotate: il testo esce in frammenti («sceglierpequantitàesempio,») |
+
+**Limiti noti che ne derivano:**
+- **Porzioni consigliate per fasce d'età** (Tabelle 9.1–9.3): non sono nell'indice. Il testo della sezione «4. Standard quantitativi e porzioni consigliate» (direttiva 9) ne descrive i criteri, ma le quantità per età non si recuperano. Una trascrizione o un'estrazione dedicata va fatta in un change successivo.
+- **Figure**: le etichette in grassetto non diventano titoli e il loro testo resta nel paragrafo, per esempio «Consumi fuori casa e prodotti trasformati 50%» nella Figura 7.1. Il testo con caratteri raddoppiati (pagina fisica 27, `IIMMCC==…`) rende il chunk `degradata`.
+- **Parole unite a torto**: un trattino «vero» a fine riga, come in un composto, viene unito alla riga successiva.
+- **Spazi spuri**: alcuni span sono spezzati nel PDF stesso e restano parole divise, per esempio «de lla» nel titolo «6. Misurazione de lla composizione corporea».

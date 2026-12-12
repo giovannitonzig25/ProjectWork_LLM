@@ -38,7 +38,7 @@
   - test sul PDF reale, saltato se il PDF manca: 13 direttive alle pagine fisiche 22, 40, 52, 62, 76, 92, 102, 112, 126, 146, 184, 204 e 224, e sezioni della direttiva 7 come nella spec.
 - [x] 2.5 Applicare le esclusioni: pagine fisiche 1–19 e aree di `config/esclusioni.json` (`escludi` toglie, `degradata` marca), con un elenco delle esclusioni per il riepilogo.
   Verifica: test sintetico di una pagina con un'area esclusa e un paragrafo leggibile (il paragrafo resta, l'area no).
-- [ ] 2.6 Compilare `config/esclusioni.json` guardando ogni pagina con «Tabella» e registrare le decisioni (tabella, pagina, decisione, motivo) in `docs/retrieval.md`, sezione «Tabelle e limiti dell'estrazione». Documentare anche l'esclusione delle pagine iniziali.
+- [x] 2.6 Compilare `config/esclusioni.json` guardando ogni pagina con «Tabella» e registrare le decisioni (tabella, pagina, decisione, motivo) in `docs/retrieval.md`, sezione «Tabelle e limiti dell'estrazione». Documentare anche l'esclusione delle pagine iniziali.
   Verifica: test sul PDF reale per una pagina esclusa (testo tabellare assente, paragrafo leggibile presente).
 
 ## 3. Chunking, metadati e analisi

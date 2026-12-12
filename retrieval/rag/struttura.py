@@ -56,6 +56,8 @@ STACCO_PARAGRAFO = 6           # pt: spazio verticale tra righe oltre il quale i
 CATENA_DIDASCALIA = 30         # pt: righe in grassetto entro questa distanza da una didascalia ne fanno parte
 Y_PIE_PAGINA = 780             # pt: sotto questa quota c'è solo il numero di pagina
 
+DECISIONI_AREA = ("escludi", "degradata", "tabella")
+
 DIDASCALIA = re.compile(r"(Tabella|Figura)\s+\d+\.\d+")
 FINE_FRASE = re.compile(r"[.!?:;»”)]$")
 
@@ -116,13 +118,14 @@ class Documento:
 # --- esclusioni configurate ------------------------------------------------------------
 
 def carica_esclusioni(percorso: Path) -> list[dict]:
-    """Aree tabellari da escludere o da marcare come degradate (config/esclusioni.json)."""
+    """Aree tabellari censite in config/esclusioni.json (design D6). Decisioni:
+    "escludi" (testo tolto), "degradata" (tenuto, qualità degradata), "tabella" (tenuto, qualità buona)."""
     percorso = Path(percorso)
     if not percorso.is_file():
         return []
     voci = json.loads(percorso.read_text(encoding="utf-8"))
     for voce in voci:
-        if voce.get("decisione") not in ("escludi", "degradata"):
+        if voce.get("decisione") not in DECISIONI_AREA:
             raise ValueError(f"esclusioni: decisione non valida in {voce}")
     return voci
 
@@ -325,4 +328,5 @@ def _analizza_pagina(costruttore: _Costruttore, righe: list[Riga], esclusioni: l
             continue
         ultimo_titolo = None
         tabellare = in_tabella or area is not None
-        costruttore.aggiungi(riga, testo, tabella=tabellare, degradata=area is not None)
+        costruttore.aggiungi(riga, testo, tabella=tabellare,
+                             degradata=area is not None and area["decisione"] == "degradata")

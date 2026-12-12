@@ -132,7 +132,7 @@ In ordine, su ogni pagina e poi sul testo concatenato della direttiva:
 Il testo così pulito è il `testo` del payload, senza riformulazioni. Il prefisso per l'embedding non ne fa parte.
 
 ### D6. Tabelle: elenco curato di aree, deciso leggendo il PDF
-- `retrieval/config/esclusioni.json` elenca le aree tabellari problematiche, una voce ciascuna: pagina fisica, intervallo verticale `y0–y1` misurato con PyMuPDF, etichetta («Tabella 9.1»), decisione (`escludi` oppure `degradata`) e motivo.
+- `retrieval/config/esclusioni.json` elenca le aree tabellari problematiche, una voce ciascuna: pagina fisica, intervallo verticale `y0–y1` misurato con PyMuPDF, etichetta («Tabella 9.1»), decisione (`escludi`, `degradata` oppure `tabella` per le tabelle leggibili, così anche il loro corpo ha `contiene_tabella`) e motivo.
 - Le righe con il centro nell'area vengono tolte (`escludi`) o tenute e marcate (`degradata`). Il resto della pagina resta, come chiede l'utente.
 - Il riepilogo dell'ingestion stampa ogni esclusione.
 - `contiene_tabella` è vero se il chunk contiene una didascalia `Tabella N.M` o righe di un'area elencata.

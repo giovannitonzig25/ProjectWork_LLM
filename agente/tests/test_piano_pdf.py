@@ -78,3 +78,12 @@ def test_composizione_corporea_in_copertina(parametri):
 def test_testo_semplice_dal_markdown():
     assert piano_pdf.testo_semplice("## Titolo\n**Grassetto** e *corsivo* [12.3]") == \
         "Grassetto e corsivo [12.3]"
+
+
+def test_note_del_controllo_nel_pdf(parametri):
+    nota = ("\n\n> ⚠ Il valore 999 g non risulta dai dati degli strumenti: "
+            "verificare sull'etichetta del prodotto.")
+    bozza = _componi(parametri, "2000")
+    testo = _testo(piano_pdf.crea_pdf(bozza, INTRODUZIONE, DATA, note=nota, comprimi=False))
+    assert "999 g" in testo and "non risulta" in testo
+    assert "999 g" not in _testo(piano_pdf.crea_pdf(bozza, INTRODUZIONE, DATA, comprimi=False))

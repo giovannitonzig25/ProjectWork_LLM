@@ -5,6 +5,7 @@ Il modello è finto; gli strumenti sono @tool che chiamano la logica vera dei se
 """
 
 import asyncio
+import base64
 import json
 import logging
 
@@ -12,9 +13,9 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.tools import tool
 
-from grafo import configurazione, scheda
+from grafo import configurazione, piano_pdf, scheda
 from grafo.grafo import crea_grafo, stato_iniziale
-from grafo.prompt import AVVERTENZA_SCHEDA, SYSTEM_PROMPT_SCHEDA
+from grafo.prompt import AVVERTENZA_SCHEDA, SYSTEM_PROMPT_PROFILO, SYSTEM_PROMPT_SCHEDA
 from mcp_prodotti import strumenti as strumenti_prodotti
 from mcp_scheda import calcolo
 from mcp_scheda import strumenti as strumenti_scheda
@@ -194,7 +195,7 @@ def test_chiede_solo_i_dati_mancanti(config):
 def test_rinvio_al_medico(config, profilo):
     modello = _scheda(profilo)
     stato = _esegui(modello, config, [HumanMessage("Scheda alimentare, ho l'ipertensione")])
-    assert "medico" in stato["risposta"]
+    assert stato["risposta"].count("rivolgersi a un medico o a un dietista") == 1
     assert stato["strumenti_usati"] == [] and modello.chiamate_modello == []
 
 
@@ -240,10 +241,12 @@ def test_profilo_con_allenamento_e_massa_grassa():
 
 
 def test_livelli_di_attivita_spiegati_al_modello():
-    # prova manuale del 12/12: con «mi alleno in palestra» Gemma aveva scelto "sedentaria"
+    # prove manuali del 12/12: con «mi alleno in palestra» Gemma sceglieva "sedentaria"; la
+    # spiegazione va nel prompt, che il modello legge di sicuro (lo schema vincola l'uscita)
     descrizione = scheda.ProfiloUtente.model_json_schema()["properties"]["attivita"]["description"]
-    assert all(livello in descrizione for livello in ("sedentaria", "moderata", "attiva"))
-    assert "chi si allena regolarmente non è sedentario" in descrizione.lower()
+    for testo in (descrizione, SYSTEM_PROMPT_PROFILO):
+        assert all(livello in testo for livello in ("sedentaria", "moderata", "attiva"))
+        assert "chi si allena regolarmente non è sedentario" in testo.lower()
 
 
 def test_dati_in_due_turni(config):
@@ -295,7 +298,8 @@ def test_senza_allenamento_niente_composizione(config):
 
 def test_escluso_dal_calcolo(config):
     stato = _esegui(_scheda({"eta": 16}), config, [HumanMessage("Scheda, ho 16 anni")])
-    assert "medico" in stato["risposta"]
+    # il messaggio dello strumento ha già la frase di rinvio: non si ripete (serie del 12/12)
+    assert stato["risposta"].count("rivolgersi a un medico o a un dietista") == 1
     assert [s["nome"] for s in stato["strumenti_usati"]] == ["calcola_fabbisogno"]
 
 
@@ -682,6 +686,54 @@ def test_rifiuto_e_risposte_normali_senza_avvertenza(config):
     modello = ModelloFinto([AIMessage("Nutri-Score E.")], [EsitoRouterFinto("in_ambito")])
     stato = _esegui(modello, config, [HumanMessage("Che Nutri-Score ha l'Oreo?")])
     assert stato["risposta"] == "Nutri-Score E."
+
+
+# --- PDF allegato al piano (D27, spec piano-pdf) ---------------------------------------
+
+def test_pdf_allegato_al_piano(config):
+    stato = _esegui(_scheda(), config, [HumanMessage("Scheda alimentare")])
+    allegato = stato["allegato"]
+    assert allegato["nome"] == "piano-alimentare.pdf"
+    assert allegato["tipo"] == "application/pdf"
+    assert base64.b64decode(allegato["contenuto_base64"]).startswith(b"%PDF-")
+
+
+def test_niente_pdf_fuori_dal_piano(config):
+    modello = ModelloFinto([AIMessage("Nutri-Score E.")], [EsitoRouterFinto("in_ambito")])
+    stato = _esegui(modello, config, [HumanMessage("Che Nutri-Score ha l'Oreo?")])
+    assert stato.get("allegato") is None
+
+
+def test_niente_pdf_quando_mancano_i_dati(config):
+    stato = _esegui(_scheda({"eta": None}), config, [HumanMessage("Scheda alimentare")])
+    assert stato.get("bozza") is None and stato.get("allegato") is None
+
+
+def test_pdf_non_riuscito_piano_in_chat(config, monkeypatch, caplog):
+    def guasto(*argomenti, **opzioni):
+        raise RuntimeError("font mancante")
+    monkeypatch.setattr(piano_pdf, "crea_pdf", guasto)
+    with caplog.at_level(logging.WARNING):
+        stato = _esegui(_scheda(), config, [HumanMessage("Scheda alimentare")])
+    assert stato["allegato"] is None
+    assert stato["risposta"].startswith(INIZIO_SCHEDA)
+    assert "pdf non creato" in caplog.text
+
+
+def test_note_del_controllo_anche_nel_pdf(config, monkeypatch):
+    ricevute = []
+    originale = piano_pdf.crea_pdf
+
+    def spia(bozza, introduzione, data, note="", **opzioni):
+        ricevute.append((introduzione, note))
+        return originale(bozza, introduzione, data, note=note, **opzioni)
+    monkeypatch.setattr(piano_pdf, "crea_pdf", spia)
+    stato = _esegui(_scheda(risposta="A pranzo 999 g di pasta."), config,
+                    [HumanMessage("Scheda alimentare")])
+    [(introduzione, note)] = ricevute
+    assert introduzione == "A pranzo 999 g di pasta."
+    assert "999 g" in note and "⚠" in note and note in stato["risposta"]
+    assert AVVERTENZA_SCHEDA not in note
 
 
 def test_kcal_avanzate_passano_agli_altri_alimenti():

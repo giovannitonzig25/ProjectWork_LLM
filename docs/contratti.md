@@ -67,6 +67,8 @@ Sempre `esito: "errore"` con un `messaggio` utile al modello, **senza traceback*
 ## 2. Applicazione → Agente
 Stato: **concordato**. Lo implementa l'Agente (change OpenSpec `grafo-agente` e `api-agente`) e lo usa il backend dell'Applicazione (`app/backend/agente.py`, branch `feature/app`). Il formato è quello della funzione `esegui_turno` in `agente/grafo/turno.py`, esposta via HTTP dal servizio dell'agente.
 
+**Aggiunta compatibile del 12/12/2026** (change `piano-scelta-libera-pdf`): il campo `allegato` nell'uscita, con il PDF del piano alimentare. Un backend che non lo usa continua a funzionare (vedi [Allegato](#allegato-pdf-del-piano-alimentare)).
+
 L'agente è **stateless**: a ogni richiesta riceve la cronologia della sola conversazione selezionata e non ricorda nulla tra una richiesta e l'altra.
 
 ### Endpoint
@@ -103,7 +105,8 @@ Esempio reale (modello simulato, strumento e catalogo reali):
      "argomenti": {"codice_a_barre": "8000500269169", "allergeni": ["frutta a guscio"]},
      "esito": "ok", "durata_ms": 17}
   ],
-  "errore": null
+  "errore": null,
+  "allegato": null
 }
 ```
 | Campo | Contenuto |
@@ -112,6 +115,7 @@ Esempio reale (modello simulato, strumento e catalogo reali):
 | `fonti` | solo i passaggi citati **e verificati**: `{"id", "documento", "direttiva", "sezione", "pagina"}` (`documento` può essere `null`). Lista vuota se non ci sono citazioni |
 | `strumenti` | strumenti eseguiti nel turno, in ordine: `nome`, `argomenti`, `esito` (`ok`, `nessun_risultato`, `troppi_risultati`, `errore`), `durata_ms`. Utile per il pannello facoltativo "strumenti utilizzati" |
 | `errore` | `null` se il turno è riuscito; altrimenti `{"codice", "messaggio"}` con `risposta` vuota |
+| `allegato` | sempre presente. `null` in tutte le risposte tranne quelle con un **piano alimentare**, dove vale `{"nome": "piano-alimentare.pdf", "tipo": "application/pdf", "contenuto_base64": "..."}`. Vedi la sezione qui sotto |
 
 Codici di `errore` e stato HTTP di `POST /chat` (il `messaggio` è già in italiano e si può mostrare all'utente nella conversazione). Il **corpo ha sempre il formato qui sopra**, anche in caso di errore e anche per un JSON malformato:
 | Codice | HTTP | Quando |
@@ -125,12 +129,27 @@ Codici di `errore` e stato HTTP di `POST /chat` (il `messaggio` è già in itali
 
 Esempio di errore (HTTP 503):
 ```json
-{"risposta": "", "fonti": [], "strumenti": [],
+{"risposta": "", "fonti": [], "strumenti": [], "allegato": null,
  "errore": {"codice": "modello_non_raggiungibile",
             "messaggio": "Il modello linguistico non risponde. Verificare che LM Studio sia avviato e che il modello sia caricato, poi riprovare."}}
 ```
 
 Le richieste fuori ambito (es. meteo, diete per patologie) **non** sono errori: hanno `errore: null` e una `risposta` di rifiuto motivato.
+
+### Allegato: PDF del piano alimentare
+Quando l'utente chiede un piano alimentare e l'agente lo compone, la `risposta` contiene il **piano completo in Markdown** e `allegato` contiene **lo stesso piano in PDF**, impaginato per la stampa: copertina, consigli, pasti con le alternative, settimana tipo. In tutti gli altri casi (prodotti, linee guida, dati mancanti, rinvio al medico, rifiuti, errori) `allegato` è `null`.
+```json
+"allegato": {"nome": "piano-alimentare.pdf", "tipo": "application/pdf",
+             "contenuto_base64": "JVBERi0xLjMKMSAwIG9iago8PCAv..."}
+```
+- `contenuto_base64`: i byte del PDF in base64 standard. Un piano pesa in genere 8–15 KB (circa 11–20 KB in base64).
+- Se la creazione del PDF non riesce, l'agente risponde lo stesso con il piano in Markdown e `allegato: null` (nel log dell'agente resta un warning).
+- **Compatibilità**: il campo è nuovo. Un backend con modelli pydantic che ignorano i campi in più continua a funzionare e mostra solo il Markdown.
+- **Non va rimandato all'agente**: nella cronologia dei turni successivi si rimanda solo la `risposta` (formato di ingresso invariato).
+
+Indicazioni per l'Applicazione (le scelte restano del proprietario di `app/`):
+- salvare il PDF **fuori dal JSON del messaggio**, ad esempio in una colonna `bytea` della tabella dei messaggi (aggiunta con `ALTER TABLE … ADD COLUMN IF NOT EXISTS`) o in una tabella a parte; così resta disponibile dopo il riavvio (Spec §5.2);
+- nel frontend, sotto la risposta con il piano, un pulsante di download (in Streamlit `st.download_button` con i byte decodificati, `mime="application/pdf"` e il `nome` ricevuto).
 
 ### Stato del servizio: `GET /health`
 Risponde **sempre HTTP 200** (il processo è vivo); `stato` vale `ok` solo se strumenti, modello e catalogo sono tutti disponibili, altrimenti `degradato`. Non genera testo con il modello. Utile al backend per mostrare un avviso prima di inviare messaggi.

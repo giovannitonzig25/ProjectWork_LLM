@@ -44,8 +44,9 @@ def latino(testo: str) -> str:
 
 
 def testo_semplice(markdown: str) -> str:
-    """Introduzione del modello senza sintassi Markdown: niente titoli, grassetti, corsivi."""
-    righe = [r for r in markdown.strip().splitlines()
+    """Testo del modello senza sintassi Markdown: niente titoli, citazioni a blocco,
+    grassetti, corsivi."""
+    righe = [re.sub(r"^\s*>\s?", "", r) for r in markdown.strip().splitlines()
              if not r.lstrip().startswith("#") and r.strip() != "---"]
     testo = "\n".join(righe).strip()
     testo = re.sub(r"\*\*(.+?)\*\*", r"\1", testo)
@@ -247,8 +248,10 @@ def _settimana(pdf: _Documento, settimana: dict):
         pdf.testo(nota, dimensione=10, colore=GRIGIO)
 
 
-def crea_pdf(bozza: dict, introduzione: str, data: date, comprimi: bool = True) -> bytes:
-    """PDF del piano dalla bozza e dall'introduzione del modello. A parità di argomenti i
+def crea_pdf(bozza: dict, introduzione: str, data: date, note: str = "",
+             comprimi: bool = True) -> bytes:
+    """PDF del piano dalla bozza e dall'introduzione del modello. `note` sono le note dei
+    controlli finali (citazioni, valori) aggiunte anche in chat. A parità di argomenti i
     byte sono identici (data di creazione fissata); `comprimi=False` serve ai test."""
     pdf = _Documento(data)
     pdf.set_compression(comprimi)
@@ -263,5 +266,8 @@ def crea_pdf(bozza: dict, introduzione: str, data: date, comprimi: bool = True) 
     if bozza["piano"]["settimana_tipo"]:
         _settimana(pdf, bozza["piano"]["settimana_tipo"])
     pdf.ln(6)
+    if note.strip():
+        pdf.testo(testo_semplice(note), dimensione=10, colore=(120, 70, 0))
+        pdf.ln(2)
     pdf.testo(testo_semplice(AVVERTENZA_SCHEDA), dimensione=9, stile="I", colore=GRIGIO)
     return bytes(pdf.output())

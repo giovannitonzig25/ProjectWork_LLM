@@ -7,17 +7,20 @@ START ─seguito della richiesta dei dati della scheda→ estrai_profilo
        │               └─nessuno strumento→ controllo_finale → END
        └─scheda→ estrai_profilo ─dati mancanti / rinvio→ risposta_fissa → END
                       └→ componi_scheda ─escluso / non disponibile→ risposta_fissa → END
-                              └→ redigi → controllo_finale → END
+                              └→ redigi → controllo_finale → allega_pdf → END
 
 Nel ramo scheda gli strumenti li chiama il codice in ordine fisso (grafo/scheda.py); il
 modello estrae solo il profilo e scrive l'introduzione dal riepilogo del piano, mentre il
 piano a scelta libera (pasti, alternative, settimana tipo, consigli) lo scrive il codice (D27).
+Dopo il controllo finale, solo nel ramo scheda, allega_pdf crea il PDF dello stesso piano.
 Modello e strumenti si passano a crea_grafo: nei test sono oggetti finti.
 """
 
+import base64
 import json
 import logging
 import time
+from datetime import date
 from typing import Annotated, Literal, TypedDict
 
 import openai
@@ -29,10 +32,10 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 from pydantic import BaseModel, Field
 
-from grafo import citazioni, scheda, valori
+from grafo import citazioni, piano_pdf, scheda, valori
 from grafo.configurazione import Configurazione
 from grafo.prompt import (
-    AVVERTENZA_SCHEDA, RISPOSTA_LIMITE, RISPOSTA_RIFIUTO, RISPOSTA_RINVIO_SCHEDA,
+    AVVERTENZA_SCHEDA, RINVIO_MEDICO, RISPOSTA_LIMITE, RISPOSTA_RIFIUTO, RISPOSTA_RINVIO_SCHEDA,
     RISPOSTA_SCHEDA_NON_DISPONIBILE, SYSTEM_PROMPT_AGENTE, SYSTEM_PROMPT_PROFILO,
     SYSTEM_PROMPT_ROUTER, SYSTEM_PROMPT_SCHEDA,
 )
@@ -69,6 +72,8 @@ class Stato(TypedDict, total=False):
     testo_fisso: str
     bozza: dict
     introduzione: str   # testo del modello, senza titolo: serve anche al PDF (D27)
+    note: str           # note dei controlli finali aggiunte in fondo: vanno anche nel PDF
+    allegato: dict | None  # PDF del piano {nome, tipo, contenuto_base64} (contratto 2)
 
 
 def stato_iniziale(messaggi: list[AnyMessage]) -> Stato:
@@ -236,9 +241,32 @@ def crea_grafo(modello, strumenti: list, config: Configurazione, modello_router=
         log.info("valori verificati=%d sconosciuti=%s", controllo_valori["verificati"],
                  json.dumps(controllo_valori["sconosciuti"], ensure_ascii=False))
         risposta = controllo_valori["risposta"]
+        aggiornamento = {"fonti": esito["fonti"]}
         if stato.get("bozza") is not None:  # ramo scheda: avvertenza fissa aggiunta dal codice
+            # i due controlli aggiungono le loro note in fondo al testo: le stesse vanno nel PDF
+            aggiornamento["note"] = risposta[len(testo):]
             risposta += AVVERTENZA_SCHEDA
-        return {"risposta": risposta, "fonti": esito["fonti"]}
+        return {"risposta": risposta, **aggiornamento}
+
+    def dopo_controllo(stato: Stato) -> Literal["allega_pdf", "__end__"]:
+        return "allega_pdf" if stato.get("bozza") is not None else END
+
+    async def allega_pdf(stato: Stato) -> dict:
+        """PDF dello stesso piano della chat (D27). Se non riesce, il piano resta in chat e
+        l'allegato è nullo: il turno non fallisce per il PDF."""
+        inizio = time.perf_counter()
+        try:
+            contenuto = piano_pdf.crea_pdf(stato["bozza"], stato.get("introduzione", ""),
+                                           date.today(), note=stato.get("note", ""))
+        except Exception as errore:
+            log.warning("pdf non creato (%s: %s): il piano resta solo in chat",
+                        type(errore).__name__, str(errore)[:200])
+            return {"allegato": None}
+        # nel log solo nome e dimensione, mai il contenuto (design 9)
+        log.info("pdf creato nome=%s byte=%d durata_ms=%d", piano_pdf.NOME_FILE, len(contenuto),
+                 round((time.perf_counter() - inizio) * 1000))
+        return {"allegato": {"nome": piano_pdf.NOME_FILE, "tipo": "application/pdf",
+                             "contenuto_base64": base64.b64encode(contenuto).decode("ascii")}}
 
     # --- ramo scheda (D25) ---------------------------------------------------------------
 
@@ -260,7 +288,8 @@ def crea_grafo(modello, strumenti: list, config: Configurazione, modello_router=
                  json.dumps(profilo.model_dump(), ensure_ascii=False), esito["esito"],
                  round((time.perf_counter() - inizio) * 1000))
         if esito["esito"] == "rinvio":
-            return {"testo_fisso": RISPOSTA_RINVIO_SCHEDA.format(motivo=esito["motivo"])}
+            return {"testo_fisso": RISPOSTA_RINVIO_SCHEDA.format(
+                motivo=f"{esito['motivo']} {RINVIO_MEDICO}")}
         if esito["esito"] == "chiedi":
             return {"testo_fisso": esito["testo"]}
         return {"profilo": profilo.model_dump(), "esito_profilo": esito}
@@ -349,6 +378,7 @@ def crea_grafo(modello, strumenti: list, config: Configurazione, modello_router=
     grafo.add_node("risposta_fissa", risposta_fissa)
     grafo.add_node("componi_scheda", componi_scheda)
     grafo.add_node("redigi", redigi)
+    grafo.add_node("allega_pdf", allega_pdf)
 
     grafo.add_conditional_edges(START, ingresso, ["router", "estrai_profilo"])
     grafo.add_conditional_edges("router", dopo_router, ["rifiuto", "modello", "estrai_profilo"])
@@ -362,5 +392,6 @@ def crea_grafo(modello, strumenti: list, config: Configurazione, modello_router=
     grafo.add_conditional_edges("modello", dopo_modello, ["strumenti", "limite", "controllo_finale"])
     grafo.add_edge("strumenti", "modello")
     grafo.add_edge("limite", "controllo_finale")
-    grafo.add_edge("controllo_finale", END)
+    grafo.add_conditional_edges("controllo_finale", dopo_controllo, ["allega_pdf", END])
+    grafo.add_edge("allega_pdf", END)
     return grafo.compile()

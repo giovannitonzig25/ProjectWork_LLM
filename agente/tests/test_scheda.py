@@ -239,6 +239,13 @@ def test_profilo_con_allenamento_e_massa_grassa():
             "massa_magra_kg"} <= set(campi)
 
 
+def test_livelli_di_attivita_spiegati_al_modello():
+    # prova manuale del 12/12: con «mi alleno in palestra» Gemma aveva scelto "sedentaria"
+    descrizione = scheda.ProfiloUtente.model_json_schema()["properties"]["attivita"]["description"]
+    assert all(livello in descrizione for livello in ("sedentaria", "moderata", "attiva"))
+    assert "chi si allena regolarmente non è sedentario" in descrizione.lower()
+
+
 def test_dati_in_due_turni(config):
     modello = ModelloFinto([AIMessage(TESTO_SCHEDA)], [EsitoRouterFinto("scheda")], [PROFILO])
     cronologia = [HumanMessage("Vorrei una scheda, ho 30 anni e sono maschio"),

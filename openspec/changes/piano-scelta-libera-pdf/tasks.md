@@ -17,13 +17,13 @@
 - [x] 3.2 Implementare la composizione: alternative di colazione, opzioni di spuntino e merenda, pasto principale, settimana tipo con il calendario a pasti, consigli. Togliere il codice del formato a 7 giorni (pasto per giorno, rotazione, sostituti, `COME_PESARE`) e i suoi test.
 - [x] 3.3 `markdown_piano`: una quantità per riga, intestazioni senza numeri, riga degli esclusi, composizione corporea accanto al fabbisogno, avvisi. Test di invariante del controllo dei valori su sei profili e lunghezza sotto i 6000 caratteri.
 - [x] 3.4 `riepilogo`, `redigi` e `SYSTEM_PROMPT_SCHEDA` sul formato nuovo: il modello scrive solo l'introduzione in paragrafi semplici, che resta nello stato come `introduzione`.
-- [ ] 3.5 Prova manuale con Gemma (`grafo.prova`) su un piano senza esclusioni e su uno per chi si allena con BMI 30,7. Si legge la risposta completa: nessuna nota ⚠, numeri coerenti.
+- [x] 3.5 Prova manuale con Gemma (`grafo.prova`) su un piano senza esclusioni e su uno per chi si allena con BMI 30,7. Si legge la risposta completa: nessuna nota ⚠, numeri coerenti.
 
 ## 4. PDF e contratto 2
 
-- [ ] 4.1 Aggiungere `fpdf2` a `agente/requirements.txt` e installarlo nella venv.
-- [ ] 4.2 Test (prima del codice) per `grafo/piano_pdf.py`: inizio `%PDF-`, almeno tre pagine, meno di 300 KB, caratteri tipografici sostituiti senza errore, stesso testo a parità di data.
-- [ ] 4.3 Implementare `crea_pdf(bozza, introduzione, data)` con l'impaginazione del design: copertina, consigli evidenziati, pasti, settimana tipo, avvertenza, piè di pagina.
+- [x] 4.1 Aggiungere `fpdf2` a `agente/requirements.txt` e installarlo nella venv.
+- [x] 4.2 Test (prima del codice) per `grafo/piano_pdf.py`: inizio `%PDF-`, almeno tre pagine, meno di 300 KB, caratteri tipografici sostituiti senza errore, stesso testo a parità di data.
+- [x] 4.3 Implementare `crea_pdf(bozza, introduzione, data)` con l'impaginazione del design: copertina, consigli evidenziati, pasti, settimana tipo, avvertenza, piè di pagina.
 - [ ] 4.4 Grafo: campi `introduzione`, `note` e `allegato` nello `Stato`; nodo `allega_pdf` dopo `controllo_finale` con arco condizionale; errore del PDF → warning e `allegato` nullo. Test in `test_grafo` o `test_scheda` con il PDF che fallisce.
 - [ ] 4.5 `turno.py` (`_esegui`, `risultato_errore`) e `api/schemi.py` (`Allegato`, `RispostaChat.allegato`); aggiornare `test_turno.py` e `test_api.py` (allegato nullo negli altri turni, presente nel piano).
 - [ ] 4.6 `grafo/prova.py --pdf <file>` salva il PDF; prova manuale: aprire il PDF e confrontarlo con il piano di riferimento.

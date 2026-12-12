@@ -42,7 +42,10 @@ class ProfiloUtente(BaseModel):
     peso_kg: float | None = Field(None, description="Peso in kg")
     altezza_cm: float | None = Field(None, description="Altezza in cm (1,78 m = 178)")
     attivita: Literal["sedentaria", "moderata", "attiva"] | None = Field(
-        None, description="Livello di attività fisica dichiarato")
+        None, description="Livello di attività fisica complessivo dichiarato: sedentaria (nessuna "
+                          "attività fisica regolare), moderata (attività o allenamento alcune volte "
+                          "a settimana), attiva (allenamento intenso quasi tutti i giorni o lavoro "
+                          "fisico pesante). Chi si allena regolarmente non è sedentario")
     allergeni: list[str] = Field(
         default_factory=list,
         description="Allergie, intolleranze o alimenti che l'utente dice di non poter mangiare, "

@@ -115,7 +115,7 @@ RISPOSTA_SCHEDA_NON_DISPONIBILE = """Il piano alimentare non è disponibile in q
 """
 
 AVVERTENZA_SCHEDA = (
-    "\n\n---\n*Piano settimanale indicativo per un adulto sano, calcolato per il mantenimento "
+    "\n\n---\n*Piano alimentare indicativo per un adulto sano, calcolato per il mantenimento "
     "del peso: non sostituisce il parere di un medico o di un dietista. I dati dei prodotti "
     "vengono da Open Food Facts: verifica sempre le etichette.*"
 )

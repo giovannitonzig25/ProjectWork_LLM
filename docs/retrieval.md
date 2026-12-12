@@ -126,3 +126,93 @@ Cinque chunk estratti a caso (`random.seed(2026)`) da `chunk.jsonl`: per ognuno 
 | `d11-s12-c6` | 8. Gli integratori alimentari | 196 (197) | trovato | trovata |
 
 L'unico dubbio era `d7-s10-c4` («Nei piccoli è bene… alterare il meno possibile il sapore»), che parla di bambini come il riquadro «IL SALE NELLE PAPPE». La frase sta però a y=407 di pagina fisica 108, prima del titolo del riquadro (y=583): l'attribuzione alla sezione 8 è corretta.
+
+## 4. Indicizzazione reale, idempotenza e persistenza (12/12/2026)
+
+Ambiente:
+- Qdrant `v1.20.3`, avviato con il servizio `qdrant` del compose di `feature/app` (§1), volume `projectwork_llm_qdrant_dati`;
+- LM Studio con `text-embedding-nomic-embed-text-v1.5`;
+- configurazione base.
+
+| Prova | Comando | Risultato |
+|---|---|---|
+| Prima ingestion | `python -m rag.ingestion` | collezione `linee_guida_crea` **creata**, dimensione **768**, distanza coseno; punti: prima 0, scritti 811, obsoleti rimossi 0, **dopo 811**. Durata 14 min 23 s, quasi tutta per gli embedding con il modello appena caricato |
+| Seconda ingestion | stesso comando | collezione **esistente**; punti: prima 811, scritti 811 (upsert), obsoleti rimossi 0, **dopo 811**. Durata 1 min 59 s |
+| Duplicati | lettura completa dei punti | 811 punti, 811 ID citabili, 811 UUID e 811 testi tutti distinti; una sola `impronta` (`7d79d26127168522`) |
+| Collezione | `GET /collections/linee_guida_crea` | vettori 768 / Cosine; metadati `modello_embedding`, `dimensione`, `prefisso_documento`, `prefisso_domanda`, `documento_id`, `versione_documento`; indice `direttiva` di tipo `integer` |
+| Persistenza | `docker compose … down`, poi `up -d qdrant` | container rimosso e ricreato, volume conservato: ancora **811 punti**; la ricerca «Quanto sale al giorno?» (direttiva 7, k=3) restituisce **gli stessi ID e punteggi** di prima del riavvio |
+
+Comportamenti verificati con i test (Qdrant in memoria ed embedder finto, `tests/test_indice.py`):
+- un cambio di chunking lascia solo i nuovi punti;
+- un errore di embedding lascia la collezione com'era;
+- un modello diverso è rifiutato prima di calcolare gli embedding;
+- `--ricrea` ricrea la collezione solo quando è chiesto esplicitamente.
+
+L'impronta comprende PDF, versione del parser, `esclusioni.json` e parametri di chunking.
+
+## 5. Ricerca da terminale (12/12/2026)
+
+**Senza filtro**, `python -m rag.ricerca "Quanto sale al giorno?" --k 5`: tutti e 5 i passaggi vengono dalla direttiva 7.
+- `d7-s2-c1` (0.731, «1. Abbiamo bisogno del sale?», p. 101)
+- `d7-s6-c1` (0.709, «5. Meno sale ma iodato», p. 105)
+- `d7-s14-c1` (0.706, «FALSE CREDENZE SUL SALE», p. 109)
+- `d7-s2-c2` (0.696, p. 101: contiene «inferiore a 5g al giorno»)
+- `d7-s5-c3` (0.696, p. 105)
+
+**Con filtro**, `--direttiva 7 --k 50 --json`: `esito` uguale a `ok`, 10 passaggi tutti della direttiva 7, `nota` «k ridotto da 50 a 10, il massimo consentito.», tutti i campi del contratto 1. Il log è una sola riga per chiamata:
+
+```
+rag.ricerca strumento=cerca_linee_guida argomenti={"query": "Quanto sale al giorno?", "direttiva": "7", "k": "50"} esito=ok codice=- passaggi=10 durata_ms=3019
+```
+
+**Errori**, tutti con messaggio senza traceback e codice di uscita 1:
+
+| Caso | Messaggio |
+|---|---|
+| `--direttiva 14` | «Direttiva '14' inesistente. Valori validi (numero = titolo): 1 = Controlla il peso…; …; 13 = Sostenibilità delle diete…» |
+| LM Studio non raggiungibile (`EMBEDDING_BASE_URL` errato) | «Il servizio di embedding non risponde (http://localhost:9/v1): verificare che LM Studio sia avviato con il modello text-embedding-nomic-embed-text-v1.5 caricato.» |
+| Qdrant fermo (`docker stop`) | «Qdrant non è raggiungibile (http://localhost:6333): verificare che il servizio sia avviato (docker compose up -d qdrant) e che QDRANT_URL sia corretto.» |
+| collezione assente | «La collezione non_esiste non esiste in Qdrant (http://localhost:6333): eseguire l'ingestion con 'python -m rag.ingestion' dalla cartella retrieval/.» |
+
+Una ricerca valida senza punti restituisce `esito` uguale a `nessun_risultato` con lista vuota, senza `codice`: è distinta da un errore tecnico ed è verificata nei test.
+
+## 6. Valutazione iniziale (12/12/2026)
+
+- **Domande**: `retrieval/valutazione/domande.json`, 8 con fonte attesa e 2 senza risposta.
+  - Le fonti attese sono state fissate leggendo il PDF, con il passaggio ritrovato alle pagine indicate, **prima** di qualsiasi ricerca sulla collezione.
+  - Le domande sono riformulate senza copiare le parole del testo.
+- **Comando**: `python -m rag.valutazione --k 5`, nessun filtro, nessuna soglia.
+- **Pertinenza**: un passaggio è pertinente se ha la direttiva attesa e le pagine si sovrappongono a quelle attese.
+- **Riproducibilità**: eseguita due volte (17:47 e 17:48), con JSONL identici (posizioni, ID e punteggi). Le tabelle sono in `retrieval/valutazione/risultati/`; le osservazioni sono nella seconda.
+
+**Fonte attesa trovata nei primi 5 in 5 casi su 8.**
+
+| Domanda | Fonte attesa | Posizione | Punteggio fonte | Punteggio migliore | Nei primi k | Primi risultati (id · p.) | Osservazioni |
+|---|---|---|---|---|---|---|---|
+| Qual è la quantità massima di sale che un adulto dovrebbe assumere in una giornata? | dir. 7, p. 101 | 5 | 0.740 | 0.756 | sì | d3-s4-c3 · 52, d7-s5-c3 · 105, d9-s5-c2 · 128 | la frase «inferiore a 5g» è in d7-s2-c2, che arriva 5ª; prima un passaggio sui cereali (d3) e sui consigli per ridurre il sale |
+| Quanta acqua bisognerebbe bere in un giorno? | dir. 4, p. 61 | 1 | 0.741 | 0.741 | sì | d4-s1-c1 · 61, d8-s9-c4 · 116, d4-s14-c1 · 70 | COME COMPORTARSI della direttiva 4 al 1° posto, con «1.5-2 litri… 6-8 bicchieri» |
+| Quante porzioni di frutta e verdura al giorno? | dir. 2, p. 46 | 1 | 0.801 | 0.801 | sì | d2-s7-c2 · 46, d13-s12-c2 · 229, d9-s4-c2 · 126 | trova esattamente il passaggio «almeno 5 porzioni… due di verdura e tre di frutta» |
+| Quanto vino o birra può bere al massimo una donna per restare a basso rischio? | dir. 8, p. 111 | assente | — | 0.689 | no | d8-s3-c7 · 113, d8-s7-c1 · 114, d9-s4-c4 · 127 | mancata: la domanda non usa «unità alcolica»; vincono passaggi della stessa direttiva sul calcolo delle U.A. (p. 113–114); COME COMPORTARSI (2-1-0) è 10ª senza filtro e fuori dai primi 5 anche filtrando |
+| Da quale misura del giro vita un uomo deve iniziare a preoccuparsi? | dir. 1, p. 26 | assente | — | 0.739 | no | d10-s28-c2 · 173, d11-s10-c11 · 194, d11-s2-c2 · 184 | mancata: «giro vita» contro «circonferenza vita» del testo; con filtro sulla direttiva 1 è 2ª (0.709) |
+| Che tetto fissa l'Organizzazione Mondiale della Sanità per gli zuccheri liberi? | dir. 6, p. 92 | assente | — | 0.734 | no | d10-s28-c2 · 173, d6-s4-c1 · 94, d3-s2-c1 · 51 | mancata: 7ª senza filtro; con filtro sulla direttiva 6 è 2ª (0.723). Ricorre d10-s28-c2 (anziani), che sale in testa anche ad altre domande |
+| Una donna incinta quante tazzine di caffè può prendere ogni giorno? | dir. 10, p. 149 | 1 | 0.773 | 0.773 | sì | d10-s4-c9 · 149, d10-s30-c2 · 176, d9-s8-c2 · 142 | 1° posto, passaggio con «non superare i 2 caffè al giorno durante la gravidanza» |
+| Ogni quanto dovrebbe mangiare legumi un bambino? | dir. 10, p. 164 | 1 | 0.788 | 0.788 | sì | d10-s17-c2 · 164, d10-s17-c1 · 164, d10-s11-c2 · 159 | 1° e 2° posto dalla COME COMPORTARSI dei bambini (p. 164) |
+| Qual è la ricetta del tiramisù? | nessuna (senza risposta nel corpus) | — | — | 0.717 | — | d13-s8-c4 · 227, d3-s10-c2 · 56, d9-s7-c3 · 141 | nessuna ricetta nel corpus, ma punteggio migliore 0.717, uguale a quello di domande con risposta: lo score da solo non basta |
+| Quanto costa in media un litro di olio extravergine d'oliva? | nessuna (senza risposta nel corpus) | — | — | 0.729 | — | d5-s4-c5 · 77, d9-s4-c7 · 127, d5-s4-c7 · 77 | nessun prezzo nel corpus, ma punteggio migliore 0.729 (passaggi sugli oli, p. 77): serve una soglia o un controllo dell'agente |
+
+### Prove con filtro e con k più ampio, sulle 3 domande mancate
+| Domanda | Senza filtro, k = 10 | Con filtro sulla direttiva attesa, k = 5 |
+|---|---|---|
+| alcol, donna (dir. 8, p. 111) | 10ª | fuori dai primi 5: vincono i passaggi sul calcolo delle unità alcoliche (p. 113–114, 0.689) |
+| giro vita, uomo (dir. 1, p. 26) | fuori dai primi 10 | **2ª** (`d1-s6-c1`, 0.709) |
+| zuccheri OMS (dir. 6, p. 92) | 7ª | **2ª** (`d6-s2-c4`, 0.723) |
+
+### Che cosa dicono i numeri
+- **Le domande scritte con le parole del testo vanno bene**: acqua, porzioni, caffè e legumi sono al 1° posto, con punteggi 0.74–0.80.
+- **Gli errori sono di vocabolario**: «giro vita» contro «circonferenza vita», «vino o birra» contro «unità alcolica». Il filtro per direttiva ne recupera due su tre. È un'indicazione per il change successivo: riscrivere la domanda e far scegliere la direttiva all'agente.
+- **Il punteggio non separa le domande senza risposta.**
+  - Tiramisù: 0.717; prezzo dell'olio: 0.729.
+  - Le prime fonti pertinenti delle domande con risposta stanno tra 0.740 e 0.801; i migliori punteggi delle domande mancate tra 0.689 e 0.739.
+  - Una soglia fissa a 0.6 lascerebbe passare tutto: lo score da solo non dice se il corpus contiene la risposta (Lez. 7). Le soglie andranno tarate su questa tabella nel change dedicato.
+- **La granularità per pagina è grossolana**: un passaggio è «pertinente» se sta sulla pagina giusta, anche se la frase della risposta è nel chunk vicino. Per esempio `d6-s2-c4` e `d6-s2-c3` stanno entrambi a p. 92, ma la frase sul 10% è nel secondo.
+- **Un chunk «tuttofare»**: `d10-s28-c2` («Gli anziani – COME COMPORTARSI», p. 173) arriva primo per domande diverse (girovita, zuccheri). È un elenco di raccomandazioni generiche su peso, zuccheri e sale, vicino a molte domande. Da osservare quando si aggiungerà il titolo della sezione al testo indicizzato.

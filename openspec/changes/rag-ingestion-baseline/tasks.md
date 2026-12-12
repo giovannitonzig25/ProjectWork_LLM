@@ -74,7 +74,7 @@
   - con `--ricrea` la collezione viene ricreata.
 - [x] 4.3 Completare `python -m rag.ingestion` (analisi → embedding → indice) con messaggi chiari per LM Studio o Qdrant non raggiungibili e senza modifiche alla collezione in caso di errore di embedding. Aggiornare il README.
   Verifica: test del comando con embedder finto e Qdrant in memoria; test con embedder che fallisce (messaggio con URL e modello, codice di uscita diverso da zero).
-- [ ] 4.4 Prova reale: avviare Qdrant (D11) e LM Studio con il modello di embedding, poi:
+- [x] 4.4 Prova reale: avviare Qdrant (D11) e LM Studio con il modello di embedding, poi:
   - eseguire due ingestion e registrare il numero di punti dopo ciascuna;
   - controllare dalla dashboard o dalle API dimensione 768, distanza coseno, metadati e indice su `direttiva`;
   - riavviare il container e ricontrollare il conteggio.
@@ -91,9 +91,9 @@
   - ricerca filtrata con soli risultati della direttiva 7;
   - collezione assente, Qdrant non raggiungibile, embedding non raggiungibile, modello incompatibile, collezione vuota;
   - risultato serializzato in JSON con tutti i campi del contratto e ID citabili.
-- [ ] 5.2 Scrivere la CLI `python -m rag.ricerca "domanda" [--direttiva N] [--k K] [--json]`. Aggiornare il README.
+- [x] 5.2 Scrivere la CLI `python -m rag.ricerca "domanda" [--direttiva N] [--k K] [--json]`. Aggiornare il README.
   Verifica: test della funzione `main(argv)` con oggetti finti (output leggibile e JSON); prova reale con «Quanto sale al giorno?», `--direttiva 7 --k 3`, e con Qdrant fermo (messaggio senza traceback), registrata in `docs/retrieval.md`.
-- [ ] 5.3 Aggiornare il contratto 1 in `docs/contratti.md`, partendo dalla versione di `feature/agente` (server MCP separato in `retrieval/`):
+- [x] 5.3 Aggiornare il contratto 1 in `docs/contratti.md`, partendo dalla versione di `feature/agente` (server MCP separato in `retrieval/`):
   - parametri, risultato ed errori;
   - formato `d7-s3-c2`;
   - nota su `titolo_direttiva` per le fonti.
@@ -106,7 +106,7 @@
   Verifica: file con almeno 10 domande; per ognuna con risposta, il testo è stato ritrovato nel PDF alle pagine indicate.
 - [x] 6.2 Scrivere `python -m rag.valutazione --k 5`: pertinenza (direttiva uguale e pagine sovrapposte), tabella Markdown e JSONL in `valutazione/risultati/` con configurazione nel nome, riepilogo «trovata in X casi su N». Aggiornare il README.
   Verifica: test della pertinenza (sovrapposizione delle pagine, direttiva diversa) e della tabella con risultati finti.
-- [ ] 6.3 Eseguire la valutazione reale due volte e controllare che posizioni e punteggi coincidano. Scrivere le osservazioni nella tabella. Riportare in `docs/retrieval.md` la tabella, il confronto tra i punteggi delle domande con e senza risposta e i limiti emersi.
+- [x] 6.3 Eseguire la valutazione reale due volte e controllare che posizioni e punteggi coincidano. Scrivere le osservazioni nella tabella. Riportare in `docs/retrieval.md` la tabella, il confronto tra i punteggi delle domande con e senza risposta e i limiti emersi.
   Verifica: tabella versionata in `valutazione/risultati/` e sezione «Valutazione iniziale» in `docs/retrieval.md`.
 
 ## 7. Verifica d'insieme

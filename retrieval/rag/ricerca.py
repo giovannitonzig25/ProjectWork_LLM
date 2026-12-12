@@ -152,4 +152,6 @@ def main(argv: list[str] | None = None, **dipendenze) -> int:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s", stream=sys.stderr)
+    for rumoroso in ("httpx", "httpx2"):  # una sola riga di log per chiamata: quella della ricerca
+        logging.getLogger(rumoroso).setLevel(logging.WARNING)
     sys.exit(main())

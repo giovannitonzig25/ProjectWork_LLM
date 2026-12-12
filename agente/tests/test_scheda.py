@@ -23,9 +23,14 @@ from tests.finti import ALIMENTI_PROVA, EsitoRouterFinto, ModelloFinto, cerca_li
 
 @tool
 async def calcola_fabbisogno(peso_kg: float, altezza_cm: float, eta: int, sesso: str,
-                             attivita: str) -> dict:
+                             attivita: str, si_allena: bool | None = None,
+                             massa_grassa_percentuale: float | None = None,
+                             massa_grassa_kg: float | None = None,
+                             massa_magra_kg: float | None = None) -> dict:
     """Calcolo del fabbisogno (logica reale)."""
-    return strumenti_scheda.calcola_fabbisogno(peso_kg, altezza_cm, eta, sesso, attivita)
+    return strumenti_scheda.calcola_fabbisogno(peso_kg, altezza_cm, eta, sesso, attivita,
+                                               si_allena, massa_grassa_percentuale,
+                                               massa_grassa_kg, massa_magra_kg)
 
 
 @tool
@@ -203,7 +208,23 @@ def test_allergeni_non_ue_da_evitare():
 def test_richiesta_dati_invita_agli_alimenti_da_evitare():
     testo = scheda.testo_richiesta_dati(["eta"])
     assert testo.startswith(scheda.RICHIESTA_DATI_PREFISSO)
-    assert "alimenti che non puoi mangiare" in testo and "settimanale" in testo
+    assert "alimenti che non puoi mangiare" in testo and "settimana tipo" in testo
+
+
+def test_richiesta_dati_invita_alla_massa_grassa():
+    """Spec scheda-alimentare: invito facoltativo, non tra i dati obbligatori dell'elenco."""
+    testo = scheda.testo_richiesta_dati(["eta", "peso_kg"])
+    elenco = [r for r in testo.splitlines() if r.startswith("- ")]
+    assert "massa grassa" in testo and "ti alleni" in testo
+    assert not any("massa grassa" in r for r in elenco)
+
+
+def test_profilo_con_allenamento_e_massa_grassa():
+    profilo = scheda.ProfiloUtente(**dict(PROFILO, si_allena=True, massa_grassa_percentuale=14))
+    assert profilo.si_allena is True and profilo.massa_grassa_percentuale == 14
+    campi = scheda.ProfiloUtente.model_json_schema()["properties"]
+    assert {"si_allena", "massa_grassa_percentuale", "massa_grassa_kg",
+            "massa_magra_kg"} <= set(campi)
 
 
 def test_dati_in_due_turni(config):
@@ -223,6 +244,34 @@ def test_strumenti_chiamati_dal_codice(config):
     nomi = [s["nome"] for s in stato["strumenti_usati"]]
     assert nomi[0] == "calcola_fabbisogno"
     assert "cerca_alimento" in nomi and "cerca_prodotto" in nomi
+
+
+def test_composizione_corporea_passata_allo_strumento(config):
+    """Spec scheda-alimentare, scenario «Allenamento e massa grassa»."""
+    stato = _esegui(_scheda({"peso_kg": 95, "altezza_cm": 176, "si_allena": True,
+                             "massa_grassa_percentuale": 14}),
+                    config, [HumanMessage("Piano alimentare, mi alleno e ho il 14% di grasso")])
+    argomenti = stato["strumenti_usati"][0]["argomenti"]
+    assert argomenti["si_allena"] is True and argomenti["massa_grassa_percentuale"] == 14
+    assert "massa_grassa_kg" not in argomenti
+    bozza = _bozza(stato)
+    assert bozza["composizione"]["origine"] == "dichiarata"
+
+
+def test_composizione_stimata_con_avviso(config):
+    stato = _esegui(_scheda({"peso_kg": 95, "altezza_cm": 176, "si_allena": True}),
+                    config, [HumanMessage("Piano alimentare, mi alleno in palestra")])
+    bozza = _bozza(stato)
+    assert bozza["composizione"]["origine"] == "stimata"
+    assert any("bioimpedenza" in a for a in bozza["avvisi"])
+    assert "bioimpedenza" in stato["risposta"]
+
+
+def test_senza_allenamento_niente_composizione(config):
+    stato = _esegui(_scheda(), config, [HumanMessage("Piano alimentare")])
+    assert set(stato["strumenti_usati"][0]["argomenti"]) == {
+        "peso_kg", "altezza_cm", "eta", "sesso", "attivita"}
+    assert "composizione" not in _bozza(stato)
 
 
 def test_escluso_dal_calcolo(config):

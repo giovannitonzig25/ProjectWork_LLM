@@ -60,16 +60,34 @@ def calcola_fabbisogno(
     attivita: Annotated[
         str, Field(description="Livello di attività fisica: sedentaria, moderata oppure attiva."),
     ],
+    si_allena: Annotated[
+        bool | None,
+        Field(description="True se l'utente dice di allenarsi regolarmente (palestra, sport)."),
+    ] = None,
+    massa_grassa_percentuale: Annotated[
+        float | None, Field(description="Massa grassa dichiarata, in % del peso (circa).")
+    ] = None,
+    massa_grassa_kg: Annotated[
+        float | None, Field(description="Massa grassa dichiarata, in kg (circa).")
+    ] = None,
+    massa_magra_kg: Annotated[
+        float | None, Field(description="Massa magra dichiarata, in kg (circa).")
+    ] = None,
 ) -> dict:
     """Calcola, in modo deterministico, il fabbisogno giornaliero di un adulto sano per il
-    mantenimento del peso: BMI, dispendio a riposo (Mifflin-St Jeor), fabbisogno (livelli di
-    attività LARN), grammi di proteine, grassi e carboidrati e kcal di ogni pasto.
-    Campo `esito`: ok | escluso (età o BMI fuori dai limiti: rinviare al medico, nessun
-    fabbisogno) | errore (valore non valido, vedi `messaggio`).
+    mantenimento del peso: BMI, dispendio a riposo, fabbisogno (livelli di attività LARN),
+    grammi di proteine, grassi e carboidrati e kcal di ogni pasto.
+    Il dispendio a riposo usa Mifflin-St Jeor sul peso; con la massa grassa dichiarata (in %,
+    in kg o come massa magra), o stimata per chi si allena, usa Katch-McArdle sulla massa magra
+    e il campo `composizione` riporta percentuale, massa magra e origine (dichiarata | stimata).
+    Campo `esito`: ok | escluso (età, BMI o massa grassa fuori dai limiti: rinviare al medico,
+    nessun fabbisogno) | errore (valore non valido, vedi `messaggio`).
     """
     return _esegui("calcola_fabbisogno", strumenti.calcola_fabbisogno, {
         "peso_kg": peso_kg, "altezza_cm": altezza_cm, "eta": eta, "sesso": sesso,
-        "attivita": attivita,
+        "attivita": attivita, "si_allena": si_allena,
+        "massa_grassa_percentuale": massa_grassa_percentuale,
+        "massa_grassa_kg": massa_grassa_kg, "massa_magra_kg": massa_magra_kg,
     })
 
 

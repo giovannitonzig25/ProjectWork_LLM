@@ -22,11 +22,16 @@ MSG_PARAMETRI = "I parametri della scheda non sono disponibili (config/ripartizi
 
 
 def calcola_fabbisogno(peso_kg: float, altezza_cm: float, eta: int, sesso: str,
-                       attivita: str) -> dict:
+                       attivita: str, si_allena: bool | None = None,
+                       massa_grassa_percentuale: float | None = None,
+                       massa_grassa_kg: float | None = None,
+                       massa_magra_kg: float | None = None) -> dict:
     parametri = _parametri()
     if parametri is None:
         return {"esito": ERRORE, "messaggio": MSG_PARAMETRI}
-    return calcolo.calcola_fabbisogno(parametri, peso_kg, altezza_cm, eta, sesso, attivita)
+    return calcolo.calcola_fabbisogno(parametri, peso_kg, altezza_cm, eta, sesso, attivita,
+                                      si_allena, massa_grassa_percentuale, massa_grassa_kg,
+                                      massa_magra_kg)
 
 
 def cerca_alimento(nome: str | None = None, gruppo: str | None = None,

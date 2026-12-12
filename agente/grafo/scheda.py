@@ -51,6 +51,20 @@ class ProfiloUtente(BaseModel):
                           "ipertensione); null se non ne ha parlato")
     gravidanza_allattamento: bool | None = Field(
         None, description="true solo se l'utente ha detto di essere in gravidanza o allattamento")
+    si_allena: bool | None = Field(
+        None, description="true se l'utente dice di allenarsi regolarmente (palestra, sport); "
+                          "null se non ne ha parlato")
+    massa_grassa_percentuale: float | None = Field(
+        None, description="Massa grassa dichiarata in % del peso, all'incirca (ad es. da "
+                          "bioimpedenza o plicometria); null se non l'ha indicata")
+    massa_grassa_kg: float | None = Field(
+        None, description="Massa grassa dichiarata in kg, solo se l'utente la dà in kg")
+    massa_magra_kg: float | None = Field(
+        None, description="Massa magra dichiarata in kg, solo se l'utente la indica")
+
+
+# campi facoltativi del profilo passati a calcola_fabbisogno solo se presenti
+COMPOSIZIONE = ("si_allena", "massa_grassa_percentuale", "massa_grassa_kg", "massa_magra_kg")
 
 
 # --- controlli sul profilo --------------------------------------------------------------
@@ -59,8 +73,11 @@ def testo_richiesta_dati(mancanti: list[str]) -> str:
     elenco = "\n".join(f"- {OBBLIGATORI[c]};" for c in mancanti)
     return (f"{RICHIESTA_DATI_PREFISSO} ancora questi dati:\n{elenco}\n\n"
             "Se hai allergie, intolleranze o alimenti che non puoi mangiare, indicali pure: "
-            "li escluderò dal piano. Il piano è settimanale, pensato per adulti sani e per il "
-            "mantenimento del peso.")
+            "li escluderò dal piano.\n\n"
+            "Se ti alleni e conosci, anche all'incirca, la tua massa grassa (ad esempio da "
+            "bioimpedenza o plicometria), indicala: il calcolo sarà più preciso.\n\n"
+            "Il piano è a scelta libera, con una settimana tipo, pensato per adulti sani e per "
+            "il mantenimento del peso.")
 
 
 def controlla_profilo(profilo: ProfiloUtente) -> dict:
@@ -458,9 +475,11 @@ async def componi(profilo: ProfiloUtente, esito_profilo: dict, parametri: dict, 
                   ricerca: str | None) -> dict:
     """Esegue la procedura fissa. Esiti: escluso (rinvio), non_disponibile, ok con la bozza."""
     try:
-        fabbisogno = await chiama("calcola_fabbisogno", {
-            "peso_kg": profilo.peso_kg, "altezza_cm": profilo.altezza_cm, "eta": profilo.eta,
-            "sesso": profilo.sesso, "attivita": profilo.attivita})
+        argomenti = {"peso_kg": profilo.peso_kg, "altezza_cm": profilo.altezza_cm,
+                     "eta": profilo.eta, "sesso": profilo.sesso, "attivita": profilo.attivita}
+        argomenti |= {c: getattr(profilo, c) for c in COMPOSIZIONE
+                      if getattr(profilo, c) is not None}
+        fabbisogno = await chiama("calcola_fabbisogno", argomenti)
     except LimiteChiamate:
         return {"esito": "non_disponibile", "motivo": "limite di chiamate agli strumenti"}
     if fabbisogno.get("esito") == "escluso":
@@ -531,6 +550,7 @@ async def componi(profilo: ProfiloUtente, esito_profilo: dict, parametri: dict, 
         "alimenti_evitati": esito_profilo["evitare"],
         "bmi": fabbisogno["bmi"],
         "dispendio_a_riposo": fabbisogno["dispendio_a_riposo"],
+        **({"composizione": fabbisogno["composizione"]} if "composizione" in fabbisogno else {}),
         "fabbisogno": fabbisogno["fabbisogno"],
         "macronutrienti": fabbisogno["macronutrienti"],
         # la chiave energia_kcal fa abbinare «2000 kcal» al livello nel controllo dei valori

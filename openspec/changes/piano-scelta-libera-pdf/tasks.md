@@ -7,9 +7,9 @@
 
 ## 2. Composizione corporea (`mcp_scheda/`)
 
-- [ ] 2.1 Test in `tests/test_calcolo.py` (prima del codice): massa grassa dichiarata in %, in kg e come massa magra; default per uomini e donne con origine `stimata` e avviso; Katch-McArdle; soglia della massa grassa; BMI 30,9 con composizione dichiarata ammesso; tetto 35 con la stima; valori non plausibili; caso senza allenamento invariato.
-- [ ] 2.2 Implementare in `mcp_scheda/calcolo.py` e i parametri nuovi di `calcola_fabbisogno` in `mcp_scheda/server.py`, con la descrizione dello strumento aggiornata e il test in `test_server_scheda.py`.
-- [ ] 2.3 `ProfiloUtente`: nuovi campi (`si_allena`, massa grassa e magra) con le descrizioni; `testo_richiesta_dati` con la riga facoltativa; `componi` passa i campi allo strumento. Test in `test_scheda.py`.
+- [x] 2.1 Test in `tests/test_calcolo.py` (prima del codice): massa grassa dichiarata in %, in kg e come massa magra; default per uomini e donne con origine `stimata` e avviso; Katch-McArdle; soglia della massa grassa; BMI 30,9 con composizione dichiarata ammesso; tetto 35 con la stima; valori non plausibili; caso senza allenamento invariato.
+- [x] 2.2 Implementare in `mcp_scheda/calcolo.py` e i parametri nuovi di `calcola_fabbisogno` in `mcp_scheda/server.py`, con la descrizione dello strumento aggiornata e il test in `test_server_scheda.py`.
+- [x] 2.3 `ProfiloUtente`: nuovi campi (`si_allena`, massa grassa e magra) con le descrizioni; `testo_richiesta_dati` con la riga facoltativa; `componi` passa i campi allo strumento. Test in `test_scheda.py`.
 
 ## 3. Modello del piano e Markdown (`grafo/scheda.py`)
 

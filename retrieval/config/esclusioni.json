@@ -16,6 +16,22 @@
   "motivo": "una riga per voce con i valori in ordine: leggibile"
  },
  {
+  "pagina_pdf": 26,
+  "y0": 110,
+  "y1": 445,
+  "etichetta": "Figura 1.1",
+  "decisione": "escludi",
+  "motivo": "griglia numerica peso × statura: valori di IMC senza associazione con righe e colonne, classi separate dalle soglie"
+ },
+ {
+  "pagina_pdf": 27,
+  "y0": 175,
+  "y1": 360,
+  "etichetta": "Figura 1.2",
+  "decisione": "escludi",
+  "motivo": "grafico: etichette con caratteri raddoppiati (IIMMCC==…) e assi senza valori leggibili"
+ },
+ {
   "pagina_pdf": 28,
   "y0": 80,
   "y1": 366,

@@ -43,9 +43,9 @@
 
 ## 3. Chunking, metadati e analisi
 
-- [ ] 3.1 Scrivere `rag/chunking.py`, strategie `sezione` e `finestra` (D7).
+- [x] 3.1 Scrivere `rag/chunking.py`, strategie `sezione` e `finestra` (D7).
   Verifica: test con sezione breve (un chunk); sezione di 3000 caratteri (chunk ≤ 1200 che finiscono su un confine di frase, overlap ≤ 200 fatto di frasi intere); frase più lunga del massimo che resta intera; nessun chunk tra due direttive.
-- [ ] 3.2 Completare i metadati:
+- [x] 3.2 Completare i metadati:
   - ID citabile e UUIDv5 (D8);
   - pagine stampate e fisiche, iniziali e finali;
   - `posizione`;
@@ -53,7 +53,7 @@
   - `impronta` (D9).
 
   Verifica: test su un chunk a cavallo di pagina (102–103 stampate, 103–104 fisiche); ID conforme a `^d\d+-s\d+-c\d+$`; UUID uguali in due esecuzioni; impronta che cambia con la dimensione dei chunk.
-- [ ] 3.3 Scrivere `python -m rag.ingestion --solo-analisi`: scrive `dati/chunk.jsonl` e stampa il riepilogo (pagine escluse, direttive, sezioni e chunk per direttiva, esclusioni, caratteri non comuni rimasti). Aggiornare il README con il comando.
+- [x] 3.3 Scrivere `python -m rag.ingestion --solo-analisi`: scrive `dati/chunk.jsonl` e stampa il riepilogo (pagine escluse, direttive, sezioni e chunk per direttiva, esclusioni, caratteri non comuni rimasti). Aggiornare il README con il comando.
   Verifica: eseguirlo sul PDF reale (13 direttive) e confrontare con il PDF 5 chunk scelti a caso (pagina, direttiva, sezione, inizio del testo). Esito in `docs/retrieval.md`.
 
 ## 4. Embedding e indicizzazione in Qdrant

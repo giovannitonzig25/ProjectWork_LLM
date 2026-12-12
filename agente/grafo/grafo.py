@@ -10,8 +10,8 @@ START ─seguito della richiesta dei dati della scheda→ estrai_profilo
                               └→ redigi → controllo_finale → END
 
 Nel ramo scheda gli strumenti li chiama il codice in ordine fisso (grafo/scheda.py); il
-modello estrae solo il profilo e scrive l'introduzione dal riepilogo del piano settimanale,
-mentre le tabelle dei sette giorni le scrive il codice (D26).
+modello estrae solo il profilo e scrive l'introduzione dal riepilogo del piano, mentre il
+piano a scelta libera (pasti, alternative, settimana tipo, consigli) lo scrive il codice (D27).
 Modello e strumenti si passano a crea_grafo: nei test sono oggetti finti.
 """
 
@@ -68,6 +68,7 @@ class Stato(TypedDict, total=False):
     esito_profilo: dict
     testo_fisso: str
     bozza: dict
+    introduzione: str   # testo del modello, senza titolo: serve anche al PDF (D27)
 
 
 def stato_iniziale(messaggi: list[AnyMessage]) -> Stato:
@@ -316,23 +317,26 @@ def crea_grafo(modello, strumenti: list, config: Configurazione, modello_router=
         if risultato["esito"] != "ok":
             return non_disponibile(risultato["motivo"], **registro)
         bozza = risultato["bozza"]
-        log.info("scheda composta giorni=%d chiamate=%d incompleta=%s", len(bozza["giorni"]),
-                 conteggio["chiamate"], bozza["incompleta"])
+        log.info("scheda composta pasti=%d chiamate=%d incompleta=%s",
+                 len(bozza["piano"]["pasti"]), conteggio["chiamate"], bozza["incompleta"])
         # la bozza resta nello stato come riferimento per il controllo dei valori (D23)
         messaggio = ToolMessage(content=scheda.bozza_json(bozza), tool_call_id="bozza_scheda",
                                 name="bozza_scheda")
         return {"messages": [messaggio], "bozza": bozza, **registro}
 
     async def redigi(stato: Stato) -> dict:
-        """Il modello scrive l'introduzione dal riepilogo; le tabelle dei sette giorni le
-        scrive il codice (D26): 35 pasti non entrano nel contesto né nel tempo del modello."""
+        """Il modello scrive l'introduzione dal riepilogo; titolo, pasti, settimana tipo e
+        consigli li scrive il codice (D26, D27): gli alimenti non entrano nel contesto del
+        modello."""
         inizio = time.perf_counter()
         riepilogo = json.dumps(scheda.riepilogo(stato["bozza"]), ensure_ascii=False)
         risposta = await modello.ainvoke([SystemMessage(SYSTEM_PROMPT_SCHEDA),
                                           HumanMessage(riepilogo)])
         log.info("scheda redatta durata_ms=%d", round((time.perf_counter() - inizio) * 1000))
-        testo = _testo(risposta.content).rstrip() + "\n\n" + scheda.tabelle_markdown(stato["bozza"])
-        return {"messages": [AIMessage(testo)]}
+        introduzione = scheda.introduzione_pulita(_testo(risposta.content))
+        testo = "\n\n".join([scheda.TITOLO_PIANO, introduzione,
+                              scheda.markdown_piano(stato["bozza"])])
+        return {"messages": [AIMessage(testo)], "introduzione": introduzione}
 
     grafo = StateGraph(Stato)
     grafo.add_node("router", router)

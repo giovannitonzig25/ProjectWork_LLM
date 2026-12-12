@@ -56,7 +56,9 @@ async def verifica_allergeni(codice_a_barre: str, allergeni: list[str]) -> dict:
 STRUMENTI = [cerca_prodotto, verifica_allergeni, calcola_fabbisogno, cerca_alimento]
 PROFILO = {"eta": 30, "sesso": "m", "peso_kg": 75, "altezza_cm": 178, "attivita": "moderata",
            "allergeni": [], "patologie_o_condizioni": None, "gravidanza_allattamento": None}
-TESTO_SCHEDA = "## La tua scheda\nUna giornata equilibrata."
+TESTO_SCHEDA = "Una giornata equilibrata, con il tuo fabbisogno."
+# inizio della risposta del ramo: titolo del codice + introduzione del modello
+INIZIO_SCHEDA = scheda.TITOLO_PIANO + "\n\n" + TESTO_SCHEDA
 
 
 @pytest.fixture
@@ -93,10 +95,20 @@ def _bozza(stato) -> dict:
     return json.loads(messaggio.content)
 
 
-def _alimenti(bozza):
-    """Tutti gli alimenti dei sette giorni."""
-    return [a for giorno in bozza["giorni"] for pasto in giorno["pasti"].values()
-            for a in pasto["alimenti"]]
+def _righe(bozza):
+    """Tutte le righe con una quantità del piano a scelta libera."""
+    for pasto in bozza["piano"]["pasti"]:
+        for alternativa in pasto.get("alternative", []):
+            yield from alternativa["righe"]
+        yield from pasto.get("opzioni", [])
+        yield from pasto.get("carboidrati", [])
+        for proteina in pasto.get("proteine", []):
+            yield from proteina["righe"]
+        yield from pasto.get("condimento", [])
+
+
+def _nomi(bozza) -> list[str]:
+    return [n for riga in _righe(bozza) for n in riga["nomi"]]
 
 
 def _tabella_con_fagioli(tmp_path, monkeypatch):
@@ -119,7 +131,7 @@ def test_router_scheda_va_al_ramo(config, caplog):
     # una sola chiamata al modello: la redazione, non il nodo del ciclo dell'assistente
     [chiamata] = modello.chiamate_modello
     assert chiamata[0].content == SYSTEM_PROMPT_SCHEDA
-    assert stato["risposta"].startswith(TESTO_SCHEDA)
+    assert stato["risposta"].startswith(INIZIO_SCHEDA)
 
 
 def test_ambito_contiene_scheda_e_patologie(config):
@@ -146,7 +158,7 @@ def test_seguito_della_richiesta_dei_dati(config, caplog):
         stato = _esegui(modello, config, cronologia)
     assert modello.chiamate_router == []
     assert "router categoria=scheda" in caplog.text and "seguito" in caplog.text
-    assert stato["risposta"].startswith(TESTO_SCHEDA)
+    assert stato["risposta"].startswith(INIZIO_SCHEDA)
 
 
 def test_conversazione_normale_passa_dal_router(config):
@@ -280,11 +292,12 @@ def test_escluso_dal_calcolo(config):
     assert [s["nome"] for s in stato["strumenti_usati"]] == ["calcola_fabbisogno"]
 
 
-def test_sette_giorni(config, parametri):
+def test_piano_a_scelta_libera(config, parametri):
     bozza = _bozza(_esegui(_scheda(), config, [HumanMessage("Piano alimentare")]))
-    assert [g["giorno"] for g in bozza["giorni"]] == parametri["settimana"]["giorni"]
-    for giorno in bozza["giorni"]:
-        assert list(giorno["pasti"]) == list(parametri["pasti"])
+    assert [p["nome"] for p in bozza["piano"]["pasti"]] == ["colazione", "spuntino",
+                                                            "pranzo e cena", "merenda"]
+    assert [g["giorno"] for g in bozza["piano"]["settimana_tipo"]["giorni"]] == \
+        parametri["settimana"]["giorni"]
 
 
 def test_porzioni_calcolate(config, parametri):
@@ -292,41 +305,37 @@ def test_porzioni_calcolate(config, parametri):
     bozza = _bozza(stato)
     kcal_100g = {a["nome"]: a["valori_100g"]["energia_kcal"] for a in ALIMENTI_PROVA}
     kcal_100g.update({"Cereali croccanti": 380, "Fiocchi d'avena": 370, "Yogurt greco bianco": 95})
-    for giorno in bozza["giorni"]:
-        for pasto in giorno["pasti"].values():
-            for alimento in pasto["alimenti"]:
-                assert alimento["energia_kcal"] == round(alimento["grammi"]
-                                                         * kcal_100g[alimento["nome"]] / 100)
-            assert pasto["totale"]["energia_kcal"] == sum(a["energia_kcal"]
-                                                          for a in pasto["alimenti"])
-        assert giorno["totale"]["energia_kcal"] == sum(
-            p["totale"]["energia_kcal"] for p in giorno["pasti"].values())
-    # senza allergeni dichiarati non si verifica nulla: i prodotti del catalogo ruotano
-    nomi = [a["nome"] for a in _alimenti(bozza)]
-    assert "Cereali croccanti" in nomi and "Fiocchi d'avena" in nomi
-    assert "Pasta di prova" in nomi and "Pane di prova" in nomi
+    for riga in _righe(bozza):
+        if "energia_kcal" in riga:
+            [nome] = riga["nomi"]
+            assert riga["energia_kcal"] == round(riga["grammi"] * kcal_100g[nome] / 100)
+    # senza allergeni dichiarati non si verifica nulla
+    nomi = _nomi(bozza)
+    assert "Cereali croccanti" in nomi and "Yogurt greco bianco" in nomi
+    assert "Pasta di prova" in nomi and "Riso di prova" in nomi
     assert not any(s["nome"] == "verifica_allergeni" for s in stato["strumenti_usati"])
 
 
-def test_porzione_limitata(config, parametri, monkeypatch, tmp_path):
-    parametri["composizione"]["pranzo"][0]["max_g"] = 20
-    parametri["composizione"]["pranzo"][0].pop("max_porzioni", None)
+def test_carboidrati_oltre_il_massimo(config, parametri, monkeypatch, tmp_path):
+    """Nessun carboidrato entro le porzioni massime: il pasto principale resta senza
+    carboidrati e un avviso lo dice; il piano viene comunque redatto."""
+    parametri["piano"]["principale"]["carboidrati"]["max_porzioni"] = 0.1
     percorso = tmp_path / "limitata.json"
     percorso.write_text(json.dumps(parametri), encoding="utf-8")
     monkeypatch.setenv("RIPARTIZIONE_PATH", str(percorso))
     stato = _esegui(_scheda(), configurazione.carica(), [HumanMessage("Scheda alimentare")])
-    for giorno in _bozza(stato)["giorni"]:
-        pranzo = giorno["pasti"]["pranzo"]
-        assert pranzo["alimenti"][0]["grammi"] == 20
-        assert pranzo["totale"]["energia_kcal"] < pranzo["obiettivo"]["energia_kcal"]
-    assert stato["risposta"].startswith(TESTO_SCHEDA)
+    bozza = _bozza(stato)
+    [principale] = [p for p in bozza["piano"]["pasti"] if p["tipo"] == "principale"]
+    assert principale["carboidrati"] == []
+    assert any("carboidrati" in a for a in bozza["avvisi"])
+    assert stato["risposta"].startswith(INIZIO_SCHEDA)
 
 
 def test_allergia_al_latte_in_tutta_la_scheda(config):
     stato = _esegui(_scheda({"allergeni": ["latte"]}), config, [HumanMessage("Scheda, no latte")])
     bozza = _bozza(stato)
     con_latte = {a["nome"] for a in ALIMENTI_PROVA if "latte" in a["allergeni"]}
-    nomi = [a["nome"] for a in _alimenti(bozza)]
+    nomi = _nomi(bozza)
     assert not con_latte & set(nomi)
     assert "Yogurt greco bianco" not in nomi  # prodotto del catalogo con latte
     assert "Cereali croccanti" not in nomi  # allergeni non verificabili: mai considerati assenti
@@ -343,9 +352,9 @@ def test_allergia_ai_fagioli(config, tmp_path, monkeypatch):
     stato = _esegui(_scheda({"allergeni": ["fagioli"]}), config,
                     [HumanMessage("Piano alimentare, sono allergico ai fagioli")])
     bozza = _bozza(stato)
-    nomi = [a["nome"] for a in _alimenti(bozza)]
+    nomi = _nomi(bozza)
     assert "Fagioli di prova" not in nomi and "Ceci di prova" in nomi
-    assert not any(a.get("fonte") == "catalogo" for a in _alimenti(bozza))
+    assert not any(r.get("codice_a_barre") for r in _righe(bozza))
     assert not any(s["nome"] in ("cerca_prodotto", "verifica_allergeni")
                    for s in stato["strumenti_usati"])
     assert any("catalogo" in a and "fagioli" in a for a in bozza["avvisi"])
@@ -363,7 +372,7 @@ def test_allergia_dichiarata_in_un_turno_precedente(config, tmp_path, monkeypatc
     stato = _esegui(modello, config, cronologia)
     [ricevuti] = modello.chiamate_profilo
     assert cronologia[0].content in [m.content for m in ricevuti]
-    assert "Fagioli di prova" not in [a["nome"] for a in _alimenti(_bozza(stato))]
+    assert "Fagioli di prova" not in _nomi(_bozza(stato))
     assert "**Esclusi dal piano:** fagioli" in stato["risposta"]
 
 
@@ -372,20 +381,12 @@ def test_tipo_proteico_escluso_per_allergia(config):
     Tabella 9.1, quindi le volte del pesce non trovano posto e c'è un avviso."""
     bozza = _bozza(_esegui(_scheda({"allergeni": ["pesce"]}), config,
                            [HumanMessage("Piano alimentare, niente pesce")]))
-    assert not [a for a in _alimenti(bozza) if a.get("gruppo") == "pesce"]
+    assert "Merluzzo di prova" not in _nomi(bozza)
     pesce = next(f for f in bozza["frequenze_settimanali"]["tipi"] if f["tipo"] == "Pesce")
     assert pesce["volte"] == 0
     [avviso] = [a for a in bozza["avvisi"] if a.startswith("Fonti proteiche assenti")]
     assert "pesce" in avviso and "compatibile con le tue esclusioni" in avviso
     assert "non sono state sostituite" in avviso
-
-
-def test_giorni_diversi(config):
-    """Il primo piatto del pranzo (pasta o riso) cambia da un giorno al successivo."""
-    bozza = _bozza(_esegui(_scheda(), config, [HumanMessage("Piano alimentare")]))
-    primi = [g["pasti"]["pranzo"]["alimenti"][0]["nome"] for g in bozza["giorni"]]
-    assert all(a != b for a, b in zip(primi, primi[1:]))
-    assert set(primi) == {"Pasta di prova", "Riso di prova"}
 
 
 def test_stesso_profilo_stesso_piano(config):
@@ -396,19 +397,19 @@ def test_stesso_profilo_stesso_piano(config):
 
 def test_fonti_proteiche_secondo_il_calendario(config, parametri):
     """Il profilo di prova (2748 kcal) usa la colonna 2500; carne rossa e pesce conservato non
-    sono nella tabella di prova. Le porzioni nei 14 pasti principali sono quelle assegnate."""
+    sono nella tabella di prova. Nella settimana tipo ogni tipo compare nei pasti assegnati:
+    le porzioni per i tipi a una porzione, la metà per eccesso (al massimo 2) per le uova."""
     bozza = _bozza(_esegui(_scheda(), config, [HumanMessage("Piano alimentare")]))
     frequenze = bozza["frequenze_settimanali"]
     assert frequenze["livello"]["energia_kcal"] == 2500
     assert "Tabella 9.1" in frequenze["fonte"]
-    gruppo_tipo = {"Legumi": "legumi", "Formaggi": "latticini", "Uova": "uova",
-                   "Pesce": "pesce", "Carne bianca": "carne"}
-    principali = [g["pasti"][p] for g in bozza["giorni"] for p in ("pranzo", "cena")]
+    conteggi = {}
+    for giorno in bozza["piano"]["settimana_tipo"]["giorni"]:
+        for etichetta in giorno["pranzo"] + giorno["cena"]:
+            conteggi[etichetta] = conteggi.get(etichetta, 0) + 1
     for f in frequenze["tipi"]:
-        if f["tipo"] in gruppo_tipo:
-            presenti = sum(1 for pasto in principali for a in pasto["alimenti"]
-                           if a.get("gruppo") == gruppo_tipo[f["tipo"]])
-            assert presenti == f["volte"], f["tipo"]
+        attese = min(-(-f["volte"] // 2), 2) if f["tipo"] == "Uova" else f["volte"]
+        assert conteggi.get(f["tipo"], 0) == attese, f["tipo"]
 
 
 def test_chiamate_entro_il_massimo(config):
@@ -434,7 +435,7 @@ def test_limite_di_chiamate(config, monkeypatch):
     bozza = _bozza(stato)
     assert len(stato["strumenti_usati"]) == 3
     assert bozza["incompleta"] is True and any("incomplet" in a for a in bozza["avvisi"])
-    assert stato["risposta"].startswith(TESTO_SCHEDA)
+    assert stato["risposta"].startswith(INIZIO_SCHEDA)
 
 
 # --- calendario delle fonti proteiche (funzioni pure) --------------------------------------
@@ -570,56 +571,63 @@ def test_numeri_verificati(config, parametri, caplog):
     testo = f"Il tuo fabbisogno è di {_fabbisogno(parametri)} kcal al giorno."
     with caplog.at_level(logging.INFO, logger="agente"):
         stato = _esegui(_scheda(risposta=testo), config, [HumanMessage("Scheda alimentare")])
-    tabelle = scheda.tabelle_markdown(_bozza(stato))
-    assert stato["risposta"] == testo + "\n\n" + tabelle + AVVERTENZA_SCHEDA
+    piano = scheda.markdown_piano(_bozza(stato))
+    assert stato["risposta"].endswith(testo + "\n\n" + piano + AVVERTENZA_SCHEDA)
     riga = next(r for r in caplog.text.splitlines() if "valori verificati=" in r)
-    assert riga.endswith("sconosciuti=[]") and int(riga.split("verificati=")[1].split()[0]) > 100
+    assert riga.endswith("sconosciuti=[]") and int(riga.split("verificati=")[1].split()[0]) > 20
 
 
-def test_tabelle_dal_codice(config):
+def test_piano_dal_codice(config):
     modello = _scheda()
     stato = _esegui(modello, config, [HumanMessage("Piano alimentare")])
     risposta = stato["risposta"]
-    assert risposta.startswith(TESTO_SCHEDA + "\n\n**Esclusi dal piano:** nessuno")
-    for giorno in ("Lunedì", "Mercoledì", "Domenica"):
-        assert f"### {giorno} (totale " in risposta
-    assert "### Fonti proteiche nella settimana" in risposta and "Tabella 9.1" in risposta
-    # il modello riceve il riepilogo, senza i giorni
+    assert risposta.startswith(INIZIO_SCHEDA + "\n\n**Esclusi dal piano:** nessuno")
+    assert stato["introduzione"] == TESTO_SCHEDA
+    for parte in ("### Consigli generali", "### Colazione", "### Pranzo e cena",
+                  "### Settimana tipo", "Tabella 9.1"):
+        assert parte in risposta, parte
+    # il modello riceve il riepilogo, senza gli alimenti del piano
     [chiamata] = modello.chiamate_modello
     riepilogo = json.loads(chiamata[1].content)
-    assert "giorni" not in riepilogo and riepilogo["giorni_nel_piano"] == 7
+    assert "piano" not in riepilogo
+    assert [p["pasto"] for p in riepilogo["pasti_del_piano"]] == ["colazione", "spuntino",
+                                                                  "pranzo e cena", "merenda"]
 
 
-@pytest.mark.parametrize("voce,atteso", [
-    ({"nome": "Tonno in salamoia, sgocciolato", "stato": "sgocciolato"},
-     "Tonno in salamoia (sgocciolato)"),
-    ({"nome": "Pasta di semola", "stato": "crudo"}, "Pasta di semola (da crudo)"),
-    ({"nome": "Ceci secchi", "stato": "secco, crudo"}, "Ceci secchi (da secco)"),
-    ({"nome": "Banana", "stato": "parte edibile"}, "Banana (senza scarti)"),
-    ({"nome": "Pane bianco", "stato": "tal quale"}, "Pane bianco"),
-    ({"nome": "Manzo (girello)", "stato": "crudo"}, "Manzo (girello), da crudo"),
-    ({"nome": "Special Muesli", "marca": "The Jordans & Ryvita Company Limited - A Division of "
-      "ABF Grain Products Limited", "nutriscore": "a"},
-     "Special Muesli (The Jordans & Ryvita Company Limited), Nutri-Score A"),
+@pytest.mark.parametrize("riga,atteso", [
+    ({"grammi": 50, "nomi": ["Tonno in salamoia, sgocciolato"], "nota": "sgocciolato"},
+     "50 g tonno in salamoia (sgocciolato)"),
+    ({"grammi": 50, "nomi": ["Ceci secchi"], "nota": "da secco"}, "50 g ceci secchi"),
+    ({"grammi": 50, "nomi": ["Lenticchie"], "nota": "da secco"}, "50 g lenticchie (da secco)"),
+    ({"grammi": 100, "nomi": ["Manzo (girello)", "Lombo di maiale"]},
+     "100 g manzo (girello) o lombo di maiale"),
+    ({"grammi": 40, "nomi": ["Special Muesli"], "codice_a_barre": "5010477348678",
+      "marca": "The Jordans & Ryvita Company Limited - A Division of ABF Grain Products Limited",
+      "nutriscore": "a"},
+     "40 g Special Muesli (The Jordans & Ryvita Company Limited), Nutri-Score A"),
 ])
-def test_alimento_leggibile(voce, atteso):
-    assert scheda._alimento(voce) == atteso
+def test_riga_leggibile(riga, atteso):
+    assert scheda.testo_riga(riga) == atteso
 
 
-def test_come_pesare_nelle_tabelle(config):
+def test_titolo_del_modello_tolto(config):
+    """Il titolo lo scrive il codice: un titolo Markdown del modello non si ripete."""
+    stato = _esegui(_scheda(risposta="# Il tuo piano\n\nEcco il piano per te."), config,
+                    [HumanMessage("Piano alimentare")])
+    assert stato["introduzione"] == "Ecco il piano per te."
+    assert stato["risposta"].startswith(scheda.TITOLO_PIANO + "\n\nEcco il piano per te.")
+    assert "# Il tuo piano\n" not in stato["risposta"]
+
+
+def test_prompt_della_redazione():
+    assert "a scelta libera" in SYSTEM_PROMPT_SCHEDA and "introduzione" in SYSTEM_PROMPT_SCHEDA
+    assert "titoli" in SYSTEM_PROMPT_SCHEDA
+
+
+def test_regola_dei_pesi_nei_consigli(config):
     stato = _esegui(_scheda(), config, [HumanMessage("Piano alimentare")])
-    assert scheda.COME_PESARE in stato["risposta"]
+    assert "Pesa gli alimenti a crudo" in stato["risposta"]
     assert "tal quale" not in stato["risposta"] and "parte edibile" not in stato["risposta"]
-
-
-def test_prodotto_unico_non_ripetuto_nella_giornata(config):
-    """Il catalogo di prova ha un solo yogurt: a colazione c'è lo yogurt, a merenda il
-    sostituto (frutta), non lo stesso prodotto due volte nello stesso giorno."""
-    bozza = _bozza(_esegui(_scheda(), config, [HumanMessage("Piano alimentare")]))
-    for giorno in bozza["giorni"]:
-        nomi = [a["nome"] for p in giorno["pasti"].values() for a in p["alimenti"]]
-        assert nomi.count("Yogurt greco bianco") <= 1
-        assert giorno["pasti"]["merenda"]["alimenti"][0]["fonte"] == "tabella"
 
 
 def test_esclusioni_elencate(config):
@@ -682,24 +690,3 @@ def test_massimo_in_porzioni_standard():
     elemento = {"porzione_g": 50, "componente": {"max_porzioni": 2, "max_g": 300}}
     assert scheda._massimo(elemento) == 100
     assert scheda._massimo({"componente": {"max_porzioni": 2, "max_g": 300}}) == 300
-
-
-def test_cena_con_due_cereali_e_pesce_magro(config, monkeypatch):
-    """Il merluzzo di prova (80 kcal/100 g) arriva al massimo: le kcal vanno ai due cereali.
-    Il calendario è forzato (solo pesce) per non dipendere dalla distribuzione settimanale."""
-    monkeypatch.setattr(scheda, "calendario",
-                        lambda volte, pasti, abbinamenti=(): [["pesce"]] * pasti)
-    stato = _esegui(_scheda(), config, [HumanMessage("Scheda alimentare")])
-    gruppi = {a["nome"]: a["gruppo"] for a in ALIMENTI_PROVA}
-    cene = [g["pasti"]["cena"] for g in _bozza(stato)["giorni"]]
-    con_merluzzo = [c for c in cene
-                    if [a["nome"] for a in c["alimenti"] if gruppi.get(a["nome"]) not in
-                        ("cereali", "verdura", "frutta", "condimenti")] == ["Merluzzo di prova"]]
-    assert con_merluzzo, "nessuna cena con il solo merluzzo come fonte proteica"
-    for cena in con_merluzzo:
-        cereali = [a["nome"] for a in cena["alimenti"] if gruppi.get(a["nome"]) == "cereali"]
-        assert len(cereali) == 2 and len(set(cereali)) == 2
-        merluzzo = next(a for a in cena["alimenti"] if a["nome"] == "Merluzzo di prova")
-        assert merluzzo["grammi"] == 300  # 2 porzioni da 150 g
-        obiettivo = cena["obiettivo"]["energia_kcal"]
-        assert abs(cena["totale"]["energia_kcal"] - obiettivo) <= 0.05 * obiettivo

@@ -65,187 +65,6 @@
       "3273227581028"
     ]
   },
-  "composizione": {
-    "colazione": [
-      {
-        "fonte": "catalogo",
-        "categoria": "yogurt",
-        "modo": "quota",
-        "quota": 0.4,
-        "max_g": 250,
-        "sostituti": [
-          "latticini",
-          "frutta"
-        ],
-        "sostituti_nomi": [
-          "latte"
-        ],
-        "max_porzioni": 2
-      },
-      {
-        "fonte": "catalogo",
-        "categoria": "cereali",
-        "modo": "quota",
-        "quota": 0.4,
-        "max_g": 60,
-        "sostituti": [
-          "cereali"
-        ],
-        "sostituti_nomi": [
-          "fette biscottate",
-          "pane"
-        ],
-        "max_porzioni": 2
-      },
-      {
-        "fonte": "tabella",
-        "gruppi": [
-          "frutta"
-        ],
-        "modo": "quota",
-        "quota": 0.2,
-        "max_porzioni": 1.5,
-        "max_g": 200
-      }
-    ],
-    "spuntino": [
-      {
-        "fonte": "tabella",
-        "gruppi": [
-          "frutta"
-        ],
-        "modo": "quota",
-        "quota": 1.0,
-        "max_porzioni": 1.5,
-        "max_g": 250
-      }
-    ],
-    "pranzo": [
-      {
-        "fonte": "tabella",
-        "nomi": [
-          "pasta",
-          "riso"
-        ],
-        "gruppi": [
-          "cereali"
-        ],
-        "modo": "quota",
-        "quota": 0.5,
-        "max_porzioni": 1.5,
-        "max_g": 120
-      },
-      {
-        "fonte": "proteine",
-        "modo": "quota",
-        "quota": 0.3,
-        "max_porzioni": 2,
-        "max_g": 300
-      },
-      {
-        "fonte": "tabella",
-        "nomi": [
-          "pane"
-        ],
-        "gruppi": [
-          "cereali"
-        ],
-        "modo": "quota",
-        "quota": 0.2,
-        "max_porzioni": 2,
-        "max_g": 120
-      },
-      {
-        "fonte": "tabella",
-        "gruppi": [
-          "verdura"
-        ],
-        "modo": "porzione_fissa"
-      },
-      {
-        "fonte": "tabella",
-        "gruppi": [
-          "frutta"
-        ],
-        "modo": "porzione_fissa"
-      },
-      {
-        "fonte": "tabella",
-        "gruppi": [
-          "condimenti"
-        ],
-        "modo": "porzione_fissa"
-      }
-    ],
-    "merenda": [
-      {
-        "fonte": "catalogo",
-        "categoria": "yogurt",
-        "modo": "quota",
-        "quota": 1.0,
-        "max_g": 200,
-        "sostituti": [
-          "frutta"
-        ]
-      }
-    ],
-    "cena": [
-      {
-        "fonte": "tabella",
-        "nomi": [
-          "pane"
-        ],
-        "gruppi": [
-          "cereali"
-        ],
-        "modo": "quota",
-        "quota": 0.3,
-        "max_porzioni": 2,
-        "max_g": 120
-      },
-      {
-        "fonte": "tabella",
-        "nomi": [
-          "riso"
-        ],
-        "gruppi": [
-          "cereali"
-        ],
-        "modo": "quota",
-        "quota": 0.3,
-        "max_porzioni": 1.5,
-        "max_g": 120
-      },
-      {
-        "fonte": "proteine",
-        "modo": "quota",
-        "quota": 0.4,
-        "max_porzioni": 2,
-        "max_g": 300
-      },
-      {
-        "fonte": "tabella",
-        "gruppi": [
-          "verdura"
-        ],
-        "modo": "porzione_fissa"
-      },
-      {
-        "fonte": "tabella",
-        "gruppi": [
-          "frutta"
-        ],
-        "modo": "porzione_fissa"
-      },
-      {
-        "fonte": "tabella",
-        "gruppi": [
-          "condimenti"
-        ],
-        "modo": "porzione_fissa"
-      }
-    ]
-  },
   "gruppi_alimenti": [
     "cereali",
     "legumi",
@@ -269,10 +88,6 @@
       "Venerdì",
       "Sabato",
       "Domenica"
-    ],
-    "pasti_principali": [
-      "pranzo",
-      "cena"
     ]
   },
   "fonti_proteiche": {
@@ -425,7 +240,7 @@
             "gruppi": [
               "cereali"
             ],
-            "quota": 0.5,
+            "quota": 0.55,
             "max_porzioni": 3
           },
           {
@@ -444,7 +259,7 @@
             "gruppi": [
               "frutta"
             ],
-            "quota": 0.3,
+            "quota": 0.25,
             "max_porzioni": 2
           }
         ],
@@ -511,26 +326,23 @@
             "gruppi": [
               "latticini"
             ],
-            "quota": 0.3,
+            "quota": 0.35,
             "max_porzioni": 2
           },
           {
             "fonte": "tabella",
-            "nomi": [
-              "fiocchi d'avena"
-            ],
             "gruppi": [
-              "cereali"
+              "frutta"
             ],
-            "quota": 0.45,
-            "max_porzioni": 3
+            "quota": 0.35,
+            "max_porzioni": 2
           },
           {
             "fonte": "tabella",
             "gruppi": [
               "frutta secca"
             ],
-            "quota": 0.25,
+            "quota": 0.3,
             "max_porzioni": 1
           }
         ],
@@ -584,21 +396,21 @@
           {
             "fonte": "tabella",
             "nomi": [
-              "uovo"
+              "marmellata"
             ],
             "gruppi": [
-              "uova"
+              "dolci"
             ],
-            "quota": 0.25,
+            "quota": 0.2,
             "max_porzioni": 2
           },
           {
             "fonte": "tabella",
             "gruppi": [
-              "frutta"
+              "frutta secca"
             ],
-            "quota": 0.2,
-            "max_porzioni": 2
+            "quota": 0.25,
+            "max_porzioni": 1
           }
         ]
       ]
@@ -711,7 +523,7 @@
           "gnocchi",
           "farina di mais"
         ],
-        "max_porzioni": 2.5
+        "max_porzioni": 3.5
       },
       "condimento": {
         "fonte": "tabella",
@@ -721,7 +533,7 @@
         "gruppi": [
           "condimenti"
         ],
-        "porzioni": 1
+        "quota": 0.12
       },
       "verdura": {
         "fonte": "tabella",

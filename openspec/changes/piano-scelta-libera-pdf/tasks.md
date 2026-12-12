@@ -13,10 +13,10 @@
 
 ## 3. Modello del piano e Markdown (`grafo/scheda.py`)
 
-- [ ] 3.1 Test (prima del codice) sul modello `bozza["piano"]`: struttura, alternative entro il 15%, carboidrati equivalenti, uova a 2 per pasto, settimana tipo coerente con la Tabella 9.1 nelle tre colonne, esclusioni (latte, fagioli), determinismo.
-- [ ] 3.2 Implementare la composizione: alternative di colazione, opzioni di spuntino e merenda, pasto principale, settimana tipo con il calendario a pasti, consigli. Togliere il codice del formato a 7 giorni (pasto per giorno, rotazione, sostituti, `COME_PESARE`) e i suoi test.
-- [ ] 3.3 `markdown_piano`: una quantità per riga, intestazioni senza numeri, riga degli esclusi, composizione corporea accanto al fabbisogno, avvisi. Test di invariante del controllo dei valori su sei profili e lunghezza sotto i 6000 caratteri.
-- [ ] 3.4 `riepilogo`, `redigi` e `SYSTEM_PROMPT_SCHEDA` sul formato nuovo: il modello scrive solo l'introduzione in paragrafi semplici, che resta nello stato come `introduzione`.
+- [x] 3.1 Test (prima del codice) sul modello `bozza["piano"]`: struttura, alternative entro il 15%, carboidrati equivalenti, uova a 2 per pasto, settimana tipo coerente con la Tabella 9.1 nelle tre colonne, esclusioni (latte, fagioli), determinismo.
+- [x] 3.2 Implementare la composizione: alternative di colazione, opzioni di spuntino e merenda, pasto principale, settimana tipo con il calendario a pasti, consigli. Togliere il codice del formato a 7 giorni (pasto per giorno, rotazione, sostituti, `COME_PESARE`) e i suoi test.
+- [x] 3.3 `markdown_piano`: una quantità per riga, intestazioni senza numeri, riga degli esclusi, composizione corporea accanto al fabbisogno, avvisi. Test di invariante del controllo dei valori su sei profili e lunghezza sotto i 6000 caratteri.
+- [x] 3.4 `riepilogo`, `redigi` e `SYSTEM_PROMPT_SCHEDA` sul formato nuovo: il modello scrive solo l'introduzione in paragrafi semplici, che resta nello stato come `introduzione`.
 - [ ] 3.5 Prova manuale con Gemma (`grafo.prova`) su un piano senza esclusioni e su uno per chi si allena con BMI 30,7. Si legge la risposta completa: nessuna nota ⚠, numeri coerenti.
 
 ## 4. PDF e contratto 2

@@ -449,7 +449,7 @@
       }
     },
     {
-      "nome": "Ricotta di vacca",
+      "nome": "Ricotta",
       "gruppo": "latticini",
       "stato": "tal quale",
       "valori_100g": {
@@ -473,7 +473,7 @@
       }
     },
     {
-      "nome": "Mozzarella di vacca",
+      "nome": "Mozzarella",
       "gruppo": "latticini",
       "stato": "tal quale",
       "valori_100g": {
@@ -653,7 +653,7 @@
       }
     },
     {
-      "nome": "Mela con buccia",
+      "nome": "Mela",
       "gruppo": "frutta",
       "stato": "parte edibile",
       "valori_100g": {
@@ -719,7 +719,7 @@
       }
     },
     {
-      "nome": "Pera senza buccia",
+      "nome": "Pera",
       "gruppo": "frutta",
       "stato": "parte edibile",
       "valori_100g": {

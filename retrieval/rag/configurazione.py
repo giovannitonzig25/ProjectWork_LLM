@@ -38,6 +38,7 @@ class Configurazione:
     chunk_overlap: int
     k_default: int
     k_max: int
+    testo_max: int  # solo per lo strumento MCP: caratteri massimi del testo di un passaggio
 
 
 def _percorso(valore: str) -> Path:
@@ -97,4 +98,5 @@ def carica(ambiente: dict | None = None) -> Configurazione:
         chunk_overlap=overlap,
         k_default=k_default,
         k_max=k_max,
+        testo_max=_intero(amb, "RICERCA_TESTO_MAX", 800, 100),
     )

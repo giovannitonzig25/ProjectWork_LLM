@@ -10,6 +10,7 @@ def test_default():
     assert c.embedding_modello == "text-embedding-nomic-embed-text-v1.5"
     assert (c.chunk_strategia, c.chunk_dimensione, c.chunk_overlap) == ("sezione", 1200, 200)
     assert (c.k_default, c.k_max) == (5, 10)
+    assert c.testo_max == 800  # troncatura dello strumento MCP (change rag-mcp-server)
     assert c.prefisso_documento == "search_document: "
     assert c.prefisso_domanda == "search_query: "
     assert c.embedding_arricchimento == "titoli"  # default scelto dopo la valutazione (docs §8)
@@ -23,6 +24,7 @@ def test_valori_dall_ambiente():
     assert (c.chunk_dimensione, c.chunk_overlap, c.chunk_strategia) == (800, 100, "finestra")
     assert c.prefisso_domanda == ""  # prefisso disattivato di proposito
     assert c.embedding_arricchimento == "nessuno"  # baseline ancora riproducibile
+    assert carica({"RICERCA_TESTO_MAX": "1000"}).testo_max == 1000
 
 
 @pytest.mark.parametrize("ambiente, nome", [
@@ -31,6 +33,8 @@ def test_valori_dall_ambiente():
     ({"RICERCA_K_MAX": "0"}, "RICERCA_K_MAX"),
     ({"CHUNK_STRATEGIA": "casuale"}, "CHUNK_STRATEGIA"),
     ({"EMBEDDING_ARRICCHIMENTO": "tutto"}, "EMBEDDING_ARRICCHIMENTO"),
+    ({"RICERCA_TESTO_MAX": "abc"}, "RICERCA_TESTO_MAX"),
+    ({"RICERCA_TESTO_MAX": "50"}, "RICERCA_TESTO_MAX"),
 ])
 def test_valore_non_valido_nomina_la_variabile(ambiente, nome):
     with pytest.raises(ConfigurazioneNonValida, match=nome):

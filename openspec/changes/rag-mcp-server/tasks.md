@@ -10,8 +10,8 @@ Comandi da `retrieval/` con il venv `retrieval/.venv` e `PYTHONUTF8=1`. Si resta
 
 ## 2. Configurazione e troncatura (D3)
 
-- [ ] 2.1 Aggiungere `testo_max` a `Configurazione`, letto da `RICERCA_TESTO_MAX` (default 800, minimo 100). Test in `tests/test_configurazione.py` per il default, un valore valido, `abc` e un valore sotto il minimo; verifica con `pytest tests/test_configurazione.py`.
-- [ ] 2.2 Scrivere in `rag/server_mcp.py` le funzioni `accorcia(testo, massimo)` e `adatta(risultato, testo_max)`. Test in `tests/test_server_mcp.py`:
+- [x] 2.1 Aggiungere `testo_max` a `Configurazione`, letto da `RICERCA_TESTO_MAX` (default 800, minimo 100). Test in `tests/test_configurazione.py` per il default, un valore valido, `abc` e un valore sotto il minimo; verifica con `pytest tests/test_configurazione.py`.
+- [x] 2.2 Scrivere in `rag/server_mcp.py` le funzioni `accorcia(testo, massimo)` e `adatta(risultato, testo_max)`. Test in `tests/test_server_mcp.py`:
   - testo entro il limite invariato;
   - taglio a confine di parola, con «…» e al massimo `massimo + 1` caratteri;
   - parola più lunga del 20% finale tagliata al massimo;
@@ -21,19 +21,19 @@ Comandi da `retrieval/` con il venv `retrieval/.venv` e `PYTHONUTF8=1`. Si resta
   - `nessun_risultato` ed errori senza cambiamenti.
 
   Verifica con `pytest tests/test_server_mcp.py`.
-- [ ] 2.3 Aggiungere `RICERCA_TESTO_MAX=800` alla sezione Retrieval di `.env.example`, con il commento «solo per lo strumento MCP; la CLI mostra il testo intero». Verifica: `git diff .env.example` tocca solo la sezione Retrieval.
+- [x] 2.3 Aggiungere `RICERCA_TESTO_MAX=800` alla sezione Retrieval di `.env.example`, con il commento «solo per lo strumento MCP; la CLI mostra il testo intero». Verifica: `git diff .env.example` tocca solo la sezione Retrieval.
 
 ## 3. Server MCP (D2, D4, D5)
 
-- [ ] 3.1 Aggiungere `fastmcp==3.4.11` a `retrieval/requirements.txt` e installarlo nel venv. Verifica: `pip check` è pulito e `python -c "import fastmcp; print(fastmcp.__version__)"` stampa 3.4.11.
-- [ ] 3.2 Completare `rag/server_mcp.py`:
+- [x] 3.1 Aggiungere `fastmcp==3.4.11` a `retrieval/requirements.txt` e installarlo nel venv. Verifica: `pip check` è pulito e `python -c "import fastmcp; print(fastmcp.__version__)"` stampa 3.4.11.
+- [x] 3.2 Completare `rag/server_mcp.py`:
   - `esegui()`, con la configurazione a ogni chiamata, gli errori `configurazione_non_valida` ed `errore_interno` e il traceback solo nel log;
   - `DESCRIZIONE` con le 13 direttive, i parametri e i limiti;
   - `FastMCP("linee_guida")` con lo strumento `cerca_linee_guida(query, direttiva: int | None, k: int | None)` e la descrizione di ogni parametro;
   - il blocco `__main__` con i log su stderr e `mcp.run(transport="stdio", show_banner=False)`.
 
   Verifica con i test di 3.3.
-- [ ] 3.3 Test offline in `tests/test_server_mcp.py`, con `EmbedderFinto` e `QdrantClient(":memory:")`:
+- [x] 3.3 Test offline in `tests/test_server_mcp.py`, con `EmbedderFinto` e `QdrantClient(":memory:")`:
   - schema e descrizione letti con `fastmcp.Client` in memoria: un solo strumento, `query` obbligatoria e di tipo stringa, `direttiva` e `k` interi facoltativi, i 13 titoli nella descrizione;
   - una chiamata in memoria che restituisce JSON con `direttiva` intera, `titolo_direttiva`, testo accorciato e nota;
   - `direttiva` 14 con `codice` `direttiva_non_valida`;
@@ -42,7 +42,7 @@ Comandi da `retrieval/` con il venv `retrieval/.venv` e `PYTHONUTF8=1`. Si resta
   - import di `rag.server_mcp` in un sottoprocesso senza `pymupdf` in `sys.modules`.
 
   Verifica: tutta la suite `pytest` passa.
-- [ ] 3.4 Commit `feat(retrieval): server MCP cerca_linee_guida con testo accorciato`.
+- [x] 3.4 Commit `feat(retrieval): server MCP cerca_linee_guida con testo accorciato`.
 
 ## 4. Troncatura sulle domande di valutazione (D7)
 

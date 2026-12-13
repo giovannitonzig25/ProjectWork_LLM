@@ -47,6 +47,17 @@ def client_lm_studio(config: Configurazione) -> FunzioneEmbedding:
     return embed
 
 
+def testo_per_embedding(chunk, arricchimento: str) -> str:
+    """Testo del chunk da inviare al modello (il prefisso si aggiunge dopo, in embed_documenti).
+
+    Con "titoli" il chunk è preceduto da direttiva e sezione, per dare al vettore il contesto che il testo
+    da solo non ha (Lez. 7, es. 2B). Il testo salvato nel payload e restituito dalla ricerca non cambia.
+    """
+    if arricchimento == "nessuno":
+        return chunk.testo
+    return f"Direttiva {chunk.direttiva}. {chunk.titolo_direttiva}\nSezione: {chunk.sezione}\n\n{chunk.testo}"
+
+
 def embed_documenti(embed: FunzioneEmbedding, testi: list[str], prefisso: str, lotto: int) -> list[list[float]]:
     """Vettori dei chunk, calcolati a lotti; tutti devono avere la stessa dimensione."""
     vettori: list[list[float]] = []

@@ -69,3 +69,24 @@ def test_confronto_tra_valutazioni():
     assert confronta(a, quasi)["equivalenti"] and not confronta(a, quasi, tolleranza=0.0005)["equivalenti"]
     with pytest.raises(ConfrontoNonValido, match="z"):
         confronta(a, {i: r for i, r in b.items() if i != "z"})
+
+
+def test_valutazione_rifiuta_arricchimento_diverso_dalla_collezione(tmp_path):
+    from qdrant_client import QdrantClient
+
+    from rag.chunking import genera_chunk
+    from rag.ingestion import indicizza
+    from rag.struttura import Direttiva, Documento, Sezione
+    from rag.valutazione import esegui
+    from tests.finti import EmbedderFinto
+    base = {"QDRANT_COLLEZIONE": "prova", "EMBEDDING_MODELLO": "modello-finto"}
+    client = QdrantClient(":memory:")
+    documento = Documento([Direttiva(7, "Il sale? Meno è meglio", 102, 110,
+                                     [Sezione(7, 1, "COME COMPORTARSI", "Meno sale.", [(0, 102)])])], [])
+    indicizza(carica(base), genera_chunk(documento, "sezione", 1200, 200, "imp"), embed=EmbedderFinto(), client=client)
+    with pytest.raises(RuntimeError, match="arricchimento 'nessuno'.*'titoli'"):
+        esegui(carica({**base, "EMBEDDING_ARRICCHIMENTO": "titoli"}), 5, cartella=tmp_path,
+               embed=EmbedderFinto(), client=client)
+    _, md = esegui(carica(base), 5, cartella=tmp_path, embed=EmbedderFinto(), client=client)
+    assert md.name.endswith("_arr-nessuno_k5.md") and "Arricchimento del testo indicizzato: `nessuno`" in md.read_text(
+        encoding="utf-8")

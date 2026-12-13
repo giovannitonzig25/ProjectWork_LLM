@@ -15,6 +15,7 @@ from datetime import datetime
 from pathlib import Path
 
 from rag.configurazione import CARTELLA_RETRIEVAL, Configurazione, ConfigurazioneNonValida, carica
+from rag.indice import QdrantNonRaggiungibile, arricchimento_registrato, crea_client, leggi_metadati
 from rag.ricerca import cerca
 
 FILE_DOMANDE = CARTELLA_RETRIEVAL / "valutazione" / "domande.json"
@@ -59,6 +60,8 @@ def tabella_markdown(righe: list[dict], config: Configurazione, k: int, quando: 
         f"- Modello di embedding: `{config.embedding_modello}` (prefissi `{config.prefisso_documento.strip()}` / "
         f"`{config.prefisso_domanda.strip()}`)",
         f"- Chunking: `{config.chunk_strategia}`, {config.chunk_dimensione} caratteri, overlap {config.chunk_overlap}",
+        f"- Arricchimento del testo indicizzato: `{config.embedding_arricchimento}` (uguale a quello registrato "
+        "nella collezione)",
         f"- Collezione: `{config.qdrant_collezione}` · top-k = {k} · nessun filtro per direttiva · nessuna soglia",
         f"- **Fonte attesa trovata nei primi {k} in {trovate} casi su {len(con_risposta)}**",
         "",
@@ -74,8 +77,24 @@ def tabella_markdown(righe: list[dict], config: Configurazione, k: int, quando: 
     return "\n".join(testa + corpo) + "\n"
 
 
+def verifica_arricchimento(config: Configurazione, client) -> None:
+    """La valutazione vale per la collezione interrogata: il suo arricchimento deve essere quello configurato,
+    altrimenti tabella e nome del file attribuirebbero i risultati alla configurazione sbagliata."""
+    try:
+        metadati = leggi_metadati(client, config)
+    except QdrantNonRaggiungibile as errore:
+        raise RuntimeError(str(errore)) from None
+    if metadati is not None and arricchimento_registrato(metadati) != config.embedding_arricchimento:
+        raise RuntimeError(
+            f"La collezione {config.qdrant_collezione} è indicizzata con arricchimento "
+            f"{arricchimento_registrato(metadati)!r}, la configurazione usa {config.embedding_arricchimento!r}: "
+            "impostare EMBEDDING_ARRICCHIMENTO come la collezione oppure rieseguire 'python -m rag.ingestion'.")
+
+
 def esegui(config: Configurazione, k: int, domande_path: Path = FILE_DOMANDE, cartella: Path = CARTELLA_RISULTATI,
            **dipendenze) -> tuple[list[dict], Path]:
+    dipendenze["client"] = dipendenze.get("client") or crea_client(config)
+    verifica_arricchimento(config, dipendenze["client"])
     domande = json.loads(Path(domande_path).read_text(encoding="utf-8"))["domande"]
     righe = []
     for d in domande:
@@ -85,7 +104,8 @@ def esegui(config: Configurazione, k: int, domande_path: Path = FILE_DOMANDE, ca
         righe.append(valuta_domanda(d, risultato, k))
     adesso = datetime.now()
     nome = (f"{adesso:%Y-%m-%d_%H%M}_{config.embedding_modello.replace('/', '-')}_"
-            f"{config.chunk_strategia}-{config.chunk_dimensione}-{config.chunk_overlap}_k{k}")
+            f"{config.chunk_strategia}-{config.chunk_dimensione}-{config.chunk_overlap}_"
+            f"arr-{config.embedding_arricchimento}_k{k}")
     cartella.mkdir(parents=True, exist_ok=True)
     md = cartella / f"{nome}.md"
     md.write_text(tabella_markdown(righe, config, k, f"{adesso:%d/%m/%Y %H:%M}"), encoding="utf-8")

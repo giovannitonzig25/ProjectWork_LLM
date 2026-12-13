@@ -42,17 +42,17 @@
 
 ## 3. Modifica B — testo arricchito per l'embedding
 
-- [ ] 3.1 Aggiungere la configurazione:
+- [x] 3.1 Aggiungere la configurazione:
   - in `rag/configurazione.py`, la variabile `EMBEDDING_ARRICCHIMENTO` (`nessuno` di default, oppure `titoli`), che con un valore non previsto solleva `ConfigurazioneNonValida` e nomina la variabile;
   - una riga, con commento, nella sezione Retrieval di `.env.example`.
 
   Verifica: un caso aggiunto in `tests/test_configurazione.py` passa.
-- [ ] 3.2 Aggiungere il testo arricchito:
+- [x] 3.2 Aggiungere il testo arricchito:
   - in `rag/embedding.py`, la funzione `testo_per_embedding(chunk, arricchimento)` (formato di D3);
   - in `rag/ingestion.indicizza()`, l'uso di questa funzione al posto di `c.testo`, mantenendo il prefisso aggiunto da `embed_documenti()`.
 
   Verifica: un test in `tests/test_embedding.py` passa. Con `titoli` il testo contiene numero e titolo della direttiva, il titolo della sezione e alla fine il testo originale; con `nessuno` è identico a `chunk.testo`.
-- [ ] 3.3 Aggiornare impronta e metadati:
+- [x] 3.3 Aggiornare impronta e metadati:
   - `calcola_impronta()` include `arricchimento`;
   - `metadati_attesi()` include `arricchimento`, ma non in `CAMPI_COMPATIBILITA`;
   - nuova `registra_metadati()`: prima dell'upsert scrive `stato: in_aggiornamento`, dopo upsert e rimozione degli obsoleti riusciti scrive la nuova configurazione con `stato: completa`;
@@ -66,12 +66,12 @@
   - i metadati riportino `titoli`.
 
   Un secondo test fa fallire l'upsert a metà: la ricerca restituisce `collezione_in_aggiornamento`, la riesecuzione la ripristina.
-- [ ] 3.4 In `rag/valutazione.py`:
+- [x] 3.4 In `rag/valutazione.py`:
   - leggere `arricchimento` dai metadati della collezione e fermarsi con un messaggio chiaro se differisce dalla configurazione;
   - riportarlo nell'intestazione e nel nome del file (`_arr-<valore>`).
 
   Verifica: un test in `tests/test_valutazione.py` controlla la discordanza tra metadati e configurazione; i test esistenti restano verdi.
-- [ ] 3.5 Commit `feat(retrieval): titoli di direttiva e sezione nel testo indicizzato, configurabile`.
+- [x] 3.5 Commit `feat(retrieval): titoli di direttiva e sezione nel testo indicizzato, configurabile`.
   Verifica: `pytest` verde senza servizi, con 65 test più quelli aggiunti nei gruppi 2 e 3.
 
 ## 4. Valutazione dopo B e documentazione

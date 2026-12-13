@@ -75,6 +75,8 @@ def calcola_impronta(config: Configurazione) -> str:
     esclusioni = sha256_file(config.esclusioni_path) if config.esclusioni_path.is_file() else "nessuna"
     parti = [sha256_file(config.pdf_path), f"parser={VERSIONE_PARSER}", esclusioni,
              config.chunk_strategia, str(config.chunk_dimensione), str(config.chunk_overlap)]
+    if config.embedding_arricchimento != "nessuno":   # così l'impronta della baseline resta quella del §7
+        parti.append(f"arricchimento={config.embedding_arricchimento}")
     return hashlib.sha256("|".join(parti).encode()).hexdigest()[:16]
 
 

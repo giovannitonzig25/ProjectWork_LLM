@@ -3,6 +3,9 @@ import pytest
 from rag.configurazione import carica
 from rag.embedding import (DimensioneIncoerente, EmbeddingNonDisponibile, client_lm_studio, embed_documenti,
                            embed_domanda)
+from rag.embedding import testo_per_embedding as arricchisci  # "testo..." verrebbe raccolto da pytest
+from rag.chunking import genera_chunk
+from rag.struttura import Direttiva, Documento, Sezione
 from tests.finti import EmbedderFinto
 
 
@@ -33,3 +36,12 @@ def test_lm_studio_spento_messaggio_con_url_e_modello():
     embed = client_lm_studio(config)
     with pytest.raises(EmbeddingNonDisponibile, match=r"127\.0\.0\.1:9.*text-embedding-nomic-embed-text-v1\.5"):
         embed(["testo"])
+
+
+def test_testo_per_embedding_con_e_senza_titoli():
+    sezione = Sezione(7, 2, "1. Abbiamo bisogno del sale?", "Il sodio serve, ma meno di 5 g di sale.", [(0, 102)])
+    c = genera_chunk(Documento([Direttiva(7, "Il sale? Meno è meglio", 102, 110, [sezione])], []),
+                     "sezione", 1200, 200, "imp")[0]
+    assert arricchisci(c, "nessuno") == c.testo                     # baseline
+    assert arricchisci(c, "titoli") == ("Direttiva 7. Il sale? Meno è meglio\n"
+                                               "Sezione: 1. Abbiamo bisogno del sale?\n\n" + c.testo)

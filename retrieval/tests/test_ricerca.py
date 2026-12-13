@@ -170,3 +170,50 @@ def test_cli_filtro_tabella(config, indicizzato, capsys):
                 client=indicizzato) == 0
     out = capsys.readouterr().out
     assert "[d7-s8-c1]" in out and "— tabella" in out and out.count("punteggio") == 1
+
+
+def _punti(client):
+    return sorted((str(p.id), p.payload["testo"]) for p in client.scroll("prova", limit=100)[0])
+
+
+def test_cambio_di_arricchimento_con_upsert(config, indicizzato):
+    prima = _punti(indicizzato)
+    titoli = carica({"QDRANT_COLLEZIONE": "prova", "EMBEDDING_MODELLO": "modello-finto",
+                     "EMBEDDING_ARRICCHIMENTO": "titoli"})
+    finto = EmbedderFinto()
+    nuovi = genera_chunk(documento(), "sezione", 1200, 200, "imp-titoli")
+    indicizza(titoli, nuovi, embed=finto, client=indicizzato)          # senza ricrea
+    assert _punti(indicizzato) == prima                               # stessi UUID, stesso testo originale
+    inviati = [t for lotto in finto.chiamate for t in lotto]
+    assert all(t.startswith("search_document: Direttiva ") and "\nSezione: " in t for t in inviati)
+    assert any(t.startswith("search_document: Direttiva 7. Il sale? Meno è meglio\nSezione: Sezione 1\n\n")
+               for t in inviati)
+    metadati = indicizzato.get_collection("prova").config.metadata
+    assert (metadati["arricchimento"], metadati["stato"]) == ("titoli", "completa")
+    r = cerca("sale", config=titoli, embed=EmbedderFinto(), client=indicizzato)
+    assert r["esito"] == "ok" and not any(p["testo"].startswith(("search_", "Direttiva ")) for p in r["passaggi"])
+
+
+def test_upsert_interrotto_collezione_non_utilizzabile(config, indicizzato, monkeypatch):
+    import rag.indice
+    originale = rag.indice.QdrantClient.upsert
+    chiamate = []
+
+    def upsert_che_si_rompe(self, *argomenti, **opzioni):
+        chiamate.append(1)
+        if len(chiamate) > 1:                                         # il primo lotto passa, il secondo no
+            raise rag.indice.ResponseHandlingException(Exception("connessione persa"))
+        return originale(self, *argomenti, **opzioni)
+
+    from rag.ingestion import ErroreIngestion
+    nuovi = genera_chunk(documento(), "sezione", 1200, 200, "imp-nuova")
+    monkeypatch.setattr(rag.indice, "LOTTO_UPSERT", 4)                    # 11 chunk -> 3 lotti
+    monkeypatch.setattr(rag.indice.QdrantClient, "upsert", upsert_che_si_rompe)
+    with pytest.raises(ErroreIngestion, match="in aggiornamento"):
+        indicizza(config, nuovi, embed=EmbedderFinto(), client=indicizzato)
+    r = cerca("sale", config=config, embed=EmbedderFinto(), client=indicizzato)
+    assert (r["esito"], r["codice"]) == ("errore", "collezione_in_aggiornamento")
+    monkeypatch.setattr(rag.indice.QdrantClient, "upsert", originale)
+    indicizza(config, nuovi, embed=EmbedderFinto(), client=indicizzato)  # riesecuzione completa
+    assert cerca("sale", config=config, embed=EmbedderFinto(), client=indicizzato)["esito"] == "ok"
+    assert indicizzato.count("prova", exact=True).count == len(nuovi)

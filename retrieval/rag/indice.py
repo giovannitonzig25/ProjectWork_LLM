@@ -39,16 +39,41 @@ def errore_connessione(config: Configurazione) -> QdrantNonRaggiungibile:
     )
 
 
-def metadati_attesi(config: Configurazione, dimensione: int) -> dict:
-    """Metadati registrati nella collezione (Lez. 7: il modello usato sta nella collezione)."""
+def metadati_attesi(config: Configurazione, dimensione: int, stato: str = "completa") -> dict:
+    """Metadati registrati nella collezione (Lez. 7: il modello usato sta nella collezione).
+
+    `arricchimento` dice con quale testo sono stati calcolati i vettori; non blocca l'ingestion come il
+    modello, perché un cambio riscrive tutti i punti con upsert. `stato` vale "in_aggiornamento" mentre
+    l'ingestion scrive: una collezione rimasta così non è coerente e la ricerca la rifiuta.
+    """
     return {
         "modello_embedding": config.embedding_modello,
         "dimensione": dimensione,
         "prefisso_documento": config.prefisso_documento,
         "prefisso_domanda": config.prefisso_domanda,
+        "arricchimento": config.embedding_arricchimento,
+        "stato": stato,
         "documento_id": DOCUMENTO_ID,
         "versione_documento": VERSIONE_DOCUMENTO,
     }
+
+
+def arricchimento_registrato(metadati: dict) -> str:
+    """Le collezioni create prima di rag-metadata-enrichment non hanno la chiave: valgono come baseline."""
+    return metadati.get("arricchimento", "nessuno")
+
+
+def in_aggiornamento(metadati: dict) -> bool:
+    """Senza la chiave `stato` (collezioni della baseline) la collezione vale come completa."""
+    return metadati.get("stato", "completa") == "in_aggiornamento"
+
+
+def registra_metadati(client: QdrantClient, config: Configurazione, dimensione: int, stato: str) -> None:
+    """Scrive sempre il dizionario completo (update_collection fonde le chiavi, verificato su 1.20)."""
+    try:
+        client.update_collection(config.qdrant_collezione, metadata=metadati_attesi(config, dimensione, stato))
+    except ResponseHandlingException:
+        raise errore_connessione(config) from None
 
 
 def leggi_metadati(client: QdrantClient, config: Configurazione) -> dict | None:

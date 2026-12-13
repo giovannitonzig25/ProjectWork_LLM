@@ -11,6 +11,8 @@ from pathlib import Path
 CARTELLA_RETRIEVAL = Path(__file__).resolve().parent.parent
 
 STRATEGIE_CHUNK = ("sezione", "finestra")
+# Testo inviato all'embedder: solo il chunk (baseline) o con titoli di direttiva e sezione davanti.
+ARRICCHIMENTI = ("nessuno", "titoli")
 
 
 class ConfigurazioneNonValida(Exception):
@@ -29,6 +31,7 @@ class Configurazione:
     embedding_lotto: int
     prefisso_documento: str
     prefisso_domanda: str
+    embedding_arricchimento: str
     chunk_strategia: str
     chunk_dimensione: int
     chunk_overlap: int
@@ -60,6 +63,11 @@ def carica(ambiente: dict | None = None) -> Configurazione:
         raise ConfigurazioneNonValida(
             f"CHUNK_STRATEGIA deve essere uno tra {', '.join(STRATEGIE_CHUNK)}, trovato {strategia!r}."
         )
+    arricchimento = amb.get("EMBEDDING_ARRICCHIMENTO", "").strip() or "nessuno"
+    if arricchimento not in ARRICCHIMENTI:
+        raise ConfigurazioneNonValida(
+            f"EMBEDDING_ARRICCHIMENTO deve essere uno tra {', '.join(ARRICCHIMENTI)}, trovato {arricchimento!r}."
+        )
     dimensione = _intero(amb, "CHUNK_DIMENSIONE", 1200, 100)
     overlap = _intero(amb, "CHUNK_OVERLAP", 200, 0)
     if overlap >= dimensione:
@@ -82,6 +90,7 @@ def carica(ambiente: dict | None = None) -> Configurazione:
         # i prefissi possono essere vuoti di proposito (si disattivano): niente strip né default se presenti
         prefisso_documento=amb.get("EMBEDDING_PREFISSO_DOCUMENTO", "search_document: "),
         prefisso_domanda=amb.get("EMBEDDING_PREFISSO_DOMANDA", "search_query: "),
+        embedding_arricchimento=arricchimento,
         chunk_strategia=strategia,
         chunk_dimensione=dimensione,
         chunk_overlap=overlap,

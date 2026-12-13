@@ -23,7 +23,7 @@ from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedR
 
 from rag.configurazione import Configurazione, ConfigurazioneNonValida, carica
 from rag.embedding import EmbeddingNonDisponibile, FunzioneEmbedding, client_lm_studio, embed_domanda
-from rag.indice import QdrantNonRaggiungibile, crea_client, errore_connessione, leggi_metadati
+from rag.indice import QdrantNonRaggiungibile, crea_client, errore_connessione, in_aggiornamento, leggi_metadati
 from rag.struttura import TITOLI_DIRETTIVE
 
 log = logging.getLogger("rag.ricerca")
@@ -94,6 +94,11 @@ def _interroga(query: str, filtri: dict, k: int, nota: str | None, config: Confi
         return _errore("collezione_assente",
                        f"La collezione {config.qdrant_collezione} non esiste in Qdrant ({config.qdrant_url}): "
                        "eseguire l'ingestion con 'python -m rag.ingestion' dalla cartella retrieval/.", nota)
+    if in_aggiornamento(metadati):
+        return _errore("collezione_in_aggiornamento",
+                       f"La collezione {config.qdrant_collezione} è in aggiornamento o un'ingestion si è interrotta "
+                       "durante la scrittura: i suoi punti non sono coerenti. Rieseguire 'python -m rag.ingestion' "
+                       "dalla cartella retrieval/ fino in fondo.", nota)
     if (metadati.get("modello_embedding"), metadati.get("prefisso_domanda")) != (config.embedding_modello,
                                                                                   config.prefisso_domanda):
         return _errore("modello_incompatibile",

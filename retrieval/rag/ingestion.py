@@ -20,10 +20,11 @@ from qdrant_client import QdrantClient
 from rag.chunking import Chunk, calcola_impronta, genera_chunk
 from rag.configurazione import CARTELLA_RETRIEVAL, Configurazione, ConfigurazioneNonValida, carica
 from rag.embedding import (DimensioneIncoerente, EmbeddingNonDisponibile, FunzioneEmbedding, client_lm_studio,
-                           embed_documenti)
+                           embed_documenti, testo_per_embedding)
 from rag.estrazione import PdfNonLeggibile, estrai_righe
 from rag.indice import (CollezioneAssente, ModelloIncompatibile, QdrantNonRaggiungibile, conta_punti, crea_client,
-                        crea_indici_payload, leggi_metadati, prepara_collezione, rimuovi_obsoleti, upsert, verifica_compatibilita)
+                        crea_indici_payload, leggi_metadati, prepara_collezione, registra_metadati, rimuovi_obsoleti,
+                        upsert, verifica_compatibilita)
 from rag.struttura import Documento, StrutturaNonRiconosciuta, analizza, carica_esclusioni
 
 FILE_CHUNK = CARTELLA_RETRIEVAL / "dati" / "chunk.jsonl"
@@ -135,7 +136,8 @@ def solo_indici(config: Configurazione, client: QdrantClient | None = None) -> i
 def indicizza(config: Configurazione, chunk: list[Chunk], ricrea: bool = False,
               embed: FunzioneEmbedding | None = None, client: QdrantClient | None = None) -> int:
     """Passi 5-6. L'ordine protegge la collezione: nessuna modifica finché gli embedding non sono
-    tutti calcolati; i punti obsoleti si rimuovono solo dopo un upsert riuscito."""
+    tutti calcolati; i punti obsoleti si rimuovono solo dopo un upsert riuscito. Durante la scrittura la
+    collezione è segnata "in_aggiornamento" (la ricerca la rifiuta) e torna "completa" solo alla fine."""
     if not chunk:
         raise ErroreIngestion("Nessun chunk da indicizzare.")
     embed = embed or client_lm_studio(config)
@@ -144,23 +146,29 @@ def indicizza(config: Configurazione, chunk: list[Chunk], ricrea: bool = False,
         if not ricrea:
             verifica_compatibilita(client, config)          # prima di calcolare gli embedding
         prima = conta_punti(client, config) if leggi_metadati(client, config) is not None else 0
-        print(f"\nEmbedding di {len(chunk)} chunk con {config.embedding_modello} "
-              f"(lotti da {config.embedding_lotto})...", flush=True)
-        vettori = embed_documenti(embed, [c.testo for c in chunk], config.prefisso_documento, config.embedding_lotto)
+        print(f"\nEmbedding di {len(chunk)} chunk con {config.embedding_modello} (lotti da "
+              f"{config.embedding_lotto}, arricchimento {config.embedding_arricchimento})...", flush=True)
+        testi = [testo_per_embedding(c, config.embedding_arricchimento) for c in chunk]
+        vettori = embed_documenti(embed, testi, config.prefisso_documento, config.embedding_lotto)
         dimensione = len(vettori[0])
         creata = prepara_collezione(client, config, dimensione, ricrea=ricrea)
+        registra_metadati(client, config, dimensione, "in_aggiornamento")
         upsert(client, config, chunk, vettori)
         rimossi = rimuovi_obsoleti(client, config, chunk[0].impronta)
         dopo = conta_punti(client, config)
+        if dopo != len(chunk):
+            raise ErroreIngestion(f"Attesi {len(chunk)} punti, trovati {dopo}: la collezione resta in aggiornamento "
+                                  "e la ricerca la rifiuta; controllare la collezione e rieseguire l'ingestion.")
+        registra_metadati(client, config, dimensione, "completa")
     except (EmbeddingNonDisponibile, DimensioneIncoerente, QdrantNonRaggiungibile,
             ModelloIncompatibile, CollezioneAssente) as errore:
-        raise ErroreIngestion(f"{errore} La collezione non è stata modificata in modo parziale: "
-                              "i punti esistenti restano.") from None
+        raise ErroreIngestion(f"{errore} Nessun punto esistente è stato cancellato. Se l'errore è avvenuto durante "
+                              "la scrittura, la collezione resta segnata come in aggiornamento e la ricerca la "
+                              "rifiuta finché l'ingestion non viene rieseguita fino in fondo.") from None
     print(f"Collezione {config.qdrant_collezione} ({config.qdrant_url}): "
-          f"{'creata' if creata else 'esistente'}, dimensione {dimensione}, distanza coseno")
+          f"{'creata' if creata else 'esistente'}, dimensione {dimensione}, distanza coseno, "
+          f"arricchimento {config.embedding_arricchimento}, stato completa")
     print(f"Punti: prima {prima}, scritti {len(chunk)} (upsert), obsoleti rimossi {rimossi}, dopo {dopo}")
-    if dopo != len(chunk):
-        raise ErroreIngestion(f"Attesi {len(chunk)} punti, trovati {dopo}: controllare la collezione.")
     return 0
 
 

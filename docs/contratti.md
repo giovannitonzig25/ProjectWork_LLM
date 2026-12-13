@@ -67,6 +67,8 @@ Sempre `esito: "errore"` con un `messaggio` utile al modello, **senza traceback*
 ## 2. Applicazione → Agente
 Stato: **concordato**. Lo implementa l'Agente (change OpenSpec `grafo-agente` e `api-agente`) e lo usa il backend dell'Applicazione (`app/backend/agente.py`, branch `feature/app`). Il formato è quello della funzione `esegui_turno` in `agente/grafo/turno.py`, esposta via HTTP dal servizio dell'agente.
 
+**Aggiunta compatibile del 12/12/2026** (change `piano-scelta-libera-pdf`): il campo `allegato` nell'uscita, con il PDF del piano alimentare. Un backend che non lo usa continua a funzionare (vedi [Allegato](#allegato-pdf-del-piano-alimentare)).
+
 L'agente è **stateless**: a ogni richiesta riceve la cronologia della sola conversazione selezionata e non ricorda nulla tra una richiesta e l'altra.
 
 ### Endpoint
@@ -76,7 +78,7 @@ L'agente è **stateless**: a ogni richiesta riceve la cronologia della sola conv
 - Documentazione OpenAPI generata: `/docs` e `/openapi.json`.
 
 ### Tempi (decisione D19)
-- Una richiesta a `/chat` può durare **fino a 10 minuti**: con il modello scelto (Gemma 4 E4B su CPU) un turno dura in genere da 40 s (rifiuto del router) a circa 6–7 minuti (quesiti combinati). Nei casi di prova del 10/12/2026 le durate vanno da 38 a 391 s.
+- Una richiesta a `/chat` può durare **fino a 10 minuti**: con il modello scelto (Gemma 4 E4B su CPU) un turno dura in genere da 40 s (rifiuto del router) a circa 6–7 minuti (quesiti combinati). Nei casi di prova del 12/12/2026 (serie di riferimento) le durate vanno da 29 a 285 s; un piano alimentare con il PDF dura 3–5 minuti.
 - L'agente interrompe il turno dopo `TURNO_TIMEOUT` (600 s) e risponde con `tempo_scaduto`: non resta mai appeso.
 - Il backend usa un timeout verso l'agente di **almeno 620 s**.
 - Durante l'attesa l'interfaccia mostra l'indicatore e blocca l'invio di altri messaggi (Spec §5.1).
@@ -103,7 +105,8 @@ Esempio reale (modello simulato, strumento e catalogo reali):
      "argomenti": {"codice_a_barre": "8000500269169", "allergeni": ["frutta a guscio"]},
      "esito": "ok", "durata_ms": 17}
   ],
-  "errore": null
+  "errore": null,
+  "allegato": null
 }
 ```
 | Campo | Contenuto |
@@ -112,6 +115,7 @@ Esempio reale (modello simulato, strumento e catalogo reali):
 | `fonti` | solo i passaggi citati **e verificati**: `{"id", "documento", "direttiva", "sezione", "pagina"}` (`documento` può essere `null`). Lista vuota se non ci sono citazioni |
 | `strumenti` | strumenti eseguiti nel turno, in ordine: `nome`, `argomenti`, `esito` (`ok`, `nessun_risultato`, `troppi_risultati`, `errore`), `durata_ms`. Utile per il pannello facoltativo "strumenti utilizzati" |
 | `errore` | `null` se il turno è riuscito; altrimenti `{"codice", "messaggio"}` con `risposta` vuota |
+| `allegato` | sempre presente. `null` in tutte le risposte tranne quelle con un **piano alimentare**, dove vale `{"nome": "piano-alimentare.pdf", "tipo": "application/pdf", "contenuto_base64": "..."}`. Vedi la sezione qui sotto |
 
 Codici di `errore` e stato HTTP di `POST /chat` (il `messaggio` è già in italiano e si può mostrare all'utente nella conversazione). Il **corpo ha sempre il formato qui sopra**, anche in caso di errore e anche per un JSON malformato:
 | Codice | HTTP | Quando |
@@ -125,12 +129,27 @@ Codici di `errore` e stato HTTP di `POST /chat` (il `messaggio` è già in itali
 
 Esempio di errore (HTTP 503):
 ```json
-{"risposta": "", "fonti": [], "strumenti": [],
+{"risposta": "", "fonti": [], "strumenti": [], "allegato": null,
  "errore": {"codice": "modello_non_raggiungibile",
             "messaggio": "Il modello linguistico non risponde. Verificare che LM Studio sia avviato e che il modello sia caricato, poi riprovare."}}
 ```
 
 Le richieste fuori ambito (es. meteo, diete per patologie) **non** sono errori: hanno `errore: null` e una `risposta` di rifiuto motivato.
+
+### Allegato: PDF del piano alimentare
+Quando l'utente chiede un piano alimentare e l'agente lo compone, la `risposta` contiene il **piano completo in Markdown** e `allegato` contiene **lo stesso piano in PDF**, impaginato per la stampa: copertina, consigli, pasti con le alternative, settimana tipo. In tutti gli altri casi (prodotti, linee guida, dati mancanti, rinvio al medico, rifiuti, errori) `allegato` è `null`.
+```json
+"allegato": {"nome": "piano-alimentare.pdf", "tipo": "application/pdf",
+             "contenuto_base64": "JVBERi0xLjMKMSAwIG9iago8PCAv..."}
+```
+- `contenuto_base64`: i byte del PDF in base64 standard. Un piano pesa in genere 8–15 KB (circa 11–20 KB in base64).
+- Se la creazione del PDF non riesce, l'agente risponde lo stesso con il piano in Markdown e `allegato: null` (nel log dell'agente resta un warning).
+- **Compatibilità**: il campo è nuovo. Un backend con modelli pydantic che ignorano i campi in più continua a funzionare e mostra solo il Markdown.
+- **Non va rimandato all'agente**: nella cronologia dei turni successivi si rimanda solo la `risposta` (formato di ingresso invariato).
+
+Indicazioni per l'Applicazione (le scelte restano del proprietario di `app/`):
+- salvare il PDF **fuori dal JSON del messaggio**, ad esempio in una colonna `bytea` della tabella dei messaggi (aggiunta con `ALTER TABLE … ADD COLUMN IF NOT EXISTS`) o in una tabella a parte; così resta disponibile dopo il riavvio (Spec §5.2);
+- nel frontend, sotto la risposta con il piano, un pulsante di download (in Streamlit `st.download_button` con i byte decodificati, `mime="application/pdf"` e il `nome` ricevuto).
 
 ### Stato del servizio: `GET /health`
 Risponde **sempre HTTP 200** (il processo è vivo); `stato` vale `ok` solo se strumenti, modello e catalogo sono tutti disponibili, altrimenti `degradato`. Non genera testo con il modello. Utile al backend per mostrare un avviso prima di inviare messaggi.
@@ -188,8 +207,12 @@ Avvio: `python -m mcp_prodotti.server` dalla cartella `agente/`. Ogni risultato 
 - Prodotto inesistente: `nessun_risultato`, senza `risultati`. Nome di allergene sconosciuto: `errore` con l'elenco dei nomi validi.
 
 ### Server MCP `scheda` (stdio), estensione scheda alimentare
-Avvio: `python -m mcp_scheda.server` dalla cartella `agente/`. Strumenti usati **solo dal ramo `scheda` del grafo** (procedura fissa nel codice, decisione D25), non dal modello dell'assistente; li elenca `GET /health` insieme agli altri. Il contratto 2 non cambia: la scheda arriva in `risposta`, le chiamate compaiono in `strumenti`.
-- **`calcola_fabbisogno(peso_kg, altezza_cm, eta, sesso, attivita)`**: `sesso` `m`/`f`, `attivita` `sedentaria`/`moderata`/`attiva`. Esito `ok` con `bmi`, `dispendio_a_riposo.energia_kcal` (Mifflin-St Jeor), `fabbisogno.energia_kcal`, `macronutrienti` (grammi di `proteine`, `grassi`, `carboidrati`), `pasti` (`colazione`, `spuntino`, `pranzo`, `merenda`, `cena` con `energia_kcal`), `avvisi`; `escluso` (età sotto 18, BMI fuori 18,5–30) con il rinvio al medico; `errore` per valori non validi.
+Avvio: `python -m mcp_scheda.server` dalla cartella `agente/`. Strumenti usati **solo dal ramo `scheda` del grafo** (procedura fissa nel codice, decisione D25), non dal modello dell'assistente; li elenca `GET /health` insieme agli altri. Nel contratto 2 il piano arriva in `risposta` (Markdown) e in `allegato` (PDF); le chiamate compaiono in `strumenti`.
+- **`calcola_fabbisogno(peso_kg, altezza_cm, eta, sesso, attivita, si_allena?, massa_grassa_percentuale?, massa_grassa_kg?, massa_magra_kg?)`**: `sesso` `m`/`f`, `attivita` `sedentaria`/`moderata`/`attiva`; i quattro parametri facoltativi descrivono la composizione corporea (D27).
+  - Esito `ok` con `bmi`, `dispendio_a_riposo` (`energia_kcal` e `formula`: Mifflin-St Jeor, oppure Katch-McArdle con la composizione), `fabbisogno.energia_kcal`, `macronutrienti` (grammi di `proteine`, `grassi`, `carboidrati`), `pasti` (`colazione`, `spuntino`, `pranzo`, `merenda`, `cena` con `energia_kcal`), `avvisi`.
+  - Con la composizione c'è anche `composizione`: `massa_grassa_percentuale`, `massa_magra_kg`, `origine` (`dichiarata`, oppure `stimata` con il default per chi si allena: 17% uomini, 24% donne, e un avviso).
+  - `escluso`, con il rinvio al medico nel messaggio: età sotto 18; BMI sotto 18,5; BMI da 30 senza composizione; massa grassa da 25% (uomini) o da 32% (donne); composizione stimata con BMI da 35.
+  - `errore` per valori non validi, compresa una massa grassa fuori da 3–60%.
 - **`cerca_alimento(nome?, gruppo?, allergeni_da_escludere?)`**: alimenti generici della tabella `config/alimenti.json` (Tabelle di composizione CREA) con `nome`, `gruppo`, `stato`, `valori_100g` (`energia_kcal`, `proteine`, `carboidrati`, `grassi`, `fibre`), `porzione_g`, `frequenza_settimanale`, `allergeni`, `fonte`. Esiti `ok`, `nessun_risultato` (lista vuota), `errore` (gruppo o allergene sconosciuto, tabella non valida).
 
-Router dell'agente: oltre a `in_ambito` e `fuori_ambito` c'è la categoria `scheda` (richiesta di una scheda alimentare personale). Le diete per patologie restano `fuori_ambito`.
+Router dell'agente: oltre a `in_ambito` e `fuori_ambito` c'è la categoria `scheda` (richiesta di una scheda o di un piano alimentare personale). La risposta è un **piano a scelta libera** (decisione D27): alternative per pasto, pasto principale per pranzo e cena, settimana tipo e consigli li scrive il codice, il modello solo l'introduzione; lo stesso piano è nel PDF di `allegato`. Le diete per patologie restano `fuori_ambito`. Dettagli in [`agente/README.md`](../agente/README.md#scheda-alimentare-estensione).

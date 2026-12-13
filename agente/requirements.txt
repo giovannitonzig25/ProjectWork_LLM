@@ -6,3 +6,4 @@ langchain-openai==1.8.5
 langchain-mcp-adapters==0.3.2
 fastapi==0.165.0
 uvicorn==0.55.0
+fpdf2==2.8.9

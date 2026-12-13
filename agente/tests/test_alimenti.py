@@ -121,3 +121,35 @@ def test_frequenza_facoltativa(tmp_path):
     voce["frequenza_settimanale"] = None
     [kiwi] = alimenti.carica(_scrivi(tmp_path, [voce]), GRUPPI, TOLLERANZA)
     assert kiwi["frequenza_settimanale"] is None
+
+
+# --- tabella reale in configurazione (change piano-scelta-libera-pdf) -------------
+
+def _tabella_reale():
+    parametri = json.loads((alimenti.percorso_predefinito().parent / "ripartizione.json")
+                           .read_text(encoding="utf-8"))
+    return (alimenti.carica(None, parametri["gruppi_alimenti"],
+                            parametri["tolleranza_kcal_tabella"]),
+            parametri["gruppi_alimenti"])
+
+
+def test_tabella_reale_valida_con_fonte():
+    tabella, _ = _tabella_reale()
+    assert len(tabella) >= 55
+    for voce in tabella:
+        assert voce["fonte"]["url"].startswith("https://www.alimentinutrizione.it/")
+
+
+def test_tabella_reale_frutta_a_guscio_esclusa():
+    tabella, gruppi = _tabella_reale()
+    r = alimenti.cerca_alimento(tabella, gruppi, gruppo="frutta secca")
+    assert r["esito"] == "ok" and len(r["alimenti"]) == 3
+    r = alimenti.cerca_alimento(tabella, gruppi, gruppo="frutta secca",
+                                allergeni_da_escludere=["frutta a guscio"])
+    assert r["esito"] == "nessun_risultato" and r["alimenti"] == []
+
+
+def test_tabella_reale_gruppi_nuovi():
+    tabella, gruppi = _tabella_reale()
+    for gruppo in ("tuberi", "dolci"):
+        assert alimenti.cerca_alimento(tabella, gruppi, gruppo=gruppo)["esito"] == "ok"

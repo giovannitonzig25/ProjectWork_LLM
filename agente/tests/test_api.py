@@ -1,5 +1,6 @@
 """Servizio HTTP dell'agente (spec servizio-agente), con il grafo simulato e strumenti finti."""
 
+import base64
 import functools
 import json
 import logging
@@ -9,6 +10,7 @@ from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
 
 from api.app import crea_app
+from api.schemi import RispostaChat
 from api.sessioni import GestoreSessioni
 from grafo.strumenti_mcp import StrumentiNonDisponibili
 from grafo.turno import esegui_turno
@@ -65,8 +67,9 @@ def test_turno_riuscito():
         risposta = client.post("/chat", json=DOMANDA)
     assert risposta.status_code == 200
     corpo = risposta.json()
-    assert set(corpo) == {"risposta", "fonti", "strumenti", "errore"}
+    assert set(corpo) == {"risposta", "fonti", "strumenti", "errore", "allegato"}
     assert corpo["errore"] is None and "5 porzioni" in corpo["risposta"]
+    assert corpo["allegato"] is None
     assert [f["id"] for f in corpo["fonti"]] == ["12.3"]
     assert corpo["strumenti"][0]["nome"] == "cerca_linee_guida"
 
@@ -91,8 +94,9 @@ def test_richiesta_non_valida(corpo):
     with _client(modello) as client:
         risposta = client.post("/chat", json=corpo)
     assert risposta.status_code == 422
-    assert risposta.json() == {"risposta": "", "fonti": [], "strumenti": [], "errore": {
-        "codice": "richiesta_non_valida", "messaggio": risposta.json()["errore"]["messaggio"]}}
+    assert risposta.json() == {"risposta": "", "fonti": [], "strumenti": [], "allegato": None,
+                               "errore": {"codice": "richiesta_non_valida",
+                                          "messaggio": risposta.json()["errore"]["messaggio"]}}
     assert modello.chiamate_router == [] and modello.chiamate_modello == []
 
 
@@ -189,7 +193,9 @@ def test_documentazione_openapi():
     assert {"/chat", "/health"} <= set(documento["paths"])
     schemi = documento["components"]["schemas"]
     assert set(schemi["Messaggio"]["properties"]) == {"ruolo", "contenuto"}
-    assert set(schemi["RispostaChat"]["properties"]) == {"risposta", "fonti", "strumenti", "errore"}
+    assert set(schemi["RispostaChat"]["properties"]) == {"risposta", "fonti", "strumenti", "errore",
+                                                         "allegato"}
+    assert set(schemi["Allegato"]["properties"]) == {"nome", "tipo", "contenuto_base64"}
     assert "503" in documento["paths"]["/chat"]["post"]["responses"]
 
 
@@ -202,3 +208,22 @@ def test_riga_di_log_per_richiesta(caplog):
     assert len(righe) == 1
     assert "messaggi=1" in righe[0] and "esito=ok" in righe[0] and "durata_ms=" in righe[0]
     assert "parola-segreta-123" not in caplog.text
+
+
+def test_allegato_del_piano_nella_risposta(caplog):
+    """Il PDF arriva intero nel corpo della risposta, ma nel log non entra mai (design 9)."""
+    caplog.set_level(logging.INFO)
+    contenuto = base64.b64encode(b"%PDF-1.3 piano di prova").decode("ascii")
+
+    async def esegui_piano(cronologia, strumenti):
+        return {"risposta": "## Il tuo piano", "fonti": [], "strumenti": [], "errore": None,
+                "allegato": {"nome": "piano-alimentare.pdf", "tipo": "application/pdf",
+                             "contenuto_base64": contenuto}}
+
+    with _client(esegui=esegui_piano) as client:
+        risposta = client.post("/chat", json=DOMANDA)
+    assert risposta.status_code == 200
+    corpo = RispostaChat.model_validate(risposta.json())
+    assert corpo.allegato.nome == "piano-alimentare.pdf"
+    assert base64.b64decode(corpo.allegato.contenuto_base64).startswith(b"%PDF-")
+    assert contenuto not in caplog.text

@@ -46,11 +46,20 @@ class Errore(BaseModel):
     messaggio: str = Field(description="Messaggio in italiano, da mostrare nella conversazione.")
 
 
+class Allegato(BaseModel):
+    nome: str = Field(description="Nome del file da proporre al download, es. piano-alimentare.pdf.")
+    tipo: str = Field(description="Tipo MIME, es. application/pdf.")
+    contenuto_base64: str = Field(description="Contenuto del file codificato in base64.")
+
+
 class RispostaChat(BaseModel):
     risposta: str = Field(description="Testo Markdown; vuoto se c'è un errore.")
     fonti: list[Fonte] = Field(description="Solo i passaggi citati e verificati.")
     strumenti: list[StrumentoUsato] = Field(description="Strumenti eseguiti nel turno, in ordine.")
     errore: Errore | None
+    allegato: Allegato | None = Field(
+        None, description="PDF del piano alimentare, solo nelle risposte che contengono un piano; "
+                          "null in tutte le altre (aggiunta compatibile del contratto 2).")
 
 
 class StatoStrumenti(BaseModel):

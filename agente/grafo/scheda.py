@@ -1,19 +1,22 @@
-"""Ramo `scheda` del grafo: procedura fissa per il piano alimentare settimanale (D25, D26).
+"""Ramo `scheda` del grafo: procedura fissa per il piano alimentare (D25, D26, D27).
 
 Il modello compare solo in due punti: estrae il profilo dalla cronologia (output
 strutturato) e scrive l'introduzione dal riepilogo. Tutto il resto è codice:
 - controlla_profilo decide se chiedere i dati mancanti o rinviare al medico;
 - componi chiama gli strumenti in ordine fisso (calcola_fabbisogno, cerca_alimento,
-  cerca_prodotto, verifica_allergeni, ricerca nelle linee guida), distribuisce le fonti
-  proteiche nella settimana secondo la Tabella 9.1 delle Linee guida CREA 2018 e calcola
-  porzioni e kcal di sette giorni;
-- tabelle_markdown scrive il piano in tabelle, così il modello non ricopia i numeri.
+  cerca_prodotto, verifica_allergeni, ricerca nelle linee guida) e compone il piano a
+  scelta libera: alternative di colazione, opzioni di spuntino e merenda, pasto principale
+  per pranzo e cena, settimana tipo delle fonti proteiche (Tabella 9.1 delle Linee guida
+  CREA 2018) e consigli;
+- markdown_piano scrive il piano dalla bozza, così il modello non ricopia i numeri; lo
+  stesso modello del piano alimenta il PDF (grafo/piano_pdf.py).
 
 Le chiavi delle kcal (`energia_kcal`) sono quelle che il controllo dei valori (D23) abbina
 ai numeri scritti nella risposta.
 """
 
 import json
+import math
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -39,7 +42,10 @@ class ProfiloUtente(BaseModel):
     peso_kg: float | None = Field(None, description="Peso in kg")
     altezza_cm: float | None = Field(None, description="Altezza in cm (1,78 m = 178)")
     attivita: Literal["sedentaria", "moderata", "attiva"] | None = Field(
-        None, description="Livello di attività fisica dichiarato")
+        None, description="Livello di attività fisica complessivo dichiarato: sedentaria (nessuna "
+                          "attività fisica regolare), moderata (attività o allenamento alcune volte "
+                          "a settimana), attiva (allenamento intenso quasi tutti i giorni o lavoro "
+                          "fisico pesante). Chi si allena regolarmente non è sedentario")
     allergeni: list[str] = Field(
         default_factory=list,
         description="Allergie, intolleranze o alimenti che l'utente dice di non poter mangiare, "
@@ -51,6 +57,20 @@ class ProfiloUtente(BaseModel):
                           "ipertensione); null se non ne ha parlato")
     gravidanza_allattamento: bool | None = Field(
         None, description="true solo se l'utente ha detto di essere in gravidanza o allattamento")
+    si_allena: bool | None = Field(
+        None, description="true se l'utente dice di allenarsi regolarmente (palestra, sport); "
+                          "null se non ne ha parlato")
+    massa_grassa_percentuale: float | None = Field(
+        None, description="Massa grassa dichiarata in % del peso, all'incirca (ad es. da "
+                          "bioimpedenza o plicometria); null se non l'ha indicata")
+    massa_grassa_kg: float | None = Field(
+        None, description="Massa grassa dichiarata in kg, solo se l'utente la dà in kg")
+    massa_magra_kg: float | None = Field(
+        None, description="Massa magra dichiarata in kg, solo se l'utente la indica")
+
+
+# campi facoltativi del profilo passati a calcola_fabbisogno solo se presenti
+COMPOSIZIONE = ("si_allena", "massa_grassa_percentuale", "massa_grassa_kg", "massa_magra_kg")
 
 
 # --- controlli sul profilo --------------------------------------------------------------
@@ -59,8 +79,11 @@ def testo_richiesta_dati(mancanti: list[str]) -> str:
     elenco = "\n".join(f"- {OBBLIGATORI[c]};" for c in mancanti)
     return (f"{RICHIESTA_DATI_PREFISSO} ancora questi dati:\n{elenco}\n\n"
             "Se hai allergie, intolleranze o alimenti che non puoi mangiare, indicali pure: "
-            "li escluderò dal piano. Il piano è settimanale, pensato per adulti sani e per il "
-            "mantenimento del peso.")
+            "li escluderò dal piano.\n\n"
+            "Se ti alleni e conosci, anche all'incirca, la tua massa grassa (ad esempio da "
+            "bioimpedenza o plicometria), indicala: il calcolo sarà più preciso.\n\n"
+            "Il piano è a scelta libera, con una settimana tipo, pensato per adulti sani e per "
+            "il mantenimento del peso.")
 
 
 def controlla_profilo(profilo: ProfiloUtente) -> dict:
@@ -113,8 +136,8 @@ def errore_configurazione(parametri: dict) -> str | None:
     """Motivo leggibile se la configurazione della settimana non è valida, altrimenti None."""
     settimana = parametri.get("settimana") or {}
     fonti = parametri.get("fonti_proteiche") or {}
-    if not settimana.get("giorni") or not settimana.get("pasti_principali"):
-        return "configurazione della settimana incompleta (giorni o pasti principali)"
+    if not settimana.get("giorni"):
+        return "configurazione della settimana incompleta (giorni)"
     if not fonti.get("fonte"):
         return "fonte delle frequenze settimanali mancante"
     livelli = fonti.get("livelli") or []
@@ -125,6 +148,29 @@ def errore_configurazione(parametri: dict) -> str | None:
         if not tipo.get("id") or not tipo.get("gruppo") or mancanti:
             return (f"fonte proteica '{tipo.get('id') or tipo.get('etichetta') or '?'}' senza "
                     f"gruppo o senza le volte per i livelli {', '.join(mancanti) or '?'}")
+    return _errore_piano(parametri.get("piano"))
+
+
+def _errore_piano(piano: dict | None) -> str | None:
+    """Sezione `piano` (piano a scelta libera): alternative, opzioni, pasto principale, consigli."""
+    if not piano:
+        return "configurazione del piano a scelta libera mancante"
+    alternative = (piano.get("colazione") or {}).get("alternative") or []
+    if not alternative:
+        return "alternative della colazione mancanti nel piano"
+    for n, componenti in enumerate(alternative, 1):
+        if not componenti or any("quota" not in c for c in componenti):
+            return f"alternativa {n} della colazione senza componenti o senza quota"
+    for pasto in ("spuntino", "merenda"):
+        if not (piano.get(pasto) or {}).get("opzioni"):
+            return f"opzioni dello {pasto} mancanti nel piano" if pasto == "spuntino" \
+                else f"opzioni della {pasto} mancanti nel piano"
+    principale = piano.get("principale") or {}
+    for parte in ("pasti", "carboidrati", "condimento", "verdura"):
+        if not principale.get(parte):
+            return f"pasto principale senza {parte} nel piano"
+    if not piano.get("consigli") or any(not c.get("testo") for c in piano["consigli"]):
+        return "consigli del piano mancanti o senza testo"
     return None
 
 
@@ -218,6 +264,12 @@ class NonDisponibile(Exception):
     """Uno strumento necessario non risponde: il piano non si può comporre."""
 
 
+PASTO_PRINCIPALE = "pranzo e cena"
+# stato del peso nelle Tabelle CREA → nota sulla riga; gli altri stati (crudo, senza scarti)
+# li copre il consiglio generale sui pesi a crudo e al netto degli scarti
+NOTA_PESO = {"secco, crudo": "da secco", "sgocciolato": "sgocciolato"}
+
+
 def _arrotonda_5(grammi: float) -> int:
     return max(5, int(round(grammi / 5) * 5))
 
@@ -227,21 +279,62 @@ def _massimo(elemento: dict) -> int:
     indicato e disponibile, altrimenti `max_g` del componente (es. prodotti del catalogo)."""
     componente = elemento["componente"]
     if componente.get("max_porzioni") and elemento.get("porzione_g"):
-        return int(componente["max_porzioni"] * elemento["porzione_g"])
+        # per difetto a multipli di 5 g, come gli altri grammi del piano
+        return int(componente["max_porzioni"] * elemento["porzione_g"] // 5 * 5)
     return componente["max_g"]
+
+
+def _riga(elemento: dict) -> dict:
+    """Riga del piano per un solo alimento, con le kcal calcolate dai grammi."""
+    riga = {"grammi": elemento["grammi"], "nomi": [elemento["nome"]],
+            "energia_kcal": round(elemento["grammi"] * elemento["kcal_100g"] / 100)}
+    if nota := NOTA_PESO.get(elemento.get("stato")):
+        riga["nota"] = nota
+    for campo in ("marca", "nutriscore", "codice_a_barre"):
+        if elemento.get(campo) is not None:
+            riga[campo] = elemento[campo]
+    return riga
+
+
+def _raggruppa(elementi: list[dict]) -> list[dict]:
+    """Alimenti con gli stessi grammi (e la stessa nota) su una sola riga, nell'ordine."""
+    righe: dict[tuple, dict] = {}
+    for e in elementi:
+        nota = NOTA_PESO.get(e.get("stato"))
+        chiave = (e["grammi"], nota)
+        if chiave not in righe:
+            righe[chiave] = {"grammi": e["grammi"], "nomi": []} | ({"nota": nota} if nota else {})
+        righe[chiave]["nomi"].append(e["nome"])
+    return list(righe.values())
+
+
+def pasti_per_tipo(tipi: list[dict], volte: dict[str, int]) -> dict[str, int]:
+    """Pasti a settimana di ogni tipo proteico. Con più porzioni per pasto (le uova, 2 per
+    pasto) è la metà delle porzioni arrotondata per eccesso, entro il massimo settimanale."""
+    pasti = {}
+    for tipo in tipi:
+        if tipo["id"] not in volte:
+            continue
+        per_pasto = tipo.get("porzioni_per_pasto", 1)
+        n = math.ceil(volte[tipo["id"]] / per_pasto)
+        if tipo.get("massimo_settimanale"):
+            n = min(n, tipo["massimo_settimanale"] // per_pasto)
+        pasti[tipo["id"]] = n
+    return pasti
 
 
 class Compositore:
     """Compone il piano chiamando gli strumenti tramite `chiama(nome, argomenti) -> dict`.
 
-    La scelta degli alimenti ruota: ogni chiave di scelta (componente di un pasto, tipo
-    proteico) ha un puntatore che avanza; si preferisce un alimento non ancora usato nella
-    giornata, poi uno non usato nel pasto. A parità di dati il piano è identico.
+    Ogni componente sceglie un alimento a rotazione tra quelli ammessi con gli stessi gruppi
+    e nomi: così la frutta cambia tra un'alternativa e l'altra. A parità di dati il piano è
+    identico.
     """
 
     def __init__(self, parametri: dict, chiama, allergeni: list[str], evitare: list[str],
                  ricerca: str | None):
         self.parametri = parametri
+        self.piano = parametri["piano"]
         self.chiama = chiama
         self.allergeni = allergeni
         self.evitare = evitare
@@ -249,13 +342,8 @@ class Compositore:
         self._gruppi: dict[str, list[dict]] = {}
         self._catalogo: dict[str, list[dict]] = {}
         self._puntatori: dict[str, int] = {}
-        self.usati_giorno: set[str] = set()
-        self.usati_pasto: set[str] = set()
         self.gruppi_usati: list[str] = []   # per le ricerche nelle linee guida
         self.esclusi_per_nome: set[str] = set()
-
-    def nuovo_giorno(self) -> None:
-        self.usati_giorno = set()
 
     # alimenti della tabella
     async def _gruppo(self, gruppo: str) -> list[dict]:
@@ -283,17 +371,6 @@ class Compositore:
         filtrati = [a for a in tutti if _corrisponde(a["nome"], nomi)]
         return filtrati if filtrati or solo_nomi else tutti
 
-    def _scegli(self, chiave: str, candidati: list[dict]) -> dict:
-        n = len(candidati)
-        inizio = self._puntatori.get(chiave, 0) % n
-        ordine = [candidati[(inizio + i) % n] for i in range(n)]
-        scelto = next((c for c in ordine if c["nome"] not in self.usati_giorno),
-                      next((c for c in ordine if c["nome"] not in self.usati_pasto), ordine[0]))
-        self._puntatori[chiave] = (candidati.index(scelto) + 1) % n
-        self.usati_giorno.add(scelto["nome"])
-        self.usati_pasto.add(scelto["nome"])
-        return scelto
-
     def _da_alimento(self, alimento: dict) -> dict:
         if alimento["gruppo"] not in self.gruppi_usati:
             self.gruppi_usati.append(alimento["gruppo"])
@@ -302,20 +379,8 @@ class Compositore:
                 "kcal_100g": alimento["valori_100g"]["energia_kcal"],
                 "porzione_g": alimento.get("porzione_g")}
 
-    async def _da_tabella(self, chiave: str, componente: dict) -> dict | None:
-        candidati = await self.candidati_tabella(componente["gruppi"], componente.get("nomi"))
-        if not candidati:
-            return None
-        return self._da_alimento(self._scegli(chiave, candidati))
-
     async def candidati_tipo(self, tipo: dict) -> list[dict]:
         return await self.candidati_tabella([tipo["gruppo"]], tipo.get("nomi"), solo_nomi=True)
-
-    async def _proteina(self, tipo: dict) -> dict | None:
-        candidati = await self.candidati_tipo(tipo)
-        if not candidati:
-            return None
-        return self._da_alimento(self._scegli(f"proteine:{tipo['id']}", candidati))
 
     # prodotti del catalogo
     async def _ammessi_catalogo(self, categoria: str) -> list[dict]:
@@ -347,53 +412,113 @@ class Compositore:
         self._catalogo[categoria] = ammessi
         return ammessi
 
-    async def _risolvi(self, chiave: str, componente: dict) -> dict | None:
+    async def candidati(self, componente: dict) -> list[dict]:
+        """Elementi ammessi per un componente: prodotti del catalogo o alimenti della tabella.
+        Un componente con `nomi` non ripiega sul resto del gruppo (niente pasta a colazione)."""
         if componente["fonte"] == "catalogo":
-            ammessi = await self._ammessi_catalogo(componente["categoria"])
-            nuovi_oggi = [p for p in ammessi if p["nome"] not in self.usati_giorno]
-            # se tutti i prodotti ammessi sono già nella giornata (es. un solo yogurt senza
-            # latte), il sostituto evita lo stesso prodotto a colazione e a merenda
-            if nuovi_oggi or (ammessi and not componente.get("sostituti")):
-                return dict(self._scegli(chiave, ammessi))
-            if componente.get("sostituti"):  # es. fette biscottate al posto dei cereali da colazione
-                return await self._da_tabella(chiave, {"gruppi": componente["sostituti"],
-                                                       "nomi": componente.get("sostituti_nomi")})
-            return None
-        return await self._da_tabella(chiave, componente)
+            return [dict(p) for p in await self._ammessi_catalogo(componente["categoria"])]
+        alimenti = await self.candidati_tabella(componente["gruppi"], componente.get("nomi"),
+                                                solo_nomi=bool(componente.get("nomi")))
+        return [self._da_alimento(a) for a in alimenti]
 
-    async def pasto(self, nome: str, kcal_pasto: int, tipi_proteici: list[dict]) -> dict:
-        self.usati_pasto = set()
+    def _scegli(self, componente: dict, candidati: list[dict]) -> dict:
+        chiave = json.dumps([componente.get("categoria"), componente.get("gruppi"),
+                             componente.get("nomi")])
+        indice = self._puntatori.get(chiave, 0)
+        self._puntatori[chiave] = indice + 1
+        return dict(candidati[indice % len(candidati)], componente=componente)
+
+    # pasti
+    async def _alternativa(self, componenti: list[dict], kcal: int) -> dict | None:
+        """Un alimento per componente, grammi ripartiti sulle quote; None se un componente
+        non ha alimenti ammessi (es. per un'allergia): l'alternativa si scarta."""
         elementi = []
-        for indice, componente in enumerate(self.parametri["composizione"][nome]):
-            if componente["fonte"] == "proteine":
-                for tipo in tipi_proteici:  # 0, 1 o 2 porzioni dal calendario
-                    elemento = await self._proteina(tipo)
-                    if elemento is not None:
-                        quota = componente["quota"] / len(tipi_proteici)
-                        elemento["componente"] = dict(componente, quota=quota)
-                        elementi.append(elemento)
+        for componente in componenti:
+            candidati = await self.candidati(componente)
+            if not candidati:
+                return None
+            elementi.append(self._scegli(componente, candidati))
+        self._ripartisci(elementi, kcal)
+        righe = [_riga(e) for e in elementi]
+        return {"righe": righe, "energia_kcal": sum(r["energia_kcal"] for r in righe)}
+
+    def _equivalente(self, energia: int, kcal: int) -> bool:
+        return abs(energia - kcal) <= self.piano["tolleranza_alternative"] * kcal
+
+    async def colazione(self, kcal: int) -> dict:
+        alternative = []
+        for componenti in self.piano["colazione"]["alternative"]:
+            alternativa = await self._alternativa(componenti, kcal)
+            if alternativa and self._equivalente(alternativa["energia_kcal"], kcal):
+                alternative.append(alternativa)
+        return {"tipo": "alternative", "nome": "colazione", "titolo": "Colazione",
+                "energia_kcal": kcal, "alternative": alternative}
+
+    async def a_scelta(self, nome: str, kcal: int) -> dict:
+        """Un alimento per opzione. Se il primo supera la porzione massima (es. 400 g di
+        arance), si prova il successivo dello stesso gruppo prima di scartare l'opzione:
+        le ricerche sono già in memoria, quindi non ci sono chiamate in più."""
+        opzioni = []
+        for opzione in self.piano[nome]["opzioni"]:
+            componente = dict(opzione, quota=1)
+            for _ in range(len(await self.candidati(componente))):
+                alternativa = await self._alternativa([componente], kcal)
+                if alternativa and self._equivalente(alternativa["energia_kcal"], kcal):
+                    opzioni.append(alternativa["righe"][0])
+                    break
+        return {"tipo": "a_scelta", "nome": nome, "titolo": nome.capitalize(),
+                "energia_kcal": kcal, "opzioni": opzioni}
+
+    async def principale(self, kcal: int, pasti_tipo: dict[str, int],
+                         pasti_settimana: int) -> dict:
+        """Pasto unico per pranzo e cena: verdure libere, un carboidrato a scelta con grammi
+        di pari kcal, le fonti proteiche con le volte della settimana tipo, il condimento.
+        Carboidrati = quota − media settimanale delle proteine − condimento − verdura."""
+        conf = self.piano["principale"]
+        proteine, kcal_settimana = [], 0.0
+        for tipo in self.parametri["fonti_proteiche"]["tipi"]:
+            volte = pasti_tipo.get(tipo["id"], 0)
+            elementi = [self._da_alimento(a) for a in await self.candidati_tipo(tipo)]
+            if not volte or not elementi:
                 continue
-            elemento = await self._risolvi(f"{nome}:{indice}", componente)
-            if elemento is not None:
-                elemento["componente"] = componente
-                elementi.append(elemento)
-        fissi = [e for e in elementi if e["componente"]["modo"] == "porzione_fissa"]
-        a_quota = [e for e in elementi if e["componente"]["modo"] == "quota"]
-        for e in fissi:
-            e["grammi"] = e["porzione_g"]
-        residuo = kcal_pasto - sum(e["grammi"] * e["kcal_100g"] / 100 for e in fissi)
-        for e in [e for e in a_quota if e["kcal_100g"] <= 0]:  # senza energia: porzione standard
-            e["grammi"] = e.get("porzione_g") or _massimo(e)
-        self._ripartisci([e for e in a_quota if e["kcal_100g"] > 0], max(residuo, 0))
-        alimenti = []
-        for e in elementi:
-            voce = {k: e[k] for k in ("nome", "marca", "fonte", "codice_a_barre", "nutriscore",
-                                      "gruppo", "stato") if e.get(k) is not None}
-            voce["grammi"] = e["grammi"]
-            voce["energia_kcal"] = round(e["grammi"] * e["kcal_100g"] / 100)
-            alimenti.append(voce)
-        return {"obiettivo": {"energia_kcal": kcal_pasto}, "alimenti": alimenti,
-                "totale": {"energia_kcal": sum(a["energia_kcal"] for a in alimenti)}}
+            per_pasto = tipo.get("porzioni_per_pasto", 1)
+            for e in elementi:
+                e["grammi"] = e["porzione_g"] * per_pasto
+            kcal_settimana += volte * sum(e["grammi"] * e["kcal_100g"] / 100
+                                          for e in elementi) / len(elementi)
+            righe = _raggruppa(elementi)
+            if per_pasto > 1:
+                for riga in righe:
+                    riga["pezzi"] = f"{per_pasto} {tipo['etichetta'].lower()}"
+            proteine.append({"tipo": tipo["id"], "etichetta": tipo["etichetta"], "volte": volte,
+                             "porzioni_per_pasto": per_pasto, "righe": righe})
+        kcal_proteine = round(kcal_settimana / pasti_settimana)
+
+        condimento, kcal_condimento = [], 0
+        if oli := await self.candidati(conf["condimento"]):
+            olio = oli[0]
+            olio["grammi"] = _arrotonda_5(kcal * conf["condimento"]["quota"]
+                                          / (olio["kcal_100g"] / 100))
+            condimento = [_riga(olio)]
+            kcal_condimento = condimento[0]["energia_kcal"]
+        verdure = await self.candidati(conf["verdura"])
+        kcal_verdura = round(sum(v["porzione_g"] * v["kcal_100g"] / 100 for v in verdure)
+                             / len(verdure)) if verdure else 0
+
+        kcal_carboidrati = kcal - kcal_proteine - kcal_condimento - kcal_verdura
+        carboidrati = []
+        for e in await self.candidati(conf["carboidrati"]):
+            e["componente"] = conf["carboidrati"]
+            e["grammi"] = _arrotonda_5(max(kcal_carboidrati, 0) / (e["kcal_100g"] / 100))
+            if e["grammi"] <= _massimo(e):
+                carboidrati.append(e)
+        return {"tipo": "principale", "nome": PASTO_PRINCIPALE, "titolo": "Pranzo e cena",
+                "energia_kcal": kcal, "verdure": [v["nome"] for v in verdure],
+                "carboidrati": _raggruppa(carboidrati), "proteine": proteine,
+                "condimento": condimento,
+                "quota_carboidrati": {"energia_kcal": kcal_carboidrati},
+                "componenti_kcal": {"fonti_proteiche": kcal_proteine,
+                                    "condimento": kcal_condimento, "verdura": kcal_verdura}}
 
     @staticmethod
     def _ripartisci(elementi: list[dict], kcal: float) -> None:
@@ -431,13 +556,54 @@ class Compositore:
         return {"consultate": True, "passaggi": passaggi, "nota": None}
 
 
+def settimana_tipo(turni: list[list[str]], giorni: list[str], principali: list[str],
+                   tipi: list[dict], livello: int, fonte: str) -> dict:
+    """Fonti proteiche di pranzo e cena di ogni giorno, dal calendario."""
+    etichette = {t["id"]: t["etichetta"] for t in tipi}
+    voci = []
+    for g, giorno in enumerate(giorni):
+        voce = {"giorno": giorno}
+        for i, pasto in enumerate(principali):
+            voce[pasto] = [etichette[t] for t in turni[g * len(principali) + i]]
+        voci.append(voce)
+    note = []
+    if vuoti := sum(1 for turno in turni if not turno):
+        pasti = "un pasto" if vuoti == 1 else f"{vuoti} pasti"
+        note.append(f"In {pasti} della settimana il piatto è di cereali e verdure: con questo "
+                    "fabbisogno (e le eventuali esclusioni) le porzioni settimanali della "
+                    "Tabella 9.1 non coprono tutti i pranzi e le cene.")
+    if any(len(turno) > 1 for turno in turni):
+        note.append("Nei pasti con due fonti proteiche le porzioni restano intere, come "
+                    "prevede la Tabella 9.1 per questo fabbisogno.")
+    # la chiave energia_kcal fa abbinare «2000 kcal» al livello nel controllo dei valori
+    return {"livello": {"energia_kcal": livello}, "fonte": fonte, "giorni": voci, "note": note}
+
+
+def _avvisi_del_piano(pasti: list[dict], minimo: int, escluso: bool) -> list[str]:
+    avvisi = []
+    for pasto in pasti:
+        if pasto["tipo"] == "alternative" and len(pasto["alternative"]) < minimo:
+            avvisi.append(f"Per la colazione ho trovato solo {len(pasto['alternative'])} "
+                          "alternative adatte al tuo fabbisogno"
+                          + (" e alle tue esclusioni." if escluso else "."))
+        if pasto["tipo"] == "a_scelta" and not pasto["opzioni"]:
+            avvisi.append(f"Per {pasto['nome']} non ho trovato opzioni adatte"
+                          + (" alle tue esclusioni." if escluso else " al tuo fabbisogno."))
+        if pasto["tipo"] == "principale" and not pasto["carboidrati"]:
+            avvisi.append("Per pranzo e cena non ho trovato carboidrati entro le porzioni "
+                          "massime: chiedi a un dietista come distribuire il tuo fabbisogno.")
+    return avvisi
+
+
 async def componi(profilo: ProfiloUtente, esito_profilo: dict, parametri: dict, chiama,
                   ricerca: str | None) -> dict:
     """Esegue la procedura fissa. Esiti: escluso (rinvio), non_disponibile, ok con la bozza."""
     try:
-        fabbisogno = await chiama("calcola_fabbisogno", {
-            "peso_kg": profilo.peso_kg, "altezza_cm": profilo.altezza_cm, "eta": profilo.eta,
-            "sesso": profilo.sesso, "attivita": profilo.attivita})
+        argomenti = {"peso_kg": profilo.peso_kg, "altezza_cm": profilo.altezza_cm,
+                     "eta": profilo.eta, "sesso": profilo.sesso, "attivita": profilo.attivita}
+        argomenti |= {c: getattr(profilo, c) for c in COMPOSIZIONE
+                      if getattr(profilo, c) is not None}
+        fabbisogno = await chiama("calcola_fabbisogno", argomenti)
     except LimiteChiamate:
         return {"esito": "non_disponibile", "motivo": "limite di chiamate agli strumenti"}
     if fabbisogno.get("esito") == "escluso":
@@ -446,29 +612,29 @@ async def componi(profilo: ProfiloUtente, esito_profilo: dict, parametri: dict, 
         return {"esito": "non_disponibile",
                 "motivo": fabbisogno.get("messaggio", "calcolo del fabbisogno non riuscito")}
 
-    settimana = parametri["settimana"]
+    conf = parametri["piano"]
     fonti = parametri["fonti_proteiche"]
-    tipi = {t["id"]: t for t in fonti["tipi"]}
+    principali = conf["principale"]["pasti"]
+    giorni = parametri["settimana"]["giorni"]
+    kcal = {n: d["energia_kcal"] for n, d in fabbisogno["pasti"].items()}
     livello = livello_piu_vicino(fabbisogno["fabbisogno"]["energia_kcal"], fonti["livelli"])
     compositore = Compositore(parametri, chiama, esito_profilo["allergeni"],
                               esito_profilo["evitare"], ricerca)
-    giorni, volte, avanzate, incompleta = [], {}, 0, False
+    pasti, volte, avanzate, incompleta, settimana = [], {}, 0, False, None
     try:
         disponibili = {t["id"] for t in fonti["tipi"] if await compositore.candidati_tipo(t)}
         volte, avanzate = volte_settimanali(fonti["tipi"], livello, disponibili)
-        principali = settimana["pasti_principali"]
-        turni = calendario(volte, len(settimana["giorni"]) * len(principali),
-                           fonti.get("abbinamenti", []))
-        for g, nome_giorno in enumerate(settimana["giorni"]):
-            compositore.nuovo_giorno()
-            pasti = {}
-            for nome, dati in fabbisogno["pasti"].items():
-                proteine = []
-                if nome in principali:
-                    proteine = [tipi[t] for t in turni[g * len(principali) + principali.index(nome)]]
-                pasti[nome] = await compositore.pasto(nome, dati["energia_kcal"], proteine)
-            giorni.append({"giorno": nome_giorno, "pasti": pasti, "totale": {
-                "energia_kcal": sum(p["totale"]["energia_kcal"] for p in pasti.values())}})
+        pasti_tipo = pasti_per_tipo(fonti["tipi"], volte)
+        pasti_settimana = len(giorni) * len(principali)
+        turni = calendario(pasti_tipo, pasti_settimana, fonti.get("abbinamenti", []))
+        settimana = settimana_tipo(turni, giorni, principali, fonti["tipi"], livello,
+                                   fonti["fonte"])
+        pasti.append(await compositore.colazione(kcal["colazione"]))
+        pasti.append(await compositore.a_scelta("spuntino", kcal["spuntino"]))
+        pasti.append(await compositore.principale(
+            round(sum(kcal[p] for p in principali) / len(principali)), pasti_tipo,
+            pasti_settimana))
+        pasti.append(await compositore.a_scelta("merenda", kcal["merenda"]))
         linee_guida = await compositore.linee_guida(compositore.gruppi_usati)
     except LimiteChiamate:
         incompleta = True
@@ -477,11 +643,11 @@ async def componi(profilo: ProfiloUtente, esito_profilo: dict, parametri: dict, 
         return {"esito": "non_disponibile", "motivo": str(errore)}
 
     avvisi = list(fabbisogno.get("avvisi") or [])
+    escluso = bool(esito_profilo["allergeni"] or esito_profilo["evitare"])
     assenti = [t["etichetta"].lower() for t in fonti["tipi"]
                if volte and t["id"] not in volte and t["volte"][str(livello)] > 0]
     if assenti:
-        motivo = ("nessun alimento compatibile con le tue esclusioni"
-                  if esito_profilo["allergeni"] or esito_profilo["evitare"]
+        motivo = ("nessun alimento compatibile con le tue esclusioni" if escluso
                   else "nessun alimento disponibile nella tabella")
         testo = f"Fonti proteiche assenti dal piano: {', '.join(assenti)} ({motivo})."
         if avanzate:
@@ -491,6 +657,7 @@ async def componi(profilo: ProfiloUtente, esito_profilo: dict, parametri: dict, 
             testo += (" Le loro porzioni settimanali sono passate ad altre fonti proteiche, "
                       "entro le frequenze delle Linee guida.")
         avvisi.append(testo)
+    avvisi += _avvisi_del_piano(pasti, conf["minimo_alternative_colazione"], escluso)
     if esito_profilo["evitare"]:
         avvisi.append(
             "Non ho proposto prodotti confezionati del catalogo: per "
@@ -498,7 +665,7 @@ async def componi(profilo: ProfiloUtente, esito_profilo: dict, parametri: dict, 
             "il catalogo non riporta gli ingredienti. Al loro posto trovi alimenti generici.")
     if incompleta:
         avvisi.append("Piano incompleto: raggiunto il numero massimo di chiamate agli "
-                      "strumenti, alcuni giorni mancano.")
+                      "strumenti, alcune parti del piano mancano.")
     frequenze = [{"tipo": t["etichetta"], "volte": volte.get(t["id"], 0),
                   "volte_linee_guida": t["volte"][str(livello)]} for t in fonti["tipi"]]
     bozza = {
@@ -508,12 +675,13 @@ async def componi(profilo: ProfiloUtente, esito_profilo: dict, parametri: dict, 
         "alimenti_evitati": esito_profilo["evitare"],
         "bmi": fabbisogno["bmi"],
         "dispendio_a_riposo": fabbisogno["dispendio_a_riposo"],
+        **({"composizione": fabbisogno["composizione"]} if "composizione" in fabbisogno else {}),
         "fabbisogno": fabbisogno["fabbisogno"],
         "macronutrienti": fabbisogno["macronutrienti"],
-        # la chiave energia_kcal fa abbinare «2000 kcal» al livello nel controllo dei valori
         "frequenze_settimanali": {"livello": {"energia_kcal": livello},
                                   "fonte": fonti["fonte"], "tipi": frequenze},
-        "giorni": giorni,
+        "piano": {"pasti": pasti, "settimana_tipo": settimana,
+                  "consigli": [dict(c) for c in conf["consigli"]]},
         "linee_guida": linee_guida,
         "avvisi": avvisi,
         "incompleta": incompleta,
@@ -526,25 +694,22 @@ def bozza_json(bozza: dict) -> str:
 
 
 def riepilogo(bozza: dict) -> dict:
-    """Quello che riceve il modello per l'introduzione: tutto tranne i giorni."""
-    dati = {k: v for k, v in bozza.items() if k != "giorni"}
-    dati["giorni_nel_piano"] = len(bozza["giorni"])
+    """Quello che riceve il modello per l'introduzione: tutto tranne gli alimenti del piano."""
+    dati = {k: v for k, v in bozza.items() if k != "piano"}
+    dati["pasti_del_piano"] = [{"pasto": p["nome"], "energia_kcal": p["energia_kcal"]}
+                               for p in bozza["piano"]["pasti"]]
     return dati
 
 
-# --- tabelle del piano, scritte dal codice --------------------------------------------
+# --- piano in Markdown, scritto dal codice ----------------------------------------------
 
-# stato del peso nelle Tabelle CREA → indicazione pratica per pesare; None = nessuna indicazione
-STATO_PESO = {"crudo": "da crudo", "secco, crudo": "da secco", "parte edibile": "senza scarti",
-              "sgocciolato": "sgocciolato", "tal quale": None}
-COME_PESARE = ("**Come pesare:** i grammi si riferiscono all'alimento *da crudo* (prima della "
-               "cottura), *da secco* (legumi prima dell'ammollo), *senza scarti* (frutta senza "
-               "torsolo, semi o buccia non edibile) oppure *sgocciolato*; pane, latte, formaggi, "
-               "olio e prodotti confezionati si pesano così come sono.")
+TITOLO_PIANO = "## Il tuo piano alimentare a scelta libera"
 
 
-def _cella(testo: str) -> str:
-    return str(testo).replace("|", "/").replace("\n", " ")
+def introduzione_pulita(testo: str) -> str:
+    """Introduzione del modello senza righe di titolo: il titolo lo scrive il codice."""
+    righe = [r for r in testo.strip().splitlines() if not r.lstrip().startswith("#")]
+    return "\n".join(righe).strip()
 
 
 def _marca_breve(marca: str) -> str:
@@ -553,50 +718,122 @@ def _marca_breve(marca: str) -> str:
     return marca.split(" - ")[0].split(",")[0].strip()
 
 
-def _alimento(voce: dict) -> str:
-    nome, stato = voce["nome"], voce.get("stato")
-    indicazione = STATO_PESO.get(stato, stato) if stato else None
-    if indicazione:
-        # «Tonno in salamoia, sgocciolato» + «sgocciolato»: lo stato non si ripete nel nome
-        parti = [p for p in nome.split(", ") if normalizza(p) != normalizza(stato)]
-        nome = ", ".join(parti)
-    testo = nome
-    if voce.get("marca"):
-        testo += f" ({_marca_breve(voce['marca'])})"
-    if voce.get("nutriscore"):
-        testo += f", Nutri-Score {str(voce['nutriscore']).upper()}"
-    if indicazione:  # «Manzo (girello), da crudo»: niente due parentesi di fila
-        testo += f", {indicazione}" if "(" in testo else f" ({indicazione})"
-    return _cella(testo)
+def nome_breve(nome: str, nota: str | None = None, prodotto: bool = False) -> str:
+    """'Orata d'allevamento, filetti' -> 'orata d'allevamento (filetti)'; lo stato già
+    indicato dalla nota non si ripete; i nomi dei prodotti restano come sono."""
+    if prodotto:
+        return nome
+    parti = [p for p in nome.split(", ") if not nota or normalizza(p) != normalizza(nota)]
+    testo = parti[0] + "".join(f" ({p})" for p in parti[1:])
+    return testo[:1].lower() + testo[1:]
 
 
-def tabelle_markdown(bozza: dict) -> str:
-    """Esclusi, avvisi, frequenze delle fonti proteiche e una tabella per giorno. La quantità
-    viene prima del nome: un nome di prodotto con una parola di nutriente (es. «0% grassi»)
-    non può così abbinarsi ai grammi nel controllo dei valori, che li confronta con tutti i
-    numeri della bozza; le kcal si confrontano con `energia_kcal`."""
+def _elenco(nomi: list[str]) -> str:
+    return nomi[0] if len(nomi) == 1 else ", ".join(nomi[:-1]) + " o " + nomi[-1]
+
+
+def testo_riga(riga: dict) -> str:
+    """«120 g pasta di semola o riso brillato»: la quantità viene prima dei nomi, così il
+    controllo dei valori (D23) non la abbina a un nutriente citato nella stessa riga."""
+    nota = riga.get("nota")
+    prodotto = riga.get("codice_a_barre") is not None
+    elenco = _elenco([nome_breve(n, nota, prodotto) for n in riga["nomi"]])
+    testo = f"{riga['grammi']} g {elenco}"
+    if riga.get("marca"):
+        testo += f" ({_marca_breve(riga['marca'])})"
+    if riga.get("nutriscore"):
+        testo += f", Nutri-Score {str(riga['nutriscore']).upper()}"
+    if riga.get("pezzi"):
+        testo += f" ({riga['pezzi']})"
+    if nota and _radice(nota.split()[-1]) not in normalizza(elenco):
+        testo += f" ({nota})"
+    return testo
+
+
+def testo_consiglio(consiglio: dict) -> str:
+    testo = consiglio["testo"]
+    if consiglio.get("fonte"):
+        testo = f"{testo.rstrip('.')} ({consiglio['fonte']})."
+    return testo
+
+
+def testo_fabbisogno(bozza: dict) -> str:
+    testo = f"{bozza['fabbisogno']['energia_kcal']} kcal al giorno"
+    if composizione := bozza.get("composizione"):
+        percentuale = f"{composizione['massa_grassa_percentuale']:g}".replace(".", ",")
+        testo += f" · massa grassa {percentuale}% ({composizione['origine']})"
+    return testo
+
+
+def testo_esclusi(bozza: dict) -> str:
     esclusi = bozza["allergeni_esclusi"] + bozza["alimenti_evitati"]
-    righe = ["**Esclusi dal piano:** " + (", ".join(esclusi) if esclusi else
-                                          "nessuno (non hai indicato allergie o alimenti da evitare)")]
+    return ", ".join(esclusi) if esclusi else \
+        "nessuno (non hai indicato allergie o alimenti da evitare)"
+
+
+def titolo_pasto(pasto: dict) -> str:
+    testo = f"{pasto['titolo']} · circa {pasto['energia_kcal']} kcal"
+    return testo + " ciascuno" if pasto["tipo"] == "principale" else testo
+
+
+def etichetta_turno(etichette: list[str]) -> str:
+    return " e ".join(etichette) if etichette else "Cereali e verdure"
+
+
+def testo_volte(volte: int) -> str:
+    return f"{volte} {'volta' if volte == 1 else 'volte'} a settimana"
+
+
+def _markdown_pasto(pasto: dict) -> list[str]:
+    righe = ["", f"### {titolo_pasto(pasto)}"]
+    if pasto["tipo"] == "alternative":
+        if not pasto["alternative"]:
+            return righe + ["Nessuna alternativa compatibile: vedi gli avvisi."]
+        righe.append("Scegli una delle alternative.")
+        for n, alternativa in enumerate(pasto["alternative"], 1):
+            righe += ["", f"**Alternativa n. {n}**"]
+            righe += [f"- {testo_riga(r)}" for r in alternativa["righe"]]
+    elif pasto["tipo"] == "a_scelta":
+        if not pasto["opzioni"]:
+            return righe + ["Nessuna opzione compatibile: vedi gli avvisi."]
+        righe += ["A scelta tra:"] + [f"- {testo_riga(r)}" for r in pasto["opzioni"]]
+    else:
+        verdure = _elenco([nome_breve(v) for v in pasto["verdure"]]) if pasto["verdure"] else ""
+        righe.append("Verdure crude o cotte: libere"
+                     + (f" (ad esempio {verdure})." if verdure else "."))
+        if pasto["carboidrati"]:
+            righe += ["", "**Carboidrati**, uno a scelta tra:"]
+            righe += [f"- {testo_riga(r)}" for r in pasto["carboidrati"]]
+        if pasto["proteine"]:
+            righe += ["", "**Proteine**, una a scelta secondo la settimana tipo:"]
+            for proteina in pasto["proteine"]:
+                righe.append(f"- *{proteina['etichetta']}*, {testo_volte(proteina['volte'])}:")
+                righe += [f"  - {testo_riga(r)}" for r in proteina["righe"]]
+        if pasto["condimento"]:
+            righe += ["", "**Condimento**"] + [f"- {testo_riga(r)}" for r in pasto["condimento"]]
+    return righe
+
+
+def markdown_piano(bozza: dict) -> str:
+    """Esclusi, fabbisogno, avvisi, consigli, pasti e settimana tipo, dalla bozza. Ogni
+    quantità sta all'inizio di una voce di elenco, una per riga (spec «Una quantità per riga»)."""
+    righe = [f"**Esclusi dal piano:** {testo_esclusi(bozza)}", "",
+             f"**Fabbisogno:** {testo_fabbisogno(bozza)}"]
     if bozza["avvisi"]:
         righe += ["", "**Avvisi:**"] + [f"- {a}" for a in bozza["avvisi"]]
-    frequenze = bozza["frequenze_settimanali"]
-    livello = frequenze["livello"]["energia_kcal"]
-    righe += ["", "### Fonti proteiche nella settimana", "",
-              f"Pranzi e cene seguono la colonna da {livello} kcal/die della Tabella 9.1 delle "
-              "Linee guida CREA, la più vicina al tuo fabbisogno.", "",
-              "| Fonte | Volte nel piano | Volte nelle Linee guida |", "|---|---|---|"]
-    righe += [f"| {f['tipo']} | {f['volte']} | {f['volte_linee_guida']} |"
-              for f in frequenze["tipi"]]
-    righe += ["", f"*Fonte: {frequenze['fonte']}*"]
-    if bozza["giorni"]:
-        righe += ["", COME_PESARE]
-    for giorno in bozza["giorni"]:
-        righe += ["", f"### {giorno['giorno']} (totale {giorno['totale']['energia_kcal']} kcal)",
-                  "", "| Pasto | Quantità | Alimento | kcal |", "|---|---|---|---|"]
-        for nome, pasto in giorno["pasti"].items():
-            for i, voce in enumerate(pasto["alimenti"]):
-                etichetta = nome.capitalize() if i == 0 else ""
-                righe.append(f"| {etichetta} | {voce['grammi']} g | {_alimento(voce)} | "
-                             f"{voce['energia_kcal']} kcal |")
+    piano = bozza["piano"]
+    righe += ["", "### Consigli generali"]
+    righe += [f"- {testo_consiglio(c)}" for c in piano["consigli"]]
+    for pasto in piano["pasti"]:
+        righe += _markdown_pasto(pasto)
+    settimana = piano["settimana_tipo"]
+    if settimana:
+        righe += ["", "### Settimana tipo",
+                  f"Pranzi e cene seguono la colonna da {settimana['livello']['energia_kcal']} "
+                  "kcal/die della Tabella 9.1 delle Linee guida CREA, la più vicina al tuo "
+                  "fabbisogno.", "", "| Giorno | Pranzo | Cena |", "|---|---|---|"]
+        righe += [f"| {g['giorno']} | {etichetta_turno(g['pranzo'])} | "
+                  f"{etichetta_turno(g['cena'])} |" for g in settimana["giorni"]]
+        righe += ["", f"*Fonte: {settimana['fonte']}*"]
+        righe += [f"- {nota}" for nota in settimana["note"]]
     return "\n".join(righe)

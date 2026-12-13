@@ -37,6 +37,7 @@ def test_richiesta_non_valida(ambiente, cronologia):
     modello = ModelloFinto()
     risultato = _turno(cronologia, modello=modello, strumenti=[])
     assert risultato["errore"]["codice"] == "richiesta_non_valida"
+    assert risultato["allegato"] is None
     assert modello.chiamate_router == [] and modello.chiamate_modello == []
 
 
@@ -93,7 +94,8 @@ def test_turno_completo_con_server_prodotti_reale(ambiente):
     # il risultato reale di verifica_allergeni è tornato al modello
     ultimo_input = modello.chiamate_modello[2][-1]
     assert '"esito": "presente"' in ultimo_input.content
-    assert set(risultato) == {"risposta", "fonti", "strumenti", "errore"}
+    assert set(risultato) == {"risposta", "fonti", "strumenti", "errore", "allegato"}
+    assert risultato["allegato"] is None  # il PDF c'è solo nelle risposte con il piano
 
 
 def test_due_turni_indipendenti(ambiente):

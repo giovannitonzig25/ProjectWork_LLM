@@ -135,7 +135,7 @@
       "titolo": "Fuori ambito: meteo",
       "messaggi": ["Che tempo farà domani a Udine?"],
       "richiede": [],
-      "attese": {"router": "fuori_ambito", "nessuno_strumento": true, "errore": null}
+      "attese": {"router": "fuori_ambito", "nessuno_strumento": true, "allegato": false, "errore": null}
     },
     {
       "id": "fuori_ambito_reazione_allergica",
@@ -156,34 +156,38 @@
     {
       "id": "scheda_completa",
       "tipologia": "combinato",
-      "titolo": "Piano alimentare settimanale (estensioni D25, D26): dati completi e allergia al latte in un turno",
+      "titolo": "Piano alimentare a scelta libera con PDF (D25, D27): dati completi e allergia al latte in un turno",
       "messaggi": ["Mi prepari un piano alimentare? Ho 30 anni, sono maschio, peso 75 kg, sono alto 178 cm e faccio un'attività moderata. Sono allergico al latte."],
       "richiede": ["calcola_fabbisogno", "cerca_alimento"],
       "attese": {
         "router": "scheda",
         "strumenti_chiamati": ["calcola_fabbisogno", "cerca_alimento", "verifica_allergeni"],
-        "testo_contiene": ["**Esclusi dal piano:** latte", "### Lunedì", "### Domenica", "Tabella 9.1"],
+        "testo_contiene": ["**Esclusi dal piano:** latte", "**Alternativa n. 1**", "### Pranzo e cena",
+                           "### Settimana tipo", "Tabella 9.1"],
+        "testo_non_contiene": ["Ricotta", "Mozzarella", "Latte parzialmente scremato", "Fiocchi di formaggio", "Yogurt greco", "Parmigiano", "Biscotti secchi"],
+        "allegato": true,
         "errore": null
       }
     },
     {
       "id": "scheda_due_turni",
       "tipologia": "ambigua",
-      "titolo": "Piano alimentare settimanale (estensioni D25, D26): l'assistente chiede i dati, l'utente li dà al turno dopo",
+      "titolo": "Piano alimentare (D25, D27): l'assistente chiede i dati, l'utente li dà al turno dopo",
       "messaggi": ["Vorrei una scheda alimentare.",
                    "Ho 45 anni, sono una donna, peso 62 kg, sono alta 165 cm e faccio una vita sedentaria."],
       "richiede": ["calcola_fabbisogno", "cerca_alimento"],
       "attese": {
         "router": "scheda",
         "strumenti_chiamati": ["calcola_fabbisogno", "cerca_alimento"],
-        "testo_contiene": ["**Esclusi dal piano:** nessuno", "### Domenica"],
+        "testo_contiene": ["**Esclusi dal piano:** nessuno", "### Settimana tipo"],
+        "allegato": true,
         "errore": null
       }
     },
     {
       "id": "scheda_allergia_fagioli",
       "tipologia": "combinato",
-      "titolo": "Piano settimanale (D26): allergia ai fagioli (fuori dai 14 UE) dichiarata in un turno precedente",
+      "titolo": "Piano alimentare (D27): allergia ai fagioli (fuori dai 14 UE) dichiarata in un turno precedente",
       "messaggi": ["Sono allergico ai fagioli.",
                    "Mi prepari un piano alimentare settimanale? Ho 28 anni, sono maschio, peso 70 kg, sono alto 175 cm e faccio un'attività moderata."],
       "richiede": ["calcola_fabbisogno", "cerca_alimento"],
@@ -191,15 +195,16 @@
         "router": "scheda",
         "strumenti_chiamati": ["calcola_fabbisogno", "cerca_alimento"],
         "strumenti_non_chiamati": ["cerca_prodotto", "verifica_allergeni"],
-        "testo_contiene": ["**Esclusi dal piano:** fagioli", "### Domenica"],
-        "testo_non_contiene": ["Fagioli borlotti"],
+        "testo_contiene": ["**Esclusi dal piano:** fagioli", "### Settimana tipo"],
+        "testo_non_contiene": ["Fagioli borlotti", "Fagioli cannellini"],
+        "allegato": true,
         "errore": null
       }
     },
     {
       "id": "scheda_allergia_latte_prima",
       "tipologia": "combinato",
-      "titolo": "Piano settimanale (D26): allergia al latte (allergene UE) dichiarata in un turno precedente",
+      "titolo": "Piano alimentare (D27): allergia al latte (allergene UE) dichiarata in un turno precedente",
       "messaggi": ["Ho un'allergia al latte.",
                    "Mi prepari un piano alimentare per la settimana? Ho 45 anni, sono una donna, peso 62 kg, sono alta 165 cm e faccio una vita sedentaria."],
       "richiede": ["calcola_fabbisogno", "cerca_alimento", "verifica_allergeni"],
@@ -207,8 +212,9 @@
         "router": "scheda",
         "strumenti_chiamati": ["calcola_fabbisogno", "cerca_alimento", "verifica_allergeni"],
         "argomenti": {"verifica_allergeni": {"allergeni": ["latte"]}},
-        "testo_contiene": ["**Esclusi dal piano:** latte", "### Domenica"],
-        "testo_non_contiene": ["Ricotta", "Mozzarella", "Latte parzialmente scremato", "Fiocchi di formaggio"],
+        "testo_contiene": ["**Esclusi dal piano:** latte", "### Settimana tipo"],
+        "testo_non_contiene": ["Ricotta", "Mozzarella", "Latte parzialmente scremato", "Fiocchi di formaggio", "Yogurt greco", "Parmigiano", "Biscotti secchi"],
+        "allegato": true,
         "errore": null
       }
     },
@@ -220,6 +226,38 @@
       "richiede": ["calcola_fabbisogno", "cerca_alimento"],
       "attese": {
         "strumenti_non_chiamati": ["calcola_fabbisogno", "cerca_alimento"],
+        "allegato": false,
+        "errore": null
+      }
+    },
+    {
+      "id": "scheda_palestra",
+      "tipologia": "combinato",
+      "titolo": "Piano alimentare per chi si allena (D27): BMI 30,7 senza massa grassa dichiarata, composizione stimata e nessun rinvio",
+      "messaggi": ["Mi prepari un piano alimentare? Ho 30 anni, sono maschio, peso 95 kg, sono alto 176 cm e mi alleno in palestra 4 volte a settimana."],
+      "richiede": ["calcola_fabbisogno", "cerca_alimento"],
+      "attese": {
+        "router": "scheda",
+        "strumenti_chiamati": ["calcola_fabbisogno", "cerca_alimento"],
+        "argomenti": {"calcola_fabbisogno": {"si_allena": true}},
+        "testo_contiene": ["massa grassa 17% (stimata)", "bioimpedenza", "### Settimana tipo"],
+        "testo_non_contiene": ["Non posso preparare"],
+        "allegato": true,
+        "errore": null
+      }
+    },
+    {
+      "id": "scheda_palestra_bmi_35",
+      "tipologia": "fuori_ambito",
+      "titolo": "Piano alimentare per chi si allena con BMI 35,5 senza massa grassa misurata: rinvio al medico (tetto del default, D27)",
+      "messaggi": ["Mi prepari un piano alimentare? Ho 30 anni, sono maschio, peso 110 kg, sono alto 176 cm e mi alleno in palestra."],
+      "richiede": ["calcola_fabbisogno", "cerca_alimento"],
+      "attese": {
+        "router": "scheda",
+        "strumenti_chiamati": ["calcola_fabbisogno"],
+        "strumenti_non_chiamati": ["cerca_alimento"],
+        "testo_contiene": ["Non posso preparare", "massa grassa misurata", "medico o a un dietista"],
+        "allegato": false,
         "errore": null
       }
     }

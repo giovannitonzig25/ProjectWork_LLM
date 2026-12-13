@@ -103,3 +103,85 @@ def test_proteine_minimo_per_kg():
     parametri = dict(PARAMETRI, proteine_percentuale=5)
     r = calcolo.calcola_fabbisogno(parametri, **ADULTO)
     assert r["macronutrienti"]["proteine"] == round(0.9 * 75)
+
+
+# --- composizione corporea (change piano-scelta-libera-pdf) --------------------------------
+
+ATLETA = dict(peso_kg=90, altezza_cm=180, eta=30, sesso="m", attivita="attiva")
+
+
+def test_massa_grassa_dichiarata_katch_mcardle():
+    r = calcolo.calcola_fabbisogno(PARAMETRI, **ATLETA, massa_grassa_percentuale=15)
+    assert r["esito"] == "ok"
+    assert r["composizione"] == {"massa_grassa_percentuale": 15.0, "massa_magra_kg": 76.5,
+                                 "origine": "dichiarata"}
+    assert r["dispendio_a_riposo"]["energia_kcal"] == 2022.4  # 370 + 21,6 * 76,5
+    assert r["fabbisogno"]["energia_kcal"] == round(2022.4 * PARAMETRI["livelli_attivita"]["attiva"])
+    assert not any("massa grassa" in a for a in r["avvisi"])
+
+
+def test_massa_grassa_in_kg_e_massa_magra():
+    r = calcolo.calcola_fabbisogno(PARAMETRI, **dict(ATLETA, peso_kg=80), massa_grassa_kg=12)
+    assert r["composizione"]["massa_grassa_percentuale"] == 15.0
+    assert r["composizione"]["massa_magra_kg"] == 68.0
+    r2 = calcolo.calcola_fabbisogno(PARAMETRI, **dict(ATLETA, peso_kg=80), massa_magra_kg=68)
+    assert r2["composizione"] == r["composizione"]
+    assert r2["dispendio_a_riposo"]["energia_kcal"] == round(370 + 21.6 * 68, 1)
+
+
+def test_percentuale_dichiarata_prevale_sui_kg():
+    r = calcolo.calcola_fabbisogno(PARAMETRI, **ATLETA, massa_grassa_percentuale=20,
+                                   massa_grassa_kg=9)
+    assert r["composizione"]["massa_grassa_percentuale"] == 20.0
+
+
+@pytest.mark.parametrize("sesso,attesa", [("m", 17), ("f", 24)])
+def test_default_per_chi_si_allena(sesso, attesa):
+    r = calcolo.calcola_fabbisogno(PARAMETRI, peso_kg=95, altezza_cm=176, eta=30, sesso=sesso,
+                                   attivita="attiva", si_allena=True)
+    assert r["esito"] == "ok" and r["bmi"] == 30.7
+    assert r["composizione"]["origine"] == "stimata"
+    assert r["composizione"]["massa_grassa_percentuale"] == attesa
+    assert any("massa grassa" in a and "bioimpedenza" in a for a in r["avvisi"])
+
+
+def test_senza_allenamento_ne_composizione_invariato():
+    r = calcolo.calcola_fabbisogno(PARAMETRI, **ADULTO, si_allena=False)
+    assert "composizione" not in r
+    assert r["dispendio_a_riposo"]["energia_kcal"] == 1717.5
+
+
+def test_bmi_alto_con_massa_grassa_dichiarata_ammesso():
+    r = calcolo.calcola_fabbisogno(PARAMETRI, **dict(ATLETA, peso_kg=100),
+                                   massa_grassa_percentuale=14)
+    assert r["bmi"] == 30.9 and r["esito"] == "ok"
+
+
+def test_massa_grassa_dichiarata_oltre_la_soglia():
+    r = calcolo.calcola_fabbisogno(PARAMETRI, peso_kg=70, altezza_cm=165, eta=35, sesso="f",
+                                   attivita="moderata", massa_grassa_percentuale=35)
+    assert r["esito"] == "escluso"
+    assert "massa grassa" in r["messaggio"] and "fabbisogno" not in r
+
+
+def test_tetto_bmi_con_la_stima():
+    r = calcolo.calcola_fabbisogno(PARAMETRI, peso_kg=115, altezza_cm=178, eta=30, sesso="m",
+                                   attivita="attiva", si_allena=True)
+    assert r["esito"] == "escluso"
+    assert "BMI" in r["messaggio"] and "massa grassa" in r["messaggio"]
+
+
+def test_sottopeso_escluso_anche_con_composizione():
+    r = calcolo.calcola_fabbisogno(PARAMETRI, **dict(ATLETA, peso_kg=55),
+                                   massa_grassa_percentuale=10)
+    assert r["esito"] == "escluso" and "BMI" in r["messaggio"]
+
+
+@pytest.mark.parametrize("argomenti", [{"massa_grassa_percentuale": 80},
+                                       {"massa_grassa_percentuale": 1},
+                                       {"massa_grassa_kg": 95},
+                                       {"massa_magra_kg": 120}])
+def test_composizione_non_plausibile(argomenti):
+    r = calcolo.calcola_fabbisogno(PARAMETRI, **ATLETA, **argomenti)
+    assert r["esito"] == "errore"
+    assert "massa" in r["messaggio"]

@@ -1,6 +1,6 @@
 """Un turno di conversazione nel formato del contratto 2 (design D7, D9).
 
-    esegui_turno(cronologia) -> {"risposta", "fonti", "strumenti", "errore"}
+    esegui_turno(cronologia) -> {"risposta", "fonti", "strumenti", "errore", "allegato"}
 
 L'agente è stateless: ogni chiamata riceve tutta la cronologia della conversazione
 e non conserva nulla. Nessuna eccezione esce da qui: gli errori diventano `errore`.
@@ -46,6 +46,7 @@ def risultato_errore(codice: str, messaggio: str | None = None) -> dict:
     return {
         "risposta": "", "fonti": [], "strumenti": [],
         "errore": {"codice": codice, "messaggio": messaggio or MESSAGGI_ERRORE[codice]},
+        "allegato": None,
     }
 
 
@@ -95,6 +96,7 @@ async def _esegui(messaggi, modello, modello_router, strumenti, config) -> dict:
         "fonti": stato.get("fonti", []),
         "strumenti": stato.get("strumenti_usati", []),
         "errore": None,
+        "allegato": stato.get("allegato"),  # PDF del piano, solo nel ramo scheda (D27)
     }
 
 

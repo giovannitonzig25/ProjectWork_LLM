@@ -1,6 +1,6 @@
 # Documenti e retrieval — `retrieval/`
 
-Ingestion delle *Linee guida per una sana alimentazione* (CREA, revisione 2018) in Qdrant e ricerca semantica di base, indipendente dall'agente (change OpenSpec `rag-ingestion-baseline`).
+Ingestion delle *Linee guida per una sana alimentazione* (CREA, revisione 2018) in Qdrant e ricerca semantica di base, indipendente dall'agente (change OpenSpec `rag-ingestion-baseline`, archiviato in `openspec/changes/archive/2026-12-13-rag-ingestion-baseline/`; spec in `openspec/specs/`).
 
 Scelte, limiti ed evidenze: [`docs/retrieval.md`](../docs/retrieval.md). Formato dei risultati: `docs/contratti.md`, contratto 1.
 

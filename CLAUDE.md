@@ -249,12 +249,31 @@ Proprietario: *da indicare*. Contenuto: ingestion delle linee guida CREA, collez
 - Si registrano posizione e score della fonte attesa. La calibrazione delle soglie va documentata.
 - Si cambia un parametro per volta e si ripetono le stesse domande (Lez. 7).
 
+### Stato (13/12/2026)
+- **Fatto, ma non ancora su `dev`**: la baseline di ingestion e ricerca è sul branch `feature/rag`. Il change OpenSpec è archiviato in `openspec/changes/archive/2026-12-13-rag-ingestion-baseline/`; le spec correnti sono `openspec/specs/ingestion-linee-guida/` e `openspec/specs/ricerca-linee-guida/`.
+- Codice in `retrieval/rag/`, comandi da `retrieval/` (vedi `retrieval/README.md`):
+  - `python -m rag.ingestion [--solo-analisi] [--ricrea]`
+  - `python -m rag.ricerca "domanda" [--direttiva N] [--k K] [--json]`
+  - `python -m rag.valutazione --k 5`
+  - `pytest`
+- Diario, scelte, limiti e **baseline ufficiale** in `docs/retrieval.md`, §7: 811 chunk, 65 test, Hit@5 62,5%, MRR@5 0,525. Il dataset `retrieval/valutazione/domande.json` **non si modifica**, perché serve ai confronti.
+- **Non ancora fatto**, un change ciascuno:
+  - server MCP `cerca_linee_guida` e blocco compose nell'agente;
+  - soglie sullo score;
+  - testo troncato nello strumento;
+  - RAG avanzato (riscrittura, RRF, reranking).
+
+### Decisioni prese
+- **Estrazione**: PyMuPDF, una libreria nuova da segnalare al gruppo. Titoli di sezione riconosciuti dal grassetto; le 13 direttive dai titoli dell'indice.
+- **Corpus**: solo le 13 direttive. Esclusi Presentazione, Preface e Introduzione; niente Dossier scientifico per ora. Le tabelle illeggibili sono escluse (`retrieval/config/esclusioni.json`).
+- **Chunking**: per sezione, 1200 caratteri con overlap 200, su confini di frase.
+- **`direttiva`**: un intero da 1 a 13; il titolo va nel campo `titolo_direttiva`.
+- **ID citabili** nel formato `d7-s3-c2`, compatibili con `agente/grafo/citazioni.py`; nel database si usa un UUIDv5 derivato.
+- **Server MCP**: separato, in `retrieval/`, avviato nel container dell'agente (contratto 1).
+
 ### Ancora da decidere
-- Quale server MCP espone `cerca_linee_guida`: uno proprio o quello dei prodotti.
-- Dimensione dei chunk e overlap.
-- Come estrarre il testo dal PDF.
-- Se includere capitoli del Dossier scientifico.
-- Elenco esatto dei valori di `direttiva`.
+- Proposta all'Agente: aggiungere `titolo_direttiva` alle fonti di `POST /chat`.
+- Nome del branch della parte: `feature/rag` (attuale) o `feature/retrieval` (CLAUDE.md di `feature/setup-openspec`).
 
 ---
 

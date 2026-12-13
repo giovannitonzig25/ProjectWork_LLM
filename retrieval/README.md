@@ -60,7 +60,7 @@ pytest                                    # test senza servizi (quelli sul PDF r
 - Se cambiano PDF, parser, esclusioni o chunking, i punti vecchi si rimuovono **dopo** che i nuovi sono stati scritti.
 - In caso di errore la collezione non viene mai cancellata né ricreata: solo `--ricrea` lo fa.
 - Durante la scrittura la collezione è segnata `in_aggiornamento` e la ricerca la rifiuta (`collezione_in_aggiornamento`). Se un'ingestion si interrompe a metà, si riesegue fino in fondo.
-- `EMBEDDING_ARRICCHIMENTO=titoli` mette numero e titolo della direttiva e titolo della sezione davanti al testo inviato all'embedder. Il testo restituito resta quello originale. Il valore si cambia rieseguendo `python -m rag.ingestion`, che aggiorna i punti con upsert senza `--ricrea`. La valutazione si rifiuta di partire se l'arricchimento configurato è diverso da quello della collezione.
+- `EMBEDDING_ARRICCHIMENTO=titoli`, il **default**, mette numero e titolo della direttiva e titolo della sezione davanti al testo inviato all'embedder. Con `nessuno` si riproduce la baseline (`docs/retrieval.md` §7 e §8.4). Il testo restituito resta quello originale. Il valore si cambia rieseguendo `python -m rag.ingestion`, che aggiorna i punti con upsert senza `--ricrea`. La valutazione si rifiuta di partire se l'arricchimento configurato è diverso da quello della collezione.
 - `--tabella` filtra su `contiene_tabella`, un dato strutturale: non indica che il chunk sia affidabile (vedi `qualita_estrazione`).
 
 ## Struttura

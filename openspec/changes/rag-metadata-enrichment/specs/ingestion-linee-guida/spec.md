@@ -1,15 +1,20 @@
 ## ADDED Requirements
 
 ### Requirement: Testo arricchito per l'embedding
-Con l'arricchimento attivo, il testo inviato al modello di embedding per ogni chunk SHALL contenere, dopo il prefisso per i documenti e prima del testo del chunk, il numero e il titolo della direttiva e il titolo della sezione. Con l'arricchimento disattivato SHALL essere il prefisso seguito dal solo testo del chunk, come nella baseline. L'arricchimento MUST NOT cambiare `testo`, gli altri campi del payload, gli ID o il chunking.
+Con l'arricchimento attivo, il testo inviato al modello di embedding per ogni chunk SHALL contenere, dopo il prefisso per i documenti e prima del testo del chunk, il numero e il titolo della direttiva e il titolo della sezione. L'arricchimento SHALL essere attivo per default. Disattivato esplicitamente, il testo SHALL essere il prefisso seguito dal solo testo del chunk, come nella baseline. L'arricchimento MUST NOT cambiare `testo`, gli altri campi del payload, gli ID o il chunking.
 
 #### Scenario: Testo inviato con arricchimento
 - **GIVEN** l'arricchimento attivo, il prefisso `search_document: ` e un chunk della direttiva 7 «Il sale? Meno è meglio», sezione «1. Abbiamo bisogno del sale?»
 - **WHEN** si calcolano gli embedding
 - **THEN** il testo ricevuto dal modello inizia con `search_document: `, contiene «7», «Il sale? Meno è meglio» e «1. Abbiamo bisogno del sale?» e termina con il testo originale del chunk
 
+#### Scenario: Arricchimento attivo per default
+- **GIVEN** nessuna configurazione esplicita dell'arricchimento
+- **WHEN** si calcolano gli embedding
+- **THEN** il testo ricevuto dal modello contiene i titoli di direttiva e sezione prima del testo del chunk
+
 #### Scenario: Testo inviato senza arricchimento
-- **GIVEN** l'arricchimento disattivato
+- **GIVEN** l'arricchimento disattivato esplicitamente, per riprodurre la baseline
 - **WHEN** si calcolano gli embedding
 - **THEN** il testo ricevuto dal modello è esattamente il prefisso seguito dal testo del chunk
 

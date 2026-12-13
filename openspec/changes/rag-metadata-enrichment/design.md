@@ -44,7 +44,7 @@ Gli elementi esistenti su cui si innesta il change:
 - **Limite noto**: con `QdrantClient(":memory:")` gli indici non hanno effetto. La loro presenza si verifica sul Qdrant reale con `payload_schema` della collezione; nei test si verifica solo che gli embedding non vengano chiamati e che i punti non cambino.
 
 ### D3. Testo arricchito: una funzione pura, usata solo verso l'embedder
-- Nuova variabile `EMBEDDING_ARRICCHIMENTO`, con valori `nessuno` (default) e `titoli`. Qualsiasi altro valore solleva `ConfigurazioneNonValida`.
+- Nuova variabile `EMBEDDING_ARRICCHIMENTO`, con valori `titoli` e `nessuno`. Durante gli esperimenti il default era `nessuno`; dopo la valutazione del §8.3 l'utente ha scelto `titoli` come default del progetto. `nessuno` resta per riprodurre la baseline. Qualsiasi altro valore solleva `ConfigurazioneNonValida`.
 - Nuova funzione `testo_per_embedding(chunk, arricchimento) -> str` in `embedding.py`. Con `titoli` restituisce:
   ```
   Direttiva 7. Il sale? Meno è meglio
@@ -125,11 +125,12 @@ Tutti con Qdrant `:memory:` ed `EmbedderFinto`, aggiunti ai file esistenti:
 
 ## Migration Plan
 
-- Variabile nuova con default `nessuno`: senza modifiche al `.env`, il comportamento è quello della baseline.
+- Variabile nuova con default `titoli`, scelto dopo la valutazione. Una collezione indicizzata con la baseline va reindicizzata con `python -m rag.ingestion`, senza `--ricrea`: finché non lo è, la valutazione segnala la discordanza.
 - **Passaggio**: con `EMBEDDING_ARRICCHIMENTO=titoli` si riesegue `python -m rag.ingestion`.
 - **Ritorno indietro**: con `nessuno` si riesegue la stessa ingestion, senza `--ricrea`.
 - L'indice su `contiene_tabella` resta in entrambi i casi.
 
-## Open Questions
+## Decisione finale
 
-- **Configurazione da lasciare dopo il change**: quale valore di `EMBEDDING_ARRICCHIMENTO` resta nella collezione e in `.env.example` per l'agente? Si decide con l'utente sui risultati. Non cambia spec né task: varia solo il valore di una riga e quale ingestion si esegue per ultima.
+- **Configurazione scelta** (decisione dell'utente, 13/12/2026): `EMBEDDING_ARRICCHIMENTO=titoli` è il default nel codice e in `.env.example`, sulla base del §8.3 di `docs/retrieval.md`. Hit@5 passa da 62,5% a 75%, MRR@5 da 0,525 a 0,594, e nessuna domanda peggiora per posizione.
+- **Riproducibilità**: `nessuno` resta disponibile per riprodurre la baseline.

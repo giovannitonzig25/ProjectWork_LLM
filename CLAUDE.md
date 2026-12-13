@@ -250,7 +250,7 @@ Proprietario: *da indicare*. Contenuto: ingestion delle linee guida CREA, collez
 - Si cambia un parametro per volta e si ripetono le stesse domande (Lez. 7).
 
 ### Stato (13/12/2026)
-- **Fatto, ma non ancora su `dev`**: la baseline di ingestion e ricerca è sul branch `feature/rag`. Il change OpenSpec è archiviato in `openspec/changes/archive/2026-12-13-rag-ingestion-baseline/`; le spec correnti sono `openspec/specs/ingestion-linee-guida/` e `openspec/specs/ricerca-linee-guida/`.
+- **Fatto, ma non ancora su `dev`**: la baseline di ingestion e ricerca è sul branch `feature/rag`. I change OpenSpec sono archiviati in `openspec/changes/archive/2026-12-13-rag-ingestion-baseline/` e `openspec/changes/archive/2026-12-13-rag-metadata-enrichment/`; le spec correnti sono `openspec/specs/ingestion-linee-guida/` e `openspec/specs/ricerca-linee-guida/`.
 - Codice in `retrieval/rag/`, comandi da `retrieval/` (vedi `retrieval/README.md`):
   - `python -m rag.ingestion [--solo-analisi] [--ricrea] [--solo-indici]`
   - `python -m rag.ricerca "domanda" [--direttiva N] [--tabella si|no] [--k K] [--json]`
@@ -258,10 +258,11 @@ Proprietario: *da indicare*. Contenuto: ingestion delle linee guida CREA, collez
   - `python -m rag.confronto A.jsonl B.jsonl`, per confrontare due valutazioni
   - `pytest`
 - Diario, scelte, limiti e **baseline ufficiale** in `docs/retrieval.md`, §7: 811 chunk, 65 test, Hit@5 62,5%, MRR@5 0,525. Il dataset `retrieval/valutazione/domande.json` **non si modifica**, perché serve ai confronti.
-- **Change `rag-metadata-enrichment`** (implementato, da archiviare dopo l'approvazione), risultati in `docs/retrieval.md` §8:
+- **Change `rag-metadata-enrichment`** (archiviato; la parte della Lez. 7 è conclusa), risultati e limiti in `docs/retrieval.md` §8:
   - filtro `contiene_tabella` (solo argomento per nome, fuori dallo schema MCP) e indice booleano;
-  - `EMBEDDING_ARRICCHIMENTO=nessuno|titoli`: titoli di direttiva e sezione nel testo indicizzato. Hit@5 75%, MRR@5 0,594 con `titoli`. Il default resta `nessuno` finché il gruppo non decide;
+  - **default `EMBEDDING_ARRICCHIMENTO=titoli`**: titoli di direttiva e sezione nel testo indicizzato. Con 811 chunk e 78 test, Hit@5 passa da 62,5% a 75% e MRR@5 da 0,525 a 0,594. `nessuno` riproduce la baseline;
   - una collezione rimasta `in_aggiornamento` (ingestion interrotta) viene rifiutata dalla ricerca.
+- **Prossimo change**: il retrieval come strumento MCP (Lez. 8).
 - **Non ancora fatto**, un change ciascuno:
   - server MCP `cerca_linee_guida` e blocco compose nell'agente;
   - soglie sullo score;

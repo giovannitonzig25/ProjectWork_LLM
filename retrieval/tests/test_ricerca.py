@@ -176,7 +176,11 @@ def _punti(client):
     return sorted((str(p.id), p.payload["testo"]) for p in client.scroll("prova", limit=100)[0])
 
 
-def test_cambio_di_arricchimento_con_upsert(config, indicizzato):
+def test_cambio_di_arricchimento_con_upsert():
+    base = {"QDRANT_COLLEZIONE": "prova", "EMBEDDING_MODELLO": "modello-finto"}
+    indicizzato = QdrantClient(":memory:")
+    indicizza(carica({**base, "EMBEDDING_ARRICCHIMENTO": "nessuno"}),
+              genera_chunk(documento(), "sezione", 1200, 200, "imp"), embed=EmbedderFinto(), client=indicizzato)
     prima = _punti(indicizzato)
     titoli = carica({"QDRANT_COLLEZIONE": "prova", "EMBEDDING_MODELLO": "modello-finto",
                      "EMBEDDING_ARRICCHIMENTO": "titoli"})

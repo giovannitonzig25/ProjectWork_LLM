@@ -11,7 +11,8 @@ from pathlib import Path
 CARTELLA_RETRIEVAL = Path(__file__).resolve().parent.parent
 
 STRATEGIE_CHUNK = ("sezione", "finestra")
-# Testo inviato all'embedder: solo il chunk (baseline) o con titoli di direttiva e sezione davanti.
+# Testo inviato all'embedder: con titoli di direttiva e sezione davanti (default, scelto sui risultati della
+# valutazione, docs/retrieval.md §8) oppure solo il chunk ("nessuno", per riprodurre la baseline del §7).
 ARRICCHIMENTI = ("nessuno", "titoli")
 
 
@@ -63,7 +64,7 @@ def carica(ambiente: dict | None = None) -> Configurazione:
         raise ConfigurazioneNonValida(
             f"CHUNK_STRATEGIA deve essere uno tra {', '.join(STRATEGIE_CHUNK)}, trovato {strategia!r}."
         )
-    arricchimento = amb.get("EMBEDDING_ARRICCHIMENTO", "").strip() or "nessuno"
+    arricchimento = amb.get("EMBEDDING_ARRICCHIMENTO", "").strip() or "titoli"
     if arricchimento not in ARRICCHIMENTI:
         raise ConfigurazioneNonValida(
             f"EMBEDDING_ARRICCHIMENTO deve essere uno tra {', '.join(ARRICCHIMENTI)}, trovato {arricchimento!r}."

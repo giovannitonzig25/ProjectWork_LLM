@@ -79,7 +79,7 @@ def test_valutazione_rifiuta_arricchimento_diverso_dalla_collezione(tmp_path):
     from rag.struttura import Direttiva, Documento, Sezione
     from rag.valutazione import esegui
     from tests.finti import EmbedderFinto
-    base = {"QDRANT_COLLEZIONE": "prova", "EMBEDDING_MODELLO": "modello-finto"}
+    base = {"QDRANT_COLLEZIONE": "prova", "EMBEDDING_MODELLO": "modello-finto", "EMBEDDING_ARRICCHIMENTO": "nessuno"}
     client = QdrantClient(":memory:")
     documento = Documento([Direttiva(7, "Il sale? Meno è meglio", 102, 110,
                                      [Sezione(7, 1, "COME COMPORTARSI", "Meno sale.", [(0, 102)])])], [])

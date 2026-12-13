@@ -270,6 +270,8 @@ python -m rag.ingestion                       # 811 punti; rieseguita non cambia
 python -m rag.valutazione --k 5               # tabella e JSONL in valutazione/risultati/
 ```
 
+Dal change `rag-metadata-enrichment` il default è `EMBEDDING_ARRICCHIMENTO=titoli`: per riprodurre questa baseline, eseguire ingestion e valutazione con `EMBEDDING_ARRICCHIMENTO=nessuno` (§8.4).
+
 Con configurazione e dataset invariati, il JSONL prodotto coincide con `valutazione/risultati/2026-12-12_1748_text-embedding-nomic-embed-text-v1.5_sezione-1200-200_k5.jsonl`. La tabella con le osservazioni è il `.md` con lo stesso nome, ed è anche nel §6.
 
 ## 8. Change `rag-metadata-enrichment`: filtro per tabelle e testo arricchito (13/12/2026)
@@ -377,4 +379,37 @@ Punti: prima 811, scritti 811 (upsert), obsoleti rimossi 0, dopo 811
 - **Domande senza risposta**: i loro punteggi migliori scendono (0,698 e 0,719). Il primo pertinente più basso tra le domande trovate sale a 0,742; nella baseline era 0,740 contro 0,729. Il margine cresce da 0,011 a 0,023, ma resta troppo piccolo per una soglia affidabile: le soglie hanno un change dedicato.
 - **Limiti della misura**: le domande con risposta sono 8, quindi una domanda in più vale 12,5 punti di Hit@5. Il miglioramento è coerente (nessuna posizione peggiorata), ma è misurato su un dataset piccolo.
 
-**Configurazione da mantenere**: la decisione spetta al gruppo. Il default nel codice e in `.env.example` resta `nessuno`; la collezione locale è ora indicizzata con `titoli`. Per tornare alla baseline: `EMBEDDING_ARRICCHIMENTO=nessuno python -m rag.ingestion`, cioè upsert dei punti con l'impronta del §7, senza `--ricrea`.
+### 8.4 Decisione e chiusura della parte della Lez. 7 (13/12/2026)
+
+**Decisione**: `EMBEDDING_ARRICCHIMENTO=titoli` è il **default del progetto**, nel codice (`rag/configurazione.py`) e in `.env.example`. Lo ha scelto l'utente sui risultati del §8.3.
+- La collezione locale è già indicizzata con `titoli`: `stato: completa`, 811 punti su 811 con l'impronta `67ba30d93ae94f39`.
+- Non è servita una nuova ingestion. Con il nuovo default, la valutazione supera il controllo di coerenza.
+
+**Risultati finali della parte**:
+
+| | Baseline (§7) | Finale (`titoli`) |
+|---|---|---|
+| Chunk indicizzati | 811 | 811, stessi ID |
+| Test automatici | 65 | **78** |
+| Hit@5 | 62,5% | **75%** |
+| MRR@5 | 0,525 | **0,594** |
+| Domande peggiorate per posizione | — | nessuna |
+
+**Come riprodurre la baseline**: `nessuno` resta disponibile.
+```bash
+EMBEDDING_ARRICCHIMENTO=nessuno python -m rag.ingestion   # upsert, impronta 7d79d26127168522, senza --ricrea
+EMBEDDING_ARRICCHIMENTO=nessuno python -m rag.valutazione --k 5
+python -m rag.ingestion                                   # per tornare al default titoli
+```
+Dataset di valutazione e risultati precedenti (§6, §7, §8.1–8.3 e i file in `valutazione/risultati/`) restano invariati.
+
+**Limiti noti**:
+- **Dataset piccolo**: le domande con risposta sono 8, quindi una sola domanda vale 12,5 punti di Hit@5. Il miglioramento (+1 domanda trovata, +1 salita) è coerente ma non statisticamente solido. Per confronti più fini servono più domande, in un file separato con una propria baseline (§7).
+- **Risultati concentrati per direttiva**: il titolo della direttiva, ripetuto in tutti i suoi chunk, avvicina alla domanda l'intero capitolo.
+  - In 4 domande su 8 i primi 3 risultati sono della stessa direttiva.
+  - Le domande che toccano più capitoli ricevono meno varietà.
+  - Dentro il capitolo i punteggi si comprimono (per gli zuccheri, 0,738–0,745 nei primi 10), quindi l'ordine tra chunk vicini è fragile.
+  - Con il filtro per direttiva il caso girovita scende dalla 2ª alla 4ª posizione.
+- **Errori di vocabolario non risolti**: girovita («giro vita» contro «circonferenza vita») e alcol («vino o birra» contro «unità alcolica») restano mancati. Sono il punto di partenza per la riscrittura della domanda (Lez. 8).
+- **Tabelle degradate**: `contiene_tabella` è un dato strutturale, non un indice di affidabilità. Nella prova del §8.1, 3 risultati su 5 con `--tabella si` hanno `qualita_estrazione: degradata`, con le associazioni tra righe e colonne solo parziali. Chi usa i passaggi, cioè l'agente, deve leggere `qualita_estrazione`. Le Tabelle 9.1–9.3 restano escluse (§2).
+- **Score e domande senza risposta**: il margine tra risposte trovate e domande senza risposta sale a 0,023, ancora insufficiente per una soglia fissa. Le soglie hanno un change dedicato.

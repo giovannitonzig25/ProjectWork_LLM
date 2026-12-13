@@ -12,17 +12,17 @@ def test_default():
     assert (c.k_default, c.k_max) == (5, 10)
     assert c.prefisso_documento == "search_document: "
     assert c.prefisso_domanda == "search_query: "
-    assert c.embedding_arricchimento == "nessuno"  # baseline
+    assert c.embedding_arricchimento == "titoli"  # default scelto dopo la valutazione (docs §8)
     assert c.pdf_path == CARTELLA_RETRIEVAL / "dati/linee-guida-crea-2018.pdf"
 
 
 def test_valori_dall_ambiente():
     c = carica({"QDRANT_URL": "http://qdrant:6333", "CHUNK_DIMENSIONE": "800", "CHUNK_OVERLAP": "100",
-                "EMBEDDING_PREFISSO_DOMANDA": "", "CHUNK_STRATEGIA": "finestra", "EMBEDDING_ARRICCHIMENTO": "titoli"})
+                "EMBEDDING_PREFISSO_DOMANDA": "", "CHUNK_STRATEGIA": "finestra", "EMBEDDING_ARRICCHIMENTO": "nessuno"})
     assert c.qdrant_url == "http://qdrant:6333"
     assert (c.chunk_dimensione, c.chunk_overlap, c.chunk_strategia) == (800, 100, "finestra")
     assert c.prefisso_domanda == ""  # prefisso disattivato di proposito
-    assert c.embedding_arricchimento == "titoli"
+    assert c.embedding_arricchimento == "nessuno"  # baseline ancora riproducibile
 
 
 @pytest.mark.parametrize("ambiente, nome", [

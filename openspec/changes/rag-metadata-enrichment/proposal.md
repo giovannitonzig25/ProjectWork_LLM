@@ -19,7 +19,7 @@ Le adattiamo al corpus CREA riusando la pipeline esistente, prima della consegna
 - `contiene_tabella` resta un'informazione strutturale: non dice nulla sull'affidabilità del chunk.
 
 **Modifica B — testo arricchito per l'embedding**
-- Una nuova opzione di configurazione (`EMBEDDING_ARRICCHIMENTO`: `nessuno` | `titoli`) aggiunge al testo inviato all'embedder il numero e il titolo della direttiva e il titolo della sezione. Il prefisso Nomic `search_document: ` resta in testa.
+- Una nuova opzione di configurazione (`EMBEDDING_ARRICCHIMENTO`: `titoli` | `nessuno`; il default è `titoli`, scelto dopo la valutazione) aggiunge al testo inviato all'embedder il numero e il titolo della direttiva e il titolo della sezione. Il prefisso Nomic `search_document: ` resta in testa.
 - Il `testo` nel payload e nei risultati resta quello originale.
 - Chunking, dimensione, overlap, ID citabili e UUID non cambiano.
 - L'arricchimento entra nell'impronta dell'ingestion e nei metadati della collezione.

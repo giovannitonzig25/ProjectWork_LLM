@@ -28,7 +28,9 @@ class RichiestaChat(BaseModel):
 class Fonte(BaseModel):
     id: str
     documento: str | None = None
-    direttiva: str | None = None
+    direttiva: int | str | None = Field(
+        None, description="Come la restituisce la ricerca: numero da 1 a 13 (formato del Retrieval) o testo.")
+    titolo_direttiva: str | None = Field(None, description="Titolo della direttiva, se la ricerca lo fornisce.")
     sezione: str | None = None
     pagina: int | str | None = None
 

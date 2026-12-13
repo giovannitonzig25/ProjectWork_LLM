@@ -53,7 +53,7 @@ Un oggetto JSON, con le stesse chiavi `esito` e `messaggio` degli strumenti sui 
 | `affidabilita` | `alta` (sopra la soglia alta) o `media` (tra le due soglie): con `media` l'agente dice che l'informazione va verificata sulla fonte |
 
 - **Soglie** dalla configurazione, con 0,6 / 0,3 come punto di partenza (Lez. 8): sotto la soglia bassa il passaggio è escluso.
-- **Uso da parte dell'agente**: il grafo raccoglie i passaggi di tutte le chiamate del turno, indicizzati per `id`. A fine turno ogni `[id]` citato nella risposta deve comparire tra questi; le fonti restituite all'Applicazione (`fonti` del contratto 2) sono `id`, `documento`, `direttiva`, `sezione`, `pagina` dei soli passaggi citati e verificati.
+- **Uso da parte dell'agente**: il grafo raccoglie i passaggi di tutte le chiamate del turno, indicizzati per `id`. A fine turno ogni `[id]` citato nella risposta deve comparire tra questi; le fonti restituite all'Applicazione (`fonti` del contratto 2) sono `id`, `documento`, `direttiva`, `titolo_direttiva`, `sezione`, `pagina` dei soli passaggi citati e verificati, copiati come arrivano dalla ricerca.
 
 ### Errori
 Sempre `esito: "errore"` con un `messaggio` utile al modello, **senza traceback**:
@@ -112,7 +112,7 @@ Esempio reale (modello simulato, strumento e catalogo reali):
 | Campo | Contenuto |
 |---|---|
 | `risposta` | testo Markdown da mostrare. Se la risposta cita fonti non verificate, termina con una nota «⚠ … non risulta dai risultati della ricerca» |
-| `fonti` | solo i passaggi citati **e verificati**: `{"id", "documento", "direttiva", "sezione", "pagina"}` (`documento` può essere `null`). Lista vuota se non ci sono citazioni |
+| `fonti` | solo i passaggi citati **e verificati**: `{"id", "documento", "direttiva", "titolo_direttiva", "sezione", "pagina"}`. `direttiva` è un **numero** (1–13, formato proposto dal Retrieval su `feature/rag`) **o un testo**, come lo restituisce la ricerca; `titolo_direttiva` è il titolo della direttiva (es. «Il sale? Meno è meglio»). `documento` e `titolo_direttiva` possono essere `null`. Lista vuota se non ci sono citazioni. *Aggiunta compatibile del 13/12/2026*: prima `direttiva` era solo testo e `titolo_direttiva` non c'era |
 | `strumenti` | strumenti eseguiti nel turno, in ordine: `nome`, `argomenti`, `esito` (`ok`, `nessun_risultato`, `troppi_risultati`, `errore`), `durata_ms`. Utile per il pannello facoltativo "strumenti utilizzati" |
 | `errore` | `null` se il turno è riuscito; altrimenti `{"codice", "messaggio"}` con `risposta` vuota |
 | `allegato` | sempre presente. `null` in tutte le risposte tranne quelle con un **piano alimentare**, dove vale `{"nome": "piano-alimentare.pdf", "tipo": "application/pdf", "contenuto_base64": "..."}`. Vedi la sezione qui sotto |

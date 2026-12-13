@@ -48,8 +48,15 @@ def test_fonti_dai_soli_passaggi_citati_e_verificati():
     esito = citazioni.controlla("A [12.4]. B [12.4]. C [7.1].", PASSAGGI)
     assert esito["fonti"] == [{
         "id": "12.4", "documento": "Linee guida CREA 2018", "direttiva": "frutta-verdura",
-        "sezione": "Varietà", "pagina": 42,
+        "titolo_direttiva": None, "sezione": "Varietà", "pagina": 42,
     }]
+
+
+def test_fonte_con_direttiva_numerica_e_titolo():
+    passaggi = {"d7-s1-c1": {"id": "d7-s1-c1", "direttiva": 7, "titolo_direttiva": "Il sale? Meno è meglio",
+                             "sezione": "COME COMPORTARSI", "pagina": 101}}
+    [fonte] = citazioni.controlla("Meno sale [d7-s1-c1].", passaggi)["fonti"]
+    assert fonte["direttiva"] == 7 and fonte["titolo_direttiva"] == "Il sale? Meno è meglio"
 
 
 def test_documento_assente_resta_none():

@@ -118,6 +118,24 @@ async def cerca_linee_guida(query: str, direttiva: str | None = None, k: int = 3
     return json.dumps({"passaggi": PASSAGGI_FINTI, "nota": None})
 
 
+# Formato del Retrieval (feature/rag, change rag-ingestion-baseline, design D14):
+# direttiva intera da 1 a 13 e titolo_direttiva a parte.
+PASSAGGI_RAG = [
+    {"id": "d7-s1-c1", "testo": "Riduci progressivamente l'uso di sale.",
+     "documento": "Linee guida per una sana alimentazione (CREA, revisione 2018)",
+     "direttiva": 7, "titolo_direttiva": "Il sale? Meno è meglio", "sezione": "COME COMPORTARSI",
+     "pagina": 101, "pagina_fine": 101, "pagina_pdf": 102, "punteggio": 0.71,
+     "contiene_tabella": False, "qualita_estrazione": "buona"},
+]
+
+
+@tool("cerca_linee_guida")
+async def cerca_linee_guida_rag(query: str, direttiva: int | None = None, k: int = 5) -> str:
+    """Cerca passaggi nelle Linee guida CREA (finto, formato di feature/rag)."""
+    return json.dumps({"esito": "ok", "messaggio": "Trovato 1 passaggio.", "nota": None,
+                       "passaggi": PASSAGGI_RAG})
+
+
 @tool
 async def strumento_guasto(valore: str) -> str:
     """Strumento che fallisce sempre con un errore imprevisto."""

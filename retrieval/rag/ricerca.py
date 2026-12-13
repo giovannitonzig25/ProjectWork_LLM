@@ -3,7 +3,10 @@
 `cerca(query, direttiva, k)` ha la firma del futuro strumento MCP `cerca_linee_guida` e restituisce
 sempre il dizionario del contratto 1 (docs/contratti.md): gli errori previsti sono dati, non eccezioni.
 
-    python -m rag.ricerca "Quanto sale al giorno?" --direttiva 7 --k 3 [--json]
+    python -m rag.ricerca "Quanto sale al giorno?" --direttiva 7 --k 3 [--tabella si|no] [--json]
+
+Il filtro `contiene_tabella` è solo un argomento per nome: non fa parte dello schema concordato del
+futuro strumento MCP. Descrive la struttura del chunk, non la sua affidabilità.
 
 Nessun modello generativo e nessuna soglia: il punteggio è la similarità coseno di Qdrant e non
 dimostra che il passaggio contenga la risposta.
@@ -37,10 +40,13 @@ def _elenco_direttive() -> str:
     return "; ".join(f"{n} = {t}" for n, t in TITOLI_DIRETTIVE.items())
 
 
-def _valida(query, direttiva, k, config: Configurazione) -> tuple[dict | None, int, str | None]:
+def _valida(query, direttiva, k, config: Configurazione, contiene_tabella=None) -> tuple[dict | None, int, str | None]:
     """Restituisce (errore o None, k effettivo, nota)."""
     if not isinstance(query, str) or not query.strip():
         return _errore("query_vuota", "La domanda è vuota: indicare una domanda non vuota."), 0, None
+    if contiene_tabella is not None and not isinstance(contiene_tabella, bool):
+        return _errore("filtro_non_valido", f"contiene_tabella deve essere vero, falso o assente, "
+                                            f"ricevuto {contiene_tabella!r}."), 0, None
     if direttiva is not None:
         if isinstance(direttiva, bool) or not isinstance(direttiva, (int, str)) or not str(direttiva).strip().isdigit() \
                 or int(direttiva) not in TITOLI_DIRETTIVE:
@@ -57,25 +63,28 @@ def _valida(query, direttiva, k, config: Configurazione) -> tuple[dict | None, i
     return None, k, nota
 
 
-def cerca(query, direttiva=None, k=None, *, config: Configurazione | None = None,
+def cerca(query, direttiva=None, k=None, *, contiene_tabella: bool | None = None, config: Configurazione | None = None,
           embed: FunzioneEmbedding | None = None, client: QdrantClient | None = None) -> dict:
-    """Top-k passaggi per la domanda, con filtro facoltativo per direttiva applicato durante la ricerca."""
+    """Top-k passaggi per la domanda, con filtri facoltativi (direttiva, contiene_tabella) applicati da Qdrant
+    durante la ricerca."""
     inizio = time.perf_counter()
     config = config or carica()
-    errore, k_effettivo, nota = _valida(query, direttiva, k, config)
+    errore, k_effettivo, nota = _valida(query, direttiva, k, config, contiene_tabella)
     if errore is None:
-        risultato = _interroga(query.strip(), None if direttiva is None else int(direttiva), k_effettivo, nota,
+        filtri = {"direttiva": None if direttiva is None else int(direttiva), "contiene_tabella": contiene_tabella}
+        risultato = _interroga(query.strip(), {c: v for c, v in filtri.items() if v is not None}, k_effettivo, nota,
                                config, embed or client_lm_studio(config), client or crea_client(config))
     else:
         risultato = errore
     log.info("strumento=cerca_linee_guida argomenti=%s esito=%s codice=%s passaggi=%d durata_ms=%d",
-             json.dumps({"query": query, "direttiva": direttiva, "k": k}, ensure_ascii=False),
+             json.dumps({"query": query, "direttiva": direttiva, "k": k, "contiene_tabella": contiene_tabella},
+                        ensure_ascii=False),
              risultato["esito"], risultato.get("codice", "-"), len(risultato["passaggi"]),
              round((time.perf_counter() - inizio) * 1000))
     return risultato
 
 
-def _interroga(query: str, direttiva: int | None, k: int, nota: str | None, config: Configurazione,
+def _interroga(query: str, filtri: dict, k: int, nota: str | None, config: Configurazione,
                embed: FunzioneEmbedding, client: QdrantClient) -> dict:
     try:
         metadati = leggi_metadati(client, config)
@@ -100,8 +109,9 @@ def _interroga(query: str, direttiva: int | None, k: int, nota: str | None, conf
         return _errore("modello_incompatibile",
                        f"Il vettore della domanda ha dimensione {len(vettore)}, la collezione {metadati.get('dimensione')}: "
                        "reindicizzare con 'python -m rag.ingestion --ricrea' o correggere il modello configurato.", nota)
-    filtro = None if direttiva is None else models.Filter(
-        must=[models.FieldCondition(key="direttiva", match=models.MatchValue(value=direttiva))])
+    # nessun filtro -> query_filter=None, la stessa chiamata della baseline
+    filtro = models.Filter(must=[models.FieldCondition(key=campo, match=models.MatchValue(value=valore))
+                                 for campo, valore in filtri.items()]) if filtri else None
     try:
         punti = client.query_points(config.qdrant_collezione, query=vettore, query_filter=filtro,
                                     limit=k, with_payload=True).points
@@ -112,7 +122,9 @@ def _interroga(query: str, direttiva: int | None, k: int, nota: str | None, conf
     passaggi = [{**{campo: p.payload.get(campo) for campo in CAMPI_PASSAGGIO}, "punteggio": round(p.score, 4)}
                 for p in punti]
     if not passaggi:
-        filtro_txt = f" nella direttiva {direttiva}" if direttiva is not None else ""
+        filtro_txt = "".join([f" nella direttiva {filtri['direttiva']}" if "direttiva" in filtri else "",
+                              {True: " tra i chunk con tabella", False: " tra i chunk senza tabella"}
+                              .get(filtri.get("contiene_tabella"), "")])
         return {"esito": "nessun_risultato", "messaggio": f"Nessun passaggio trovato{filtro_txt}.",
                 "passaggi": [], "nota": nota}
     return {"esito": "ok", "messaggio": f"Trovati {len(passaggi)} passaggi.", "passaggi": passaggi, "nota": nota}
@@ -137,6 +149,8 @@ def main(argv: list[str] | None = None, **dipendenze) -> int:
     parser = argparse.ArgumentParser(description="Ricerca nelle Linee guida CREA (senza agente).")
     parser.add_argument("domanda")
     parser.add_argument("--direttiva", help="numero della direttiva (1-13) a cui limitare la ricerca")
+    parser.add_argument("--tabella", choices=("si", "no"),
+                        help="solo chunk con tabella (si) o senza tabella (no); non indica affidabilità")
     parser.add_argument("--k", help="numero di passaggi (massimo configurato: RICERCA_K_MAX)")
     parser.add_argument("--json", action="store_true", help="stampa il risultato completo del contratto in JSON")
     argomenti = parser.parse_args(argv)
@@ -145,7 +159,9 @@ def main(argv: list[str] | None = None, **dipendenze) -> int:
     except ConfigurazioneNonValida as e:
         print(f"ERRORE: {e}", file=sys.stderr)
         return 1
-    risultato = cerca(argomenti.domanda, argomenti.direttiva, argomenti.k, config=config, **dipendenze)
+    tabella = None if argomenti.tabella is None else argomenti.tabella == "si"
+    risultato = cerca(argomenti.domanda, argomenti.direttiva, argomenti.k, contiene_tabella=tabella, config=config,
+                      **dipendenze)
     print(json.dumps(risultato, ensure_ascii=False, indent=2) if argomenti.json else stampa_leggibile(risultato))
     return 1 if risultato["esito"] == "errore" else 0
 

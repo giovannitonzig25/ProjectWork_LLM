@@ -3,6 +3,7 @@
     python -m rag.ingestion --solo-analisi   # estrazione, struttura e chunk, senza servizi
     python -m rag.ingestion                  # + embedding (LM Studio) e indicizzazione (Qdrant)
     python -m rag.ingestion --ricrea         # ricrea la collezione da zero (cambio di modello)
+    python -m rag.ingestion --solo-indici    # crea gli indici di payload mancanti, senza PDF né embedding
 
 Ogni passo produce un risultato ispezionabile: dati/chunk.jsonl e il riepilogo stampato.
 """
@@ -22,7 +23,7 @@ from rag.embedding import (DimensioneIncoerente, EmbeddingNonDisponibile, Funzio
                            embed_documenti)
 from rag.estrazione import PdfNonLeggibile, estrai_righe
 from rag.indice import (CollezioneAssente, ModelloIncompatibile, QdrantNonRaggiungibile, conta_punti, crea_client,
-                        leggi_metadati, prepara_collezione, rimuovi_obsoleti, upsert, verifica_compatibilita)
+                        crea_indici_payload, leggi_metadati, prepara_collezione, rimuovi_obsoleti, upsert, verifica_compatibilita)
 from rag.struttura import Documento, StrutturaNonRiconosciuta, analizza, carica_esclusioni
 
 FILE_CHUNK = CARTELLA_RETRIEVAL / "dati" / "chunk.jsonl"
@@ -95,9 +96,13 @@ def main(argv: list[str] | None = None) -> int:
                         help="estrae, struttura e divide in chunk senza contattare LM Studio e Qdrant")
     parser.add_argument("--ricrea", action="store_true",
                         help="cancella e ricrea la collezione (necessario se cambia il modello di embedding)")
+    parser.add_argument("--solo-indici", action="store_true",
+                        help="crea gli indici di payload mancanti sulla collezione esistente, senza ricalcolare nulla")
     argomenti = parser.parse_args(argv)
     try:
         config = carica()
+        if argomenti.solo_indici:
+            return solo_indici(config)
         documento, chunk = analisi(config)
         percorso = scrivi_chunk(chunk)
         print(riepilogo(documento, chunk, config))
@@ -108,6 +113,23 @@ def main(argv: list[str] | None = None) -> int:
     except (ConfigurazioneNonValida, ErroreIngestion) as errore:
         print(f"ERRORE: {errore}", file=sys.stderr)
         return 1
+
+
+def solo_indici(config: Configurazione, client: QdrantClient | None = None) -> int:
+    """Indici di payload sulla collezione esistente: nessun PDF, nessun embedding, punti invariati."""
+    client = client or crea_client(config)
+    try:
+        if leggi_metadati(client, config) is None:
+            raise ErroreIngestion(f"La collezione {config.qdrant_collezione} non esiste: eseguire prima "
+                                  "l'ingestion con 'python -m rag.ingestion'.")
+        crea_indici_payload(client, config)
+        punti = conta_punti(client, config)
+    except (QdrantNonRaggiungibile, CollezioneAssente) as errore:
+        raise ErroreIngestion(str(errore)) from None
+    schema = client.get_collection(config.qdrant_collezione).payload_schema or {}
+    print(f"Collezione {config.qdrant_collezione}: {punti} punti, indici di payload: "
+          + (", ".join(f"{c} ({i.data_type.value})" for c, i in schema.items()) or "non visibili (Qdrant in memoria)"))
+    return 0
 
 
 def indicizza(config: Configurazione, chunk: list[Chunk], ricrea: bool = False,

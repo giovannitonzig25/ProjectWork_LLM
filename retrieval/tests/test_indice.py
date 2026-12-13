@@ -8,7 +8,7 @@ from rag.chunking import genera_chunk
 from rag.configurazione import carica
 from rag.embedding import EmbeddingNonDisponibile
 from rag.indice import conta_punti, leggi_metadati
-from rag.ingestion import ErroreIngestion, indicizza, main
+from rag.ingestion import ErroreIngestion, indicizza, main, solo_indici
 from rag.struttura import Direttiva, Documento, Sezione
 from tests.finti import EmbedderFinto
 
@@ -93,3 +93,16 @@ def test_comando_con_pdf_mancante(monkeypatch, capsys):
     monkeypatch.setenv("CREA_PDF_PATH", "dati/non-esiste.pdf")
     assert main(["--solo-analisi"]) == 1
     assert "non trovato" in capsys.readouterr().err
+
+
+def test_solo_indici_senza_embedding_e_punti_invariati(config, client, capsys):
+    finto = EmbedderFinto()
+    indicizza(config, chunk(), embed=finto, client=client)
+    chiamate, prima = len(finto.chiamate), sorted((str(p.id), tuple(p.vector)) for p in
+                                                  client.scroll("prova", limit=100, with_vectors=True)[0])
+    assert solo_indici(config, client=client) == 0
+    dopo = sorted((str(p.id), tuple(p.vector)) for p in client.scroll("prova", limit=100, with_vectors=True)[0])
+    assert dopo == prima and len(finto.chiamate) == chiamate
+    assert f"{len(prima)} punti" in capsys.readouterr().out
+    with pytest.raises(ErroreIngestion, match="python -m rag.ingestion"):
+        solo_indici(config, client=QdrantClient(":memory:"))

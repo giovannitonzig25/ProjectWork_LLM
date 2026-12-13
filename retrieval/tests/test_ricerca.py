@@ -27,7 +27,8 @@ def documento() -> Documento:
         Direttiva(6, "Zuccheri, dolci e bevande zuccherate: meno è meglio", 92, 100,
                   [sez(6, i, f"Gli zuccheri e il sale nei dolci, testo {i}.") for i in range(1, 4)]),
         Direttiva(7, "Il sale? Meno è meglio", 102, 110,
-                  [sez(7, i, f"Il sale va ridotto a meno di 5 grammi al giorno, testo {i}.") for i in range(1, 8)]),
+                  [sez(7, i, f"Il sale va ridotto a meno di 5 grammi al giorno, testo {i}.") for i in range(1, 8)]
+                  + [sez(7, 8, "Tabella 7.1 Le fonti nascoste di sale\nPane, formaggi e salumi contengono sale.")]),
     ], [])
 
 
@@ -138,3 +139,34 @@ def test_cli_leggibile_e_json(config, indicizzato, capsys):
     assert main(["sale", "--json"], config=config, embed=EmbedderFinto(), client=indicizzato) == 0
     assert json.loads(capsys.readouterr().out)["esito"] == "ok"
     assert main(["  "], config=config, embed=EmbedderFinto(), client=indicizzato) == 1
+
+
+def test_filtro_per_tabelle_singolo_e_combinato(config, indicizzato):
+    def cerca_t(**argomenti):
+        return cerca("Quali alimenti contengono sale nascosto?", config=config, embed=EmbedderFinto(),
+                     client=indicizzato, **argomenti)
+    con = cerca_t(contiene_tabella=True, k=5)
+    assert con["esito"] == "ok" and [p["id"] for p in con["passaggi"]] == ["d7-s8-c1"]   # unico chunk con tabella
+    senza = cerca_t(contiene_tabella=False, k=10)
+    assert senza["passaggi"] and not any(p["contiene_tabella"] for p in senza["passaggi"])
+    combinato = cerca_t(contiene_tabella=True, direttiva=7)
+    assert all(p["direttiva"] == 7 and p["contiene_tabella"] for p in combinato["passaggi"])
+    vuoto = cerca_t(contiene_tabella=True, direttiva=6)
+    assert vuoto["esito"] == "nessun_risultato" and vuoto["passaggi"] == []
+    assert "direttiva 6" in vuoto["messaggio"] and "con tabella" in vuoto["messaggio"]
+    # senza filtro: stessi passaggi, ordine e punteggi di una chiamata con il parametro esplicitamente assente
+    assert cerca_t() == cerca_t(contiene_tabella=None)
+
+
+@pytest.mark.parametrize("valore", ["forse", "si", 1, 0])
+def test_filtro_tabella_non_valido_senza_chiamare_l_embedder(config, indicizzato, valore):
+    finto = EmbedderFinto()
+    r = cerca("sale", contiene_tabella=valore, config=config, embed=finto, client=indicizzato)
+    assert (r["esito"], r["codice"]) == ("errore", "filtro_non_valido") and finto.chiamate == []
+
+
+def test_cli_filtro_tabella(config, indicizzato, capsys):
+    assert main(["sale", "--direttiva", "7", "--tabella", "si"], config=config, embed=EmbedderFinto(),
+                client=indicizzato) == 0
+    out = capsys.readouterr().out
+    assert "[d7-s8-c1]" in out and "— tabella" in out and out.count("punteggio") == 1

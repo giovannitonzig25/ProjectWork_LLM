@@ -271,3 +271,48 @@ python -m rag.valutazione --k 5               # tabella e JSONL in valutazione/r
 ```
 
 Con configurazione e dataset invariati, il JSONL prodotto coincide con `valutazione/risultati/2026-12-12_1748_text-embedding-nomic-embed-text-v1.5_sezione-1200-200_k5.jsonl`. La tabella con le osservazioni è il `.md` con lo stesso nome, ed è anche nel §6.
+
+## 8. Change `rag-metadata-enrichment`: filtro per tabelle e testo arricchito (13/12/2026)
+
+Esercizio 2 della Lez. 7, adattato al corpus CREA. Il change ha due modifiche, valutate separatamente rispetto alla baseline del §7, che resta il riferimento:
+- **A**: filtro `contiene_tabella`;
+- **B**: titoli di direttiva e sezione nel testo inviato all'embedder.
+
+**Controlli preliminari**:
+- `git diff a9114eb -- retrieval/valutazione/domande.json` vuoto;
+- 65 test superati.
+
+**Comportamento di `qdrant-client` 1.20.1, verificato**:
+- `update_collection(metadata=...)` **fonde** le chiavi, sia in `:memory:` sia sul server `v1.20.3`. L'ingestion passa comunque sempre il dizionario completo.
+- Gli indici di payload si leggono da `get_collection(...).payload_schema` solo sul server. In `:memory:` non hanno effetto e lo schema resta vuoto.
+
+### 8.1 Modifica A — filtro `contiene_tabella` (nessun nuovo embedding)
+
+**Che cosa cambia**:
+- `cerca(..., *, contiene_tabella=None)` e l'opzione CLI `--tabella si|no`. Il filtro si combina con `direttiva` e Qdrant lo applica durante la ricerca vettoriale (`must`).
+- Il nuovo argomento si passa solo per nome: i tre parametri del futuro strumento MCP non cambiano.
+- Un valore che non sia vero, falso o assente dà l'errore `filtro_non_valido`, prima di calcolare l'embedding.
+
+**Indice**:
+- `python -m rag.ingestion --solo-indici` → `Collezione linee_guida_crea: 811 punti, indici di payload: contiene_tabella (bool), direttiva (integer)`.
+- Non legge il PDF e non chiama LM Studio: **811 punti prima e dopo**, vettori invariati.
+
+**Valutazione dopo A** (10 domande, k=5, senza filtri):
+- File: `valutazione/risultati/2026-12-13_1557_…_k5.jsonl`.
+- Confronto con il riferimento del §7: `python -m rag.confronto <2026-12-12_1748…jsonl> <2026-12-13_1557…jsonl>`, salvato in `valutazione/risultati/confronto_baseline_vs_dopo-A.md`.
+- Esito: **esecuzioni equivalenti**, cioè stessi ID nelle stesse posizioni per tutte le domande e punteggi entro ±0,002. **Hit@5 62,5%, MRR@5 0,525**, invariati.
+- Senza filtro, la Modifica A non cambia il retrieval, come atteso.
+
+**Domanda sulle tabelle** (fuori dal dataset): «Quali alimenti contengono sale nascosto?», con k=5.
+
+| Filtri | Risultati | Tutti rispettano il filtro |
+|---|---|---|
+| `--tabella si` | 1. `d7-s4-c3` (0,707, contiene la **Tabella 7.1 «Le fonti "nascoste" di sale»** e la 7.2) · 2. `d6-s2-c6` · 3. `d2-s8-c6` (degradata) · 4. `d10-s15-c4` (degradata) · 5. `d12-s13-c9` (degradata) | sì, 5/5 con tabella |
+| `--tabella si --direttiva 7` | 1. `d7-s4-c3` (0,707) · 2. `d7-s4-c4` (0,674, degradata: Tabelle 7.2–7.3) | sì; la direttiva 7 ha solo 2 chunk con tabella |
+| `--tabella no` | `d7-s5-c3` (0,733), `d7-s1-c1`, `d12-s11-c1`, `d12-s3-c2`, `d7-s12-c1` | sì, nessuno con tabella |
+
+**Commento**:
+- **Query 1**: il chunk con la Tabella 7.1 è al 1° posto. Gli altri quattro posti sono riempiti da tabelle che non riguardano il sale, e tre su cinque sono `degradata`.
+  - Il filtro restringe l'insieme dei candidati ma non dice nulla su pertinenza o affidabilità: `contiene_tabella` resta un dato strutturale e `qualita_estrazione` va letta a parte.
+  - `d7-s4-c2`, il paragrafo che *rimanda* alla Tabella 7.1, ha giustamente `contiene_tabella` falso, perché contiene solo il riferimento e non la tabella.
+- **Query 2**: il filtro combinato isola i due soli chunk con tabella della direttiva 7. Il risultato è utile quando si sa già dove cercare.

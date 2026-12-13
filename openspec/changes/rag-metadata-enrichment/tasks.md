@@ -37,7 +37,7 @@
   - tre interrogazioni da CLI: «Quali alimenti contengono sale nascosto?» con `--tabella si`, poi con `--tabella si --direttiva 7`, poi con `--tabella no`.
 
   Verifica: ogni risultato rispetta i filtri. Conteggi, esiti e le due query commentate sono in `docs/retrieval.md` §8.1. Nel commento: Tabella 7.1 attesa; tabella ≠ affidabilità, segnalando se compare qualche `degradata`.
-- [ ] 2.4 Commit `feat(retrieval): filtro contiene_tabella nella ricerca e indice sul payload`.
+- [x] 2.4 Commit `feat(retrieval): filtro contiene_tabella nella ricerca e indice sul payload`.
   Verifica: `pytest` verde; `git status` pulito, a parte i file di `dati/`, ignorati.
 
 ## 3. Modifica B — testo arricchito per l'embedding

@@ -87,7 +87,7 @@ def prepara_collezione(client: QdrantClient, config: Configurazione, dimensione:
         esiste = client.collection_exists(config.qdrant_collezione)
         if esiste and not ricrea:
             verifica_compatibilita(client, config, dimensione)
-            _indice_direttiva(client, config)
+            crea_indici_payload(client, config)
             return False
         if esiste:
             client.delete_collection(config.qdrant_collezione)
@@ -96,15 +96,19 @@ def prepara_collezione(client: QdrantClient, config: Configurazione, dimensione:
             vectors_config=models.VectorParams(size=dimensione, distance=models.Distance.COSINE),
             metadata=metadati_attesi(config, dimensione),
         )
-        _indice_direttiva(client, config)
+        crea_indici_payload(client, config)
         return True
     except ResponseHandlingException:
         raise errore_connessione(config) from None
 
 
-def _indice_direttiva(client: QdrantClient, config: Configurazione) -> None:
-    """Indice sul campo direttiva, per filtrare durante la ricerca (in memoria non ha effetto)."""
-    client.create_payload_index(config.qdrant_collezione, "direttiva", models.PayloadSchemaType.INTEGER)
+INDICI_PAYLOAD = {"direttiva": models.PayloadSchemaType.INTEGER, "contiene_tabella": models.PayloadSchemaType.BOOL}
+
+
+def crea_indici_payload(client: QdrantClient, config: Configurazione) -> None:
+    """Indici sui campi filtrabili durante la ricerca. Idempotente; in memoria non ha effetto."""
+    for campo, tipo in INDICI_PAYLOAD.items():
+        client.create_payload_index(config.qdrant_collezione, campo, tipo)
 
 
 def upsert(client: QdrantClient, config: Configurazione, chunk: list[Chunk], vettori: list[list[float]]) -> None:

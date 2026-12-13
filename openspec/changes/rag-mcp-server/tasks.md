@@ -69,16 +69,16 @@ Comandi da `retrieval/` con il venv `retrieval/.venv` e `PYTHONUTF8=1`. Si resta
 
 ## 6. Contratto e documentazione
 
-- [ ] 6.1 `git checkout origin/feature/agente -- docs/contratti.md`, poi riscrivere **solo** la sezione 1 secondo D6, con l'esempio reale preso da 5.2. Verifica: `git diff origin/feature/agente -- docs/contratti.md` mostra modifiche solo nella sezione 1.
-- [ ] 6.2 In `retrieval/README.md` aggiungere:
+- [x] 6.1 `git checkout origin/feature/agente -- docs/contratti.md`, poi riscrivere **solo** la sezione 1 secondo D6, con l'esempio reale preso da 5.2. Verifica: `git diff origin/feature/agente -- docs/contratti.md` mostra modifiche solo nella sezione 1.
+- [x] 6.2 In `retrieval/README.md` aggiungere:
   - avvio del server (`python -m rag.server_mcp`);
   - una tabella degli endpoint dall'host (`localhost:6333`, `localhost:1234/v1`) e dal container dell'agente (`qdrant:6333`, `host.docker.internal:1234/v1`);
   - la procedura per una macchina nuova, cioè Qdrant del compose più ingestion dall'host, segnalando che va confermata con l'Applicazione;
   - la riga di `rag/server_mcp.py` e `rag/documento.py` nella tabella Struttura.
 
   Verifica: i comandi del README coincidono con quelli usati in 5.2.
-- [ ] 6.3 `docs/retrieval.md` §9: decisioni, esiti dei test, controllo della troncatura, prova reale e limiti (tipo sbagliato rifiutato dal protocollo, 83% dei passaggi accorciati, esecuzione su Python 3.14 da verificare nel container dell'agente).
-- [ ] 6.4 `CLAUDE.md`, solo la sezione Retrieval (Stato, Decisioni prese, Ancora da decidere): server MCP fatto, troncatura fatta, `titolo_direttiva` concordato. Verifica: `git diff CLAUDE.md` non tocca altre sezioni. Commit `docs(retrieval): contratto 1 del server MCP, avvio e prova reale`.
+- [x] 6.3 `docs/retrieval.md` §9: decisioni, esiti dei test, controllo della troncatura, prova reale e limiti (tipo sbagliato rifiutato dal protocollo, 83% dei passaggi accorciati, esecuzione su Python 3.14 da verificare nel container dell'agente).
+- [x] 6.4 `CLAUDE.md`, solo la sezione Retrieval (Stato, Decisioni prese, Ancora da decidere): server MCP fatto, troncatura fatta, `titolo_direttiva` concordato. Verifica: `git diff CLAUDE.md` non tocca altre sezioni. Commit `docs(retrieval): contratto 1 del server MCP, avvio e prova reale`.
 
 ## Workflow follow-up
 

@@ -494,3 +494,22 @@ Contesto: l'allineamento con la parte Agente del 13/12 (Alberto). Proposta, desi
 - **La prova è su Python 3.13**, il venv del Retrieval. Su Python 3.14 è verificata la sola installazione delle dipendenze, insieme a quelle dell'agente (`python:3.14-slim`, `pip install --dry-run`). L'esecuzione nel container la verifica la parte Agente.
 - **Un argomento di tipo sbagliato** non arriva nel formato `esito`/`codice`: lo rifiuta il protocollo, come concordato nel design (D2).
 - **Durata**: ogni chiamata dura circa 2,5–3,5 s, quasi tutti spesi nell'embedding della domanda su LM Studio (CPU).
+
+### 9.4 Decisioni e punti aperti
+**Decisioni approvate dall'utente il 13/12**:
+- `rag/documento.py` taglia entrambe le catene di import verso PyMuPDF.
+- La configurazione si legge a ogni chiamata, quindi una variabile sbagliata non impedisce l'avvio del server.
+- I tipi li valida lo schema MCP.
+- Si tengono tutti i campi di `cerca()`, per avere un solo formato.
+- `RICERCA_TESTO_MAX=800`, verificato al §9.2.
+
+**Test automatici**: 94 (erano 78). I 16 nuovi sono:
+- 14 in `tests/test_server_mcp.py`: troncatura, nota, errori, schema con il client MCP in memoria, assenza di PyMuPDF;
+- 2 casi in `tests/test_configurazione.py`.
+
+**Punti aperti**, da risolvere con gli altri:
+- **Porta 6333 pubblicata dal compose**, necessaria per l'ingestion dall'host (`retrieval/README.md`). Va concordata con Brandon.
+- **Esecuzione del server su Python 3.14** nel container dell'agente: la verifica la parte Agente.
+- **Stack**: PyMuPDF (Retrieval) e fpdf2 (Agente) vanno proposte al gruppo nello stesso messaggio.
+
+Soglie e `affidabilita` restano fuori, nel change dedicato. Non sono stati introdotti riscrittura, decomposizione, RRF né reranking.

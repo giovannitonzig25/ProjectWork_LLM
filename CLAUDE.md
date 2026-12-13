@@ -256,18 +256,21 @@ Proprietario: *da indicare*. Contenuto: ingestion delle linee guida CREA, collez
   - `python -m rag.ricerca "domanda" [--direttiva N] [--tabella si|no] [--k K] [--json]`
   - `python -m rag.valutazione --k 5`
   - `python -m rag.confronto A.jsonl B.jsonl`, per confrontare due valutazioni
+  - `python -m rag.server_mcp`, il server MCP stdio, che lo avvia l'agente
   - `pytest`
 - Diario, scelte, limiti e **baseline ufficiale** in `docs/retrieval.md`, §7: 811 chunk, 65 test, Hit@5 62,5%, MRR@5 0,525. Il dataset `retrieval/valutazione/domande.json` **non si modifica**, perché serve ai confronti.
 - **Change `rag-metadata-enrichment`** (archiviato; la parte della Lez. 7 è conclusa), risultati e limiti in `docs/retrieval.md` §8:
   - filtro `contiene_tabella` (solo argomento per nome, fuori dallo schema MCP) e indice booleano;
   - **default `EMBEDDING_ARRICCHIMENTO=titoli`**: titoli di direttiva e sezione nel testo indicizzato. Con 811 chunk e 78 test, Hit@5 passa da 62,5% a 75% e MRR@5 da 0,525 a 0,594. `nessuno` riproduce la baseline;
   - una collezione rimasta `in_aggiornamento` (ingestion interrotta) viene rifiutata dalla ricerca.
-- **Prossimo change**: il retrieval come strumento MCP (Lez. 8).
-- **Non ancora fatto**, un change ciascuno:
-  - server MCP `cerca_linee_guida` e blocco compose nell'agente;
-  - soglie sullo score;
-  - testo troncato nello strumento;
-  - RAG avanzato (riscrittura, RRF, reranking).
+- **Change `rag-mcp-server`**: implementato, da archiviare dopo l'approvazione. Risultati in `docs/retrieval.md` §9:
+  - server MCP `linee_guida` (FastMCP 3.4.11, stdio) con lo strumento `cerca_linee_guida(query, direttiva, k)`, che riusa `cerca()`;
+  - testo accorciato a `RICERCA_TESTO_MAX`=800, con la nota; verificato che non tolga le risposte già trovate;
+  - nessun import di PyMuPDF (`rag/documento.py`);
+  - 94 test;
+  - prova reale con un client stdio e con il client dell'agente (`langchain-mcp-adapters` 0.3.2).
+- **Non ancora fatto**, un change ciascuno: soglie sullo score con `affidabilita`; RAG avanzato (riscrittura, RRF, reranking).
+- **Integrazione nell'agente**, a cura di Agente e Applicazione: voce `linee_guida` in `agente/config/mcp_server.json`, `COPY retrieval/` nel Dockerfile, variabili del compose. Le istruzioni sono nel contratto 1.
 
 ### Decisioni prese
 - **Estrazione**: PyMuPDF, una libreria nuova da segnalare al gruppo. Titoli di sezione riconosciuti dal grassetto; le 13 direttive dai titoli dell'indice.
@@ -275,10 +278,12 @@ Proprietario: *da indicare*. Contenuto: ingestion delle linee guida CREA, collez
 - **Chunking**: per sezione, 1200 caratteri con overlap 200, su confini di frase.
 - **`direttiva`**: un intero da 1 a 13; il titolo va nel campo `titolo_direttiva`.
 - **ID citabili** nel formato `d7-s3-c2`, compatibili con `agente/grafo/citazioni.py`; nel database si usa un UUIDv5 derivato.
-- **Server MCP**: separato, in `retrieval/`, avviato nel container dell'agente (contratto 1).
+- **Server MCP**: separato, in `retrieval/`, avviato nel container dell'agente (contratto 1, concordato con l'Agente il 13/12). Il risultato è quello di `cerca()` con il testo accorciato. Gli errori sono nel risultato; un argomento di tipo sbagliato lo rifiuta il protocollo.
+- **Fonti nell'interfaccia**: l'agente riporta `direttiva` (numero) e `titolo_direttiva`, gestiti da `feature/agente` `a74643b`.
 
 ### Ancora da decidere
-- Proposta all'Agente: aggiungere `titolo_direttiva` alle fonti di `POST /chat`.
+- Con l'Applicazione: pubblicare la porta 6333 di Qdrant per l'ingestion dall'host (`retrieval/README.md`).
+- Con il gruppo: aggiungere PyMuPDF (Retrieval) e fpdf2 (Agente) allo stack.
 - Nome del branch della parte: `feature/rag` (attuale) o `feature/retrieval` (CLAUDE.md di `feature/setup-openspec`).
 
 ---

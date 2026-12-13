@@ -1,6 +1,6 @@
 # Documenti e retrieval — diario, scelte ed evidenze
 
-Parte Retrieval (`retrieval/`). Change OpenSpec: `openspec/changes/rag-ingestion-baseline/` (proposal, design, spec, task).
+Parte Retrieval (`retrieval/`). Change OpenSpec archiviato: `openspec/changes/archive/2026-12-13-rag-ingestion-baseline/` (proposal, design, spec, task); spec correnti in `openspec/specs/ingestion-linee-guida/` e `openspec/specs/ricerca-linee-guida/`.
 Corpus: *Linee guida per una sana alimentazione*, CREA, revisione 2018 (PDF di 231 pagine, ISBN 9788833850375).
 
 ## 1. Ispezione del PDF e delle librerie (12/12/2026)

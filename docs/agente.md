@@ -720,6 +720,17 @@ Merge di prova di `origin/feature/app` (06/12) in un branch temporaneo creato da
 - L'unica «buccia» rimasta nel piano è nel consiglio «Pesa gli alimenti a crudo e al netto degli scarti».
 - Test: **450 verdi**; PDF di prova rigenerato (profilo da 2112 kcal).
 
+### 13/12/2026: proposta degli obiettivi del piano (D29, da sviluppare)
+- Alberto ha chiesto di allargare il piano: oggi è solo normocalorico e si rifiuta con BMI fuori da 18,5–30. Le decisioni prese:
+  - rinvio al nutrizionista solo con BMI < 17 oppure ≥ 35;
+  - piano con l'invito al medico nelle fasce intermedie;
+  - per chi si allena definizione (deficit, proteine alte, grassi al 20%, il minimo LARN) e massa (surplus moderato);
+  - per chi non si allena dimagrimento da sovrappeso o obeso, e aumento di peso da sottopeso;
+  - le combinazioni senza senso sono rinvii (sottopeso che vuole dimagrire, obeso che vuole ingrassare).
+- Resta aperto il caso della persona normopeso che non si allena e vuole dimagrire o prendere peso: lo decide Alberto con chi sviluppa il change.
+- Il brief per chi sviluppa è in [`docs/proposta-obiettivi-piano.md`](proposta-obiettivi-piano.md), sul branch `feature/agente-obiettivi`. Contiene la matrice degli obiettivi, la progettazione, i casi in più da confermare, le insidie e la verifica. Osservazione principale: oggi i grammi dei macronutrienti non guidano la composizione (porzioni proteiche standard CREA), quindi per definizione e massa servono porzioni a pari proteine e un controllo dei macronutrienti effettivi.
+- Nessuna modifica al codice.
+
 ---
 
 ## Da fare
@@ -752,6 +763,7 @@ I **blocchi** raggruppano compiti che toccano gli stessi file: un blocco intero 
 | 20 | *(facoltativo)* **B: strumenti e prove** | Piano settimanale (D26): 7 giorni, frequenze delle fonti proteiche dalla Tabella 9.1, rotazione, esclusione per nome, tabelle dal codice, 2 casi di prova nuovi su più turni | `agente/grafo/scheda.py`, `agente/config/ripartizione.json`, `agente/casi_di_prova/` | Alberto | ✅ 12/12/2026 (`scheda-settimanale`, D26): serie finale 16/0/3 su 19; da archiviare |
 | 21 | *(facoltativo)* **B: strumenti e prove** | Piano a scelta libera con PDF (D27): alternative per pasto, settimana tipo, consigli CREA, PDF allegato (contratto 2), composizione corporea per chi si allena, 21 alimenti CREA, 2 casi di prova nuovi | `agente/grafo/scheda.py`, `agente/grafo/piano_pdf.py`, `agente/mcp_scheda/calcolo.py`, `agente/config/`, `docs/contratti.md` | Alberto | ✅ 12/12/2026 (`piano-scelta-libera-pdf`, D27): serie finale 18/0/3 su 21; unito in `feature/agente` e archiviato il 13/12; mancano il pulsante di download nell'Applicazione e l'accordo del gruppo su `fpdf2` |
 | 22 | **C: integrazione** | Fonti compatibili con il formato del Retrieval (D28): `direttiva` numero o testo, `titolo_direttiva` | `agente/api/schemi.py`, `agente/grafo/citazioni.py`, `docs/contratti.md` | Alberto | ✅ 13/12/2026 (`fonti-direttiva-numerica`, archiviato e unito in `feature/agente`) |
+| 23 | *(facoltativo)* **B: strumenti e prove** | Obiettivi del piano (D29): fasce di BMI più ampie con rinvio solo agli estremi, definizione e massa per chi si allena, dimagrimento e aumento di peso per chi non si allena. Brief completo in [`docs/proposta-obiettivi-piano.md`](proposta-obiettivi-piano.md). Unire a `feature/agente` solo se verde entro il 15/12 | `agente/mcp_scheda/calcolo.py`, `agente/grafo/scheda.py`, `agente/config/ripartizione.json`, `agente/config/ambito.txt` | | da iniziare (branch `feature/agente-obiettivi`) |
 
 ### Regole per lavorare in due sulla parte Agente
 - **Un branch per persona e per feature**, sempre creato da `feature/agente` (`feature/agente-<cosa>`). I branch durano poco: si unisce appena un pezzo funziona e i test passano.

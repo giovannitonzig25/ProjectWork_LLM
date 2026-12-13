@@ -44,11 +44,14 @@ Get-Content ..\.env | Where-Object { $_ -match '^\s*[^#].*=' } | ForEach-Object 
 python -m rag.ingestion --solo-analisi   # struttura e chunk senza servizi: riepilogo + dati/chunk.jsonl
 python -m rag.ingestion                  # + embedding e indicizzazione in Qdrant (~15 min su CPU)
 python -m rag.ingestion --ricrea         # ricrea la collezione (es. cambio del modello di embedding)
+python -m rag.ingestion --solo-indici    # crea gli indici di payload mancanti, senza PDF né embedding
 
 python -m rag.ricerca "Quanto sale al giorno?" --direttiva 7 --k 3   # ricerca leggibile
 python -m rag.ricerca "Quanto sale al giorno?" --json                # risultato del contratto 1
+python -m rag.ricerca "Quanto sale al giorno?" --direttiva 7 --tabella si   # solo chunk con tabella (no = senza)
 
-python -m rag.valutazione --k 5          # tabella in valutazione/risultati/
+python -m rag.valutazione --k 5          # tabella e JSONL in valutazione/risultati/
+python -m rag.confronto A.jsonl B.jsonl [--uscita confronto.md]      # confronto di due valutazioni, senza servizi
 
 pytest                                    # test senza servizi (quelli sul PDF reale si saltano se manca)
 ```
@@ -56,6 +59,9 @@ pytest                                    # test senza servizi (quelli sul PDF r
 - L'ingestion è **idempotente**: a parità di PDF e configurazione, rieseguirla lascia lo stesso numero di punti con gli stessi ID.
 - Se cambiano PDF, parser, esclusioni o chunking, i punti vecchi si rimuovono **dopo** che i nuovi sono stati scritti.
 - In caso di errore la collezione non viene mai cancellata né ricreata: solo `--ricrea` lo fa.
+- Durante la scrittura la collezione è segnata `in_aggiornamento` e la ricerca la rifiuta (`collezione_in_aggiornamento`). Se un'ingestion si interrompe a metà, si riesegue fino in fondo.
+- `EMBEDDING_ARRICCHIMENTO=titoli` mette numero e titolo della direttiva e titolo della sezione davanti al testo inviato all'embedder. Il testo restituito resta quello originale. Il valore si cambia rieseguendo `python -m rag.ingestion`, che aggiorna i punti con upsert senza `--ricrea`. La valutazione si rifiuta di partire se l'arricchimento configurato è diverso da quello della collezione.
+- `--tabella` filtra su `contiene_tabella`, un dato strutturale: non indica che il chunk sia affidabile (vedi `qualita_estrazione`).
 
 ## Struttura
 | Percorso | Contenuto |
@@ -67,8 +73,9 @@ pytest                                    # test senza servizi (quelli sul PDF r
 | `rag/embedding.py` | client compatibile OpenAI per LM Studio, lotti e prefissi |
 | `rag/indice.py` | collezione Qdrant, upsert, punti obsoleti, compatibilità del modello |
 | `rag/ingestion.py` | comando di ingestion |
-| `rag/ricerca.py` | `cerca(query, direttiva, k)` e relativa CLI (contratto 1) |
+| `rag/ricerca.py` | `cerca(query, direttiva, k, *, contiene_tabella)` e relativa CLI (contratto 1) |
 | `rag/valutazione.py` | valutazione con fonte attesa |
+| `rag/confronto.py` | confronto tra due valutazioni: Hit@k, MRR@k, domande migliorate e peggiorate |
 | `config/esclusioni.json` | aree tabellari e figure censite (tabella / degradata / escludi) |
 | `valutazione/domande.json` | domande con fonte attesa e senza risposta |
 | `valutazione/risultati/` | tabelle delle valutazioni (versionate) |

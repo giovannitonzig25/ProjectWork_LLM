@@ -316,3 +316,65 @@ Esercizio 2 della Lez. 7, adattato al corpus CREA. Il change ha due modifiche, v
   - Il filtro restringe l'insieme dei candidati ma non dice nulla su pertinenza o affidabilità: `contiene_tabella` resta un dato strutturale e `qualita_estrazione` va letta a parte.
   - `d7-s4-c2`, il paragrafo che *rimanda* alla Tabella 7.1, ha giustamente `contiene_tabella` falso, perché contiene solo il riferimento e non la tabella.
 - **Query 2**: il filtro combinato isola i due soli chunk con tabella della direttiva 7. Il risultato è utile quando si sa già dove cercare.
+
+### 8.2 Modifica B — titoli di direttiva e sezione nel testo indicizzato
+
+**Che cosa cambia**:
+- Con `EMBEDDING_ARRICCHIMENTO=titoli`, il testo inviato all'embedder è `search_document: Direttiva 7. Il sale? Meno è meglio\nSezione: 1. Abbiamo bisogno del sale?\n\n<testo del chunk>`.
+- Il payload, il testo restituito, il chunking, gli ID citabili e gli UUID non cambiano.
+- La domanda non viene arricchita.
+- Con `nessuno`, che è il default, il comportamento e l'impronta sono quelli della baseline (`7d79d26127168522`).
+
+**Ingestion** (`EMBEDDING_ARRICCHIMENTO=titoli python -m rag.ingestion`, senza `--ricrea`):
+```
+Collezione linee_guida_crea (http://localhost:6333): esistente, dimensione 768, distanza coseno, arricchimento titoli, stato completa
+Punti: prima 811, scritti 811 (upsert), obsoleti rimossi 0, dopo 811
+```
+- **811 punti prima e dopo**; la collezione non è stata ricreata.
+- Gli UUID di `dati/chunk.jsonl` e gli ID dei punti in Qdrant coincidono con quelli della baseline.
+- Il payload è identico a quello della baseline, tranne l'`impronta`: `67ba30d93ae94f39`, uguale su tutti gli 811 punti.
+- Metadati della collezione: `arricchimento: titoli`, `stato: completa`.
+
+**Collezione aggiornata a metà**:
+- Durante la scrittura la collezione è segnata `stato: in_aggiornamento`. Se l'ingestion si interrompe, la ricerca restituisce l'errore `collezione_in_aggiornamento` finché l'ingestion non viene rieseguita fino in fondo. È verificato con un test che fa fallire l'upsert al secondo lotto.
+- La valutazione rifiuta di partire se l'arricchimento configurato è diverso da quello della collezione. Prova reale con la collezione `titoli` e la configurazione `nessuno`: `ERRORE: La collezione linee_guida_crea è indicizzata con arricchimento 'titoli', la configurazione usa 'nessuno'…`.
+
+### 8.3 Valutazione dopo B e confronto con la baseline
+
+**Condizioni**: stesse 10 domande (`domande.json` invariato rispetto ad `a9114eb`), stesso modello, k = 5, nessun filtro, nessuna soglia.
+- File della nuova esecuzione: `valutazione/risultati/2026-12-13_1608_…_arr-titoli_k5.jsonl`.
+- Confronto: `python -m rag.confronto <2026-12-12_1748…jsonl> <2026-12-13_1608…jsonl>`, salvato in `valutazione/risultati/confronto_baseline_vs_titoli.md`.
+
+| Metrica | Baseline (`nessuno`) | Dopo A | Dopo B (`titoli`) |
+|---|---|---|---|
+| Hit@5 | 62,5% (5/8) | 62,5% (5/8) | **75,0% (6/8)** |
+| MRR@5 | 0,525 | 0,525 | **0,594**: (1/2 + 1 + 1 + 0 + 0 + 1/4 + 1 + 1) / 8 = 4,75 / 8 |
+| Punteggio migliore, domande senza risposta | 0,717 · 0,729 | uguale | **0,698 · 0,719** |
+
+| Domanda | Pos. baseline | Pos. `titoli` | Punt. fonte (base → titoli) | Primi 3 con `titoli` | Esito |
+|---|---|---|---|---|---|
+| sale_massimo | 5 | **2** | 0,740 → 0,746 | d7-s5-c3, d7-s2-c3, d7-s11-c1 | migliorata |
+| acqua_giornaliera | 1 | 1 | 0,741 → 0,790 | d4-s1-c1, d4-s5-c5, d4-s5-c1 | invariata |
+| porzioni_frutta_verdura | 1 | 1 | 0,801 → 0,816 | d2-s7-c2, d2-s7-c1, d2-s7-c4 | invariata |
+| alcol_donna | assente | assente | — | d8-s7-c1, d4-s1-c2, d8-s3-c5 | invariata (mancata) |
+| girovita_uomo | assente | assente | — | d11-s10-c11, d10-s28-c2, d10-s28-c12 | invariata (mancata) |
+| zuccheri_oms | assente | **4** | — → 0,742 | d6-s4-c1, d6-s10-c5, d6-s1-c2 | migliorata |
+| caffe_gravidanza | 1 | 1 | 0,773 → 0,759 | d10-s4-c9, d10-s30-c2, d4-s1-c1 | invariata |
+| legumi_bambini | 1 | 1 | 0,788 → 0,773 | d10-s17-c2, d10-s17-c1, d7-s11-c2 | invariata |
+| senza_risposta_tiramisu | — | — | migliore 0,717 → 0,698 | d5-s4-c14, d9-s7-c3, d3-s2-c1 | — |
+| senza_risposta_prezzo_olio | — | — | migliore 0,729 → 0,719 | d5-s4-c5, d5-s4-c7, d5-s4-c6 | — |
+
+**Migliorate**: `sale_massimo` (dalla 5ª alla 2ª posizione) e `zuccheri_oms` (da assente alla 4ª). **Peggiorate**: nessuna nelle posizioni. **Invariate**: le altre sei. Caffè e legumi restano al 1° posto, con un punteggio un po' più basso (−0,015).
+
+**I tre casi mancati della baseline** (diagnosi con k = 10 e con il filtro per direttiva, fuori dalle metriche):
+- **Zuccheri (OMS)**: recuperata. Con i titoli, i primi 10 risultati sono tutti della direttiva 6 «Zuccheri, dolci e bevande zuccherate». La fonte attesa `d6-s2-c4` (p. 92) è 4ª, e `d6-s2-c3`, che contiene la frase sul 10%, è 6ª. Il titolo della direttiva porta la domanda nel capitolo giusto. Dentro il capitolo, però, i punteggi sono quasi uguali (0,738–0,745) e l'ordine tra i chunk resta incerto.
+- **Circonferenza vita**: ancora mancata. Il chunk «tuttofare» `d10-s28-c2` (anziani) resta in testa (2°), insieme a `d11-s10-c11` e `d10-s28-c12`. Con il filtro sulla direttiva 1 la fonte `d1-s6-c2` è 4ª (nella baseline `d1-s6-c1` era 2ª). Il titolo «Controlla il peso e mantieniti sempre attivo» è uguale per tutti i chunk della direttiva e riduce le differenze tra di loro. Il problema resta di vocabolario: la domanda dice «giro vita», il testo «circonferenza vita».
+- **Alcol (donna)**: ancora mancata, anche con k = 10 e con il filtro sulla direttiva 8. Nella baseline era 10ª senza filtro. La domanda parla di «vino o birra», il testo di «unità alcolica» e della regola 2-1-0. Il titolo «Bevande alcoliche: il meno possibile» non colma questa distanza di vocabolario.
+
+**Altri effetti osservati**:
+- **Risultati raggruppati per direttiva**: per 4 domande su 8 (sale, acqua, porzioni, zuccheri) i primi 3 risultati sono tutti della stessa direttiva. Serve quando la direttiva è quella giusta. Riduce la varietà per le domande che toccano più capitoli.
+- **Chunk «tuttofare»**: `d10-s28-c2` compare nei primi 5 una volta, contro le due della baseline. Ne esce per gli zuccheri, resta per il girovita.
+- **Domande senza risposta**: i loro punteggi migliori scendono (0,698 e 0,719). Il primo pertinente più basso tra le domande trovate sale a 0,742; nella baseline era 0,740 contro 0,729. Il margine cresce da 0,011 a 0,023, ma resta troppo piccolo per una soglia affidabile: le soglie hanno un change dedicato.
+- **Limiti della misura**: le domande con risposta sono 8, quindi una domanda in più vale 12,5 punti di Hit@5. Il miglioramento è coerente (nessuna posizione peggiorata), ma è misurato su un dataset piccolo.
+
+**Configurazione da mantenere**: la decisione spetta al gruppo. Il default nel codice e in `.env.example` resta `nessuno`; la collezione locale è ora indicizzata con `titoli`. Per tornare alla baseline: `EMBEDDING_ARRICCHIMENTO=nessuno python -m rag.ingestion`, cioè upsert dei punti con l'impronta del §7, senza `--ricrea`.

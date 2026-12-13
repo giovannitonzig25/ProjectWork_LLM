@@ -76,21 +76,21 @@
 
 ## 4. Valutazione dopo B e documentazione
 
-- [ ] 4.1 Lanciare `EMBEDDING_ARRICCHIMENTO=titoli python -m rag.ingestion`, senza `--ricrea`.
+- [x] 4.1 Lanciare `EMBEDDING_ARRICCHIMENTO=titoli python -m rag.ingestion`, senza `--ricrea`.
   Verifica:
   - stampa «esistente», prima 811, scritti 811, obsoleti rimossi 0, dopo 811;
   - gli UUID di `dati/chunk.jsonl` coincidono con quelli prima del cambio;
   - i metadati della collezione riportano `arricchimento: titoli`.
 
   Conteggi in `docs/retrieval.md` §8.2.
-- [ ] 4.2 Lanciare `python -m rag.valutazione --k 5`, con lo stesso modello, le stesse 10 domande e senza filtri. Poi confrontare con `python -m rag.confronto` sul JSONL di riferimento del §7:
+- [x] 4.2 Lanciare `python -m rag.valutazione --k 5`, con lo stesso modello, le stesse 10 domande e senza filtri. Poi confrontare con `python -m rag.confronto` sul JSONL di riferimento del §7:
   - per domanda: posizione e punteggio della fonte attesa, punteggio migliore;
   - Hit@5 e MRR@5;
   - classificazione in migliorate, peggiorate e invariate;
   - commento dei casi alcol, girovita e zuccheri, di `d10-s28-c2` e dei punteggi delle due domande senza risposta.
 
   Verifica: tabella e commento in `docs/retrieval.md` §8.3; §7 invariato; JSONL e MD della nuova esecuzione in `valutazione/risultati/`; `git diff a9114eb -- retrieval/valutazione/domande.json` vuoto.
-- [ ] 4.3 Aggiornare la documentazione:
+- [x] 4.3 Aggiornare la documentazione:
   - `retrieval/README.md`: opzioni `--tabella`, `--solo-indici` e variabile `EMBEDDING_ARRICCHIMENTO`;
   - `CLAUDE.md`, solo la sezione Retrieval: stato e comandi.
 

@@ -250,7 +250,7 @@ Proprietario: *da indicare*. Contenuto: ingestion delle linee guida CREA, collez
 - Si cambia un parametro per volta e si ripetono le stesse domande (Lez. 7).
 
 ### Stato (13/12/2026)
-- **Fatto, ma non ancora su `dev`**: la baseline di ingestion e ricerca è sul branch `feature/rag`. I change OpenSpec sono archiviati in `openspec/changes/archive/2026-12-13-rag-ingestion-baseline/` e `openspec/changes/archive/2026-12-13-rag-metadata-enrichment/`; le spec correnti sono `openspec/specs/ingestion-linee-guida/` e `openspec/specs/ricerca-linee-guida/`.
+- **Fatto, ma non ancora su `dev`**: la baseline di ingestion e ricerca è sul branch `feature/rag`. I change OpenSpec sono archiviati in `openspec/changes/archive/2026-12-13-rag-ingestion-baseline/` `openspec/changes/archive/2026-12-13-rag-metadata-enrichment/` e `openspec/changes/archive/2026-12-13-rag-mcp-server/`; le spec correnti sono `openspec/specs/ingestion-linee-guida/`, `openspec/specs/ricerca-linee-guida/` e `openspec/specs/strumento-mcp-linee-guida/`.
 - Codice in `retrieval/rag/`, comandi da `retrieval/` (vedi `retrieval/README.md`):
   - `python -m rag.ingestion [--solo-analisi] [--ricrea] [--solo-indici]`
   - `python -m rag.ricerca "domanda" [--direttiva N] [--tabella si|no] [--k K] [--json]`
@@ -263,12 +263,13 @@ Proprietario: *da indicare*. Contenuto: ingestion delle linee guida CREA, collez
   - filtro `contiene_tabella` (solo argomento per nome, fuori dallo schema MCP) e indice booleano;
   - **default `EMBEDDING_ARRICCHIMENTO=titoli`**: titoli di direttiva e sezione nel testo indicizzato. Con 811 chunk e 78 test, Hit@5 passa da 62,5% a 75% e MRR@5 da 0,525 a 0,594. `nessuno` riproduce la baseline;
   - una collezione rimasta `in_aggiornamento` (ingestion interrotta) viene rifiutata dalla ricerca.
-- **Change `rag-mcp-server`**: implementato, da archiviare dopo l'approvazione. Risultati in `docs/retrieval.md` §9:
+- **Change `rag-mcp-server`** (archiviato il 13/12; `RICERCA_TESTO_MAX=800` confermato come default). Risultati, limiti della troncatura e punti aperti sono in `docs/retrieval.md` §9:
   - server MCP `linee_guida` (FastMCP 3.4.11, stdio) con lo strumento `cerca_linee_guida(query, direttiva, k)`, che riusa `cerca()`;
   - testo accorciato a `RICERCA_TESTO_MAX`=800, con la nota; verificato che non tolga le risposte già trovate;
   - nessun import di PyMuPDF (`rag/documento.py`);
   - 94 test;
-  - prova reale con un client stdio e con il client dell'agente (`langchain-mcp-adapters` 0.3.2).
+  - prova reale con un client stdio e con il client dell'agente (`langchain-mcp-adapters` 0.3.2), entrambe su Python 3.13;
+  - **da verificare durante l'integrazione**: l'esecuzione effettiva nel container dell'agente (Python 3.14).
 - **Non ancora fatto**, un change ciascuno: soglie sullo score con `affidabilita`; RAG avanzato (riscrittura, RRF, reranking).
 - **Integrazione nell'agente**, a cura di Agente e Applicazione: voce `linee_guida` in `agente/config/mcp_server.json`, `COPY retrieval/` nel Dockerfile, variabili del compose. Le istruzioni sono nel contratto 1.
 

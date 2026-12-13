@@ -416,7 +416,7 @@ Dataset di valutazione e risultati precedenti (§6, §7, §8.1–8.3 e i file in
 
 ## 9. Change `rag-mcp-server`: lo strumento MCP `cerca_linee_guida` (13/12/2026)
 
-Contesto: l'allineamento con la parte Agente del 13/12 (Alberto). Proposta, design e spec sono in `openspec/changes/rag-mcp-server/`.
+Contesto: l'allineamento con la parte Agente del 13/12 (Alberto). Proposta, design e spec sono archiviati in `openspec/changes/archive/2026-12-13-rag-mcp-server/`; la spec corrente è `openspec/specs/strumento-mcp-linee-guida/`.
 - Server `linee_guida` in `rag/server_mcp.py`: FastMCP 3.4.11, stdio, un solo strumento che riusa `cerca()`.
 - Formato del risultato: quello di `cerca()`. Cambiano solo `testo`, accorciato a `RICERCA_TESTO_MAX` caratteri (default 800), e `nota`.
 - Contratto: `docs/contratti.md` §1.

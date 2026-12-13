@@ -12,11 +12,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from rag.configurazione import Configurazione
+from rag.documento import DOCUMENTO, DOCUMENTO_ID, VERSIONE_DOCUMENTO
 from rag.struttura import VERSIONE_PARSER, Documento, Sezione, pagina_stampata
-
-DOCUMENTO_ID = "crea-linee-guida-2018"
-DOCUMENTO = "Linee guida per una sana alimentazione (CREA, revisione 2018)"
-VERSIONE_DOCUMENTO = "revisione 2018"
 
 # Spazio dei nomi fisso per gli UUIDv5: cambiarlo cambierebbe tutti gli ID dei punti.
 NAMESPACE_RAG = uuid.UUID("5b8f1c3e-2d4a-5e6f-8a9b-0c1d2e3f4a5b")

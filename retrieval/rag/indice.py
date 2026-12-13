@@ -6,11 +6,18 @@
 - Nessuna cancellazione o ricreazione automatica: solo con ricrea=True, chiesto esplicitamente.
 """
 
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from qdrant_client import QdrantClient, models
 from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
 
-from rag.chunking import DOCUMENTO_ID, VERSIONE_DOCUMENTO, Chunk
 from rag.configurazione import Configurazione
+from rag.documento import DOCUMENTO_ID, VERSIONE_DOCUMENTO
+
+if TYPE_CHECKING:  # solo annotazione: importare chunking porterebbe con sé il parser e PyMuPDF
+    from rag.chunking import Chunk
 
 LOTTO_UPSERT = 64
 CAMPI_COMPATIBILITA = ("modello_embedding", "dimensione", "prefisso_documento", "prefisso_domanda")

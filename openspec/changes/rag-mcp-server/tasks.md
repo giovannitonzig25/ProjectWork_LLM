@@ -4,9 +4,9 @@ Comandi da `retrieval/` con il venv `retrieval/.venv` e `PYTHONUTF8=1`. Si resta
 
 ## 1. Dati del documento separati dal parsing (D1)
 
-- [ ] 1.1 Creare `rag/documento.py` con `TITOLI_DIRETTIVE`, `DOCUMENTO_ID`, `DOCUMENTO`, `VERSIONE_DOCUMENTO`, senza import. Togliere le definizioni da `struttura.py` e `chunking.py` e importarle dal nuovo modulo. Verifica: `pytest` passa con gli stessi 78 test.
-- [ ] 1.2 Far importare `ricerca.py` da `rag.documento`; in `indice.py` prendere le costanti da `rag.documento` e `Chunk` solo sotto `TYPE_CHECKING`. Verifica: `python -I -c "import sys; sys.path.insert(0,'.'); import rag.ricerca; assert 'pymupdf' not in sys.modules"` termina senza errori.
-- [ ] 1.3 Verificare che i valori non cambino. `python -m rag.ingestion --solo-analisi` deve dare ancora 811 chunk, e gli `id` di `dati/chunk.jsonl` e l'impronta devono essere uguali a prima (confronto con una copia salvata nello scratchpad). Commit `refactor(retrieval): dati fissi del documento in un modulo senza dipendenze`.
+- [x] 1.1 Creare `rag/documento.py` con `TITOLI_DIRETTIVE`, `DOCUMENTO_ID`, `DOCUMENTO`, `VERSIONE_DOCUMENTO`, senza import. Togliere le definizioni da `struttura.py` e `chunking.py` e importarle dal nuovo modulo. Verifica: `pytest` passa con gli stessi 78 test.
+- [x] 1.2 Far importare `ricerca.py` da `rag.documento`; in `indice.py` prendere le costanti da `rag.documento` e `Chunk` solo sotto `TYPE_CHECKING`. Verifica: `python -I -c "import sys; sys.path.insert(0,'.'); import rag.ricerca; assert 'pymupdf' not in sys.modules"` termina senza errori.
+- [x] 1.3 Verificare che i valori non cambino. `python -m rag.ingestion --solo-analisi` deve dare ancora 811 chunk, e gli `id` di `dati/chunk.jsonl` e l'impronta devono essere uguali a prima (confronto con una copia salvata nello scratchpad). Commit `refactor(retrieval): dati fissi del documento in un modulo senza dipendenze`.
 
 ## 2. Configurazione e troncatura (D3)
 

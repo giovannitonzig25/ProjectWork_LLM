@@ -22,9 +22,9 @@ from qdrant_client import QdrantClient, models
 from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
 
 from rag.configurazione import Configurazione, ConfigurazioneNonValida, carica
+from rag.documento import TITOLI_DIRETTIVE
 from rag.embedding import EmbeddingNonDisponibile, FunzioneEmbedding, client_lm_studio, embed_domanda
 from rag.indice import QdrantNonRaggiungibile, crea_client, errore_connessione, in_aggiornamento, leggi_metadati
-from rag.struttura import TITOLI_DIRETTIVE
 
 log = logging.getLogger("rag.ricerca")
 

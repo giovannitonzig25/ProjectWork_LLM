@@ -714,6 +714,12 @@ Merge di prova di `origin/feature/app` (06/12) in un branch temporaneo creato da
 - Messaggi preparati per Giovanni (formato, troncatura del testo, forma del server MCP, tempi) e per Brandon (allegato PDF, fonti, compose).
 - Test: **450 verdi**.
 
+### 13/12/2026: nomi degli alimenti più semplici nel piano
+- Su richiesta dell'utente, dopo aver letto un PDF di prova: in `config/alimenti.json` «Ricotta di vacca» → «Ricotta», «Mozzarella di vacca» → «Mozzarella», «Mela con buccia» → «Mela», «Pera senza buccia» → «Pera». Indicare la buccia solo per alcuni frutti non aveva senso per chi legge il piano.
+- `fonte.voce` resta quella delle Tabelle CREA (es. «Mele, fresche, con buccia»): i valori per 100 g vengono ancora da quella voce, e il riferimento resta tracciabile.
+- L'unica «buccia» rimasta nel piano è nel consiglio «Pesa gli alimenti a crudo e al netto degli scarti».
+- Test: **450 verdi**; PDF di prova rigenerato (profilo da 2112 kcal).
+
 ---
 
 ## Da fare

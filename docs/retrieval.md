@@ -413,3 +413,84 @@ Dataset di valutazione e risultati precedenti (§6, §7, §8.1–8.3 e i file in
 - **Errori di vocabolario non risolti**: girovita («giro vita» contro «circonferenza vita») e alcol («vino o birra» contro «unità alcolica») restano mancati. Sono il punto di partenza per la riscrittura della domanda (Lez. 8).
 - **Tabelle degradate**: `contiene_tabella` è un dato strutturale, non un indice di affidabilità. Nella prova del §8.1, 3 risultati su 5 con `--tabella si` hanno `qualita_estrazione: degradata`, con le associazioni tra righe e colonne solo parziali. Chi usa i passaggi, cioè l'agente, deve leggere `qualita_estrazione`. Le Tabelle 9.1–9.3 restano escluse (§2).
 - **Score e domande senza risposta**: il margine tra risposte trovate e domande senza risposta sale a 0,023, ancora insufficiente per una soglia fissa. Le soglie hanno un change dedicato.
+
+## 9. Change `rag-mcp-server`: lo strumento MCP `cerca_linee_guida` (13/12/2026)
+
+Contesto: l'allineamento con la parte Agente del 13/12 (Alberto). Proposta, design e spec sono in `openspec/changes/rag-mcp-server/`.
+- Server `linee_guida` in `rag/server_mcp.py`: FastMCP 3.4.11, stdio, un solo strumento che riusa `cerca()`.
+- Formato del risultato: quello di `cerca()`. Cambiano solo `testo`, accorciato a `RICERCA_TESTO_MAX` caratteri (default 800), e `nota`.
+- Contratto: `docs/contratti.md` §1.
+
+### 9.1 Dipendenze separate
+- `ricerca` arrivava a PyMuPDF per due strade:
+  - tramite `struttura`, per i titoli delle direttive;
+  - tramite `indice` → `chunking` → `struttura`, per le costanti del documento.
+- I dati fissi del documento ora stanno in `rag/documento.py`, che non importa nulla. `indice` importa `Chunk` solo per le annotazioni di tipo.
+- Un test importa il server in un nuovo interprete e verifica che `pymupdf` non sia tra i moduli caricati.
+- Valori invariati: con `--solo-analisi`, `dati/chunk.jsonl` è identico byte per byte a prima (811 chunk, impronta `67ba30d93ae94f39`). **Nessuna nuova ingestion.**
+
+### 9.2 La troncatura non toglie le risposte già trovate
+- **Peso della troncatura**: 671 chunk su 811 (83%) superano gli 800 caratteri, quindi quasi ogni passaggio viene accorciato.
+- **Come si è verificato** (offline, senza servizi né nuove ricerche):
+  - per le 8 domande con risposta si sono presi i passaggi pertinenti (direttiva e pagine attese) tra i primi 5 dell'ultima valutazione con `titoli` (`valutazione/risultati/2026-12-13_1608_…_arr-titoli_k5.jsonl`);
+  - si è cercato nel loro testo completo (`dati/chunk.jsonl`) il dato della risposta attesa;
+  - si è controllato se il dato resta dopo `accorcia(testo, 800)`.
+
+  I termini cercati sono scelti a mano dalla `risposta` del dataset, che non cambia.
+
+| Domanda | Passaggio (posizione) | Lunghezza | Dato cercato | Caratteri | Dopo il taglio a 800 |
+|---|---|---|---|---|---|
+| sale_massimo | d7-s2-c2 (4) | 1061 | «inferiore a 5g al giorno» | 355–379 | resta |
+| sale_massimo | d7-s2-c3 (2) | 612 | «a 5g, come nell’adulto» | 368–390 | resta (non accorciato) |
+| acqua_giornaliera | d4-s1-c1 (1) | 1133 | «1.5-2 litri» | 99–110 | resta |
+| acqua_giornaliera | d4-s2-c1 (5) | 1145 | «1.5-2 litri» | — | non è nel chunk |
+| porzioni_frutta_verdura | d2-s7-c2 (1) | 1121 | «almeno” 5 porzioni» | 468–486 | resta |
+| porzioni_frutta_verdura | d2-s7-c1 (2) | 1114 | «almeno 400g» | 607–618 | resta |
+| porzioni_frutta_verdura | d2-s7-c4 (3) | 604 | «due di verdura» | 326–340 | resta (non accorciato) |
+| zuccheri_oms | d6-s2-c4 (4) | 1134 | «10%» | — | non è nel chunk |
+| caffe_gravidanza | d10-s4-c9 (1) | 1141 | «non superare i 2 caffè» | 745–767 | resta, la frase finisce al limite |
+| legumi_bambini | d10-s17-c2 (1) | 1003 | «2-4 volte a settimana» | 52–73 | resta |
+| legumi_bambini | d10-s17-c1 (2) | 1096 | «2-4 volte a settimana» | 1027–1048 | **tagliato** (ma resta nel c2, 1° posto) |
+
+**Esito: superata.** In tutte le 6 domande la cui fonte è già tra i primi 5, il dato resta in almeno un passaggio pertinente. Il limite resta **800**, come concordato.
+- `alcol_donna` e `girovita_uomo` non c'entrano, perché la fonte non è tra i primi 5 (§8.4).
+- Per `zuccheri_oms` il passaggio pertinente per pagina non contiene il «10%» nemmeno per intero: è un limite del retrieval, non della troncatura.
+
+**Limite**: il margine è stretto.
+- Per il caffè la frase con la risposta si chiude a 767 caratteri. Il testo accorciato termina con «…non superare i 2 caffè al giorno durante la gravidanza…».
+- Per i legumi una delle due copie del dato si perde.
+- Se l'integrazione mostra risposte incomplete, il primo intervento è alzare `RICERCA_TESTO_MAX` (ad es. 1000), che non richiede di toccare il codice.
+
+### 9.3 Prova reale con un client MCP su stdio (13/12/2026)
+**Servizi**:
+- Qdrant è il container `projectwork_llm-qdrant-1`. La collezione esistente è coerente: `stato: completa`, `titoli`, 768 dimensioni, 811 punti con l'impronta `67ba30d93ae94f39`. **L'ingestion non è stata ripetuta.**
+- LM Studio sull'host, con `text-embedding-nomic-embed-text-v1.5`.
+
+**Client fastmcp**: il server è stato avviato come processo con `python -m rag.server_mcp`, `cwd` `retrieval/`.
+
+| Caso | Esito |
+|---|---|
+| elenco strumenti | solo `cerca_linee_guida`; schema: `query` stringa obbligatoria, `direttiva` e `k` `integer` o `null`, ciascuno con descrizione |
+| «Quante porzioni di frutta e verdura al giorno?» | `ok`, 5 passaggi della direttiva 2 (pagine 39–49), 4 accorciati e dichiarati in `nota` |
+| «Quanto sale al giorno?», `direttiva` 7, `k` 3 | `ok`, `d7-s2-c1`, `d7-s2-c2`, `d7-s6-c1`: **stessi id, ordine e campi** di `python -m rag.ricerca … --json` |
+| `direttiva` 14 | `errore`, `direttiva_non_valida`, con l'elenco delle 13 direttive e dei titoli |
+| `query` «   » | `errore`, `query_vuota` |
+| `direttiva` «sette» | errore di protocollo (validazione di pydantic), nessun traceback nel testo |
+| `k` 50 | `ok`, 10 passaggi; `nota` riporta «k ridotto da 50 a 10» seguito dall'elenco dei passaggi accorciati |
+| `QDRANT_URL=http://localhost:6399` | `errore`, `qdrant_non_raggiungibile` con l'URL; il server risponde anche alla chiamata successiva |
+| `RICERCA_TESTO_MAX=abc` | `errore`, `configurazione_non_valida`, che nomina la variabile; il server resta attivo |
+
+**Stdout**: il server è stato avviato a mano e interrogato con JSON-RPC (`initialize` e `tools/call`).
+- Su stdout ci sono 2 righe, entrambe messaggi JSON-RPC.
+- Su stderr c'è una sola riga per chiamata, quella di `rag.ricerca`. Il logger `mcp` è portato a WARNING, perché aggiungeva «Processing request…».
+
+**Compatibilità con l'agente** (Alberto, `origin/feature/agente` `3aad297`): in un venv temporaneo con `langchain-mcp-adapters==0.3.2`, il server è stato caricato come fa `grafo/strumenti_mcp.py` (`MultiServerMCPClient`, `load_mcp_tools(..., handle_tool_errors=False)`). Il risultato è stato letto con il codice dell'agente: `grafo._come_dati`, `passaggi_citabili`, `grafo/citazioni.py`, `api/schemi.Fonte`.
+- Lo strumento risulta caricato con gli argomenti `query`, `direttiva`, `k`.
+- `[d7-s2-c1, d7-s2-c2]` sono citazioni verificate e `[d99-s1-c1]` è sconosciuta.
+- Le fonti passano la validazione di `Fonte`: `direttiva` vale `7` (intero) e `titolo_direttiva` «Il sale? Meno è meglio».
+- Il tipo sbagliato arriva come `_MCPToolExecutionError`, sottoclasse di `ToolException`, che `grafo.esegui_strumento` trasforma in `esito: errore`.
+
+**Limiti**:
+- **La prova è su Python 3.13**, il venv del Retrieval. Su Python 3.14 è verificata la sola installazione delle dipendenze, insieme a quelle dell'agente (`python:3.14-slim`, `pip install --dry-run`). L'esecuzione nel container la verifica la parte Agente.
+- **Un argomento di tipo sbagliato** non arriva nel formato `esito`/`codice`: lo rifiuta il protocollo, come concordato nel design (D2).
+- **Durata**: ogni chiamata dura circa 2,5–3,5 s, quasi tutti spesi nell'embedding della domanda su LM Studio (CPU).

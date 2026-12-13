@@ -122,7 +122,7 @@ def configura_log() -> None:
     """Log su stderr, una riga per evento: lo stdout appartiene al protocollo MCP."""
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s",
                         stream=sys.stderr)
-    for rumoroso in ("httpx", "httpx2"):  # una sola riga per chiamata: quella della ricerca
+    for rumoroso in ("httpx", "httpx2", "mcp"):  # una sola riga per chiamata: quella della ricerca
         logging.getLogger(rumoroso).setLevel(logging.WARNING)
 
 

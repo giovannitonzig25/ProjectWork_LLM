@@ -46,17 +46,17 @@ Comandi da `retrieval/` con il venv `retrieval/.venv` e `PYTHONUTF8=1`. Si resta
 
 ## 4. Troncatura sulle domande di valutazione (D7)
 
-- [ ] 4.1 Controllo offline, con uno script nello scratchpad, senza servizi né nuove ricerche:
+- [x] 4.1 Controllo offline, con uno script nello scratchpad, senza servizi né nuove ricerche:
   - per le 8 domande con risposta si prendono i passaggi pertinenti tra i primi 5 di `valutazione/risultati/2026-12-13_1608_…_arr-titoli_k5.jsonl`;
   - se ne legge il testo in `dati/chunk.jsonl`, lo si accorcia con `accorcia(…, 800)` e si verifica se resta il dato della `risposta` attesa (termini scelti a mano e riportati nel rapporto).
 
   Verifica: tabella domanda / passaggio / posizione del dato / esito, in `docs/retrieval.md` §9.
-- [ ] 4.2 **Se** in qualche domanda il dato si perde: fermarsi e presentare all'utente le alternative (alzare il default, ad es. 1000, oppure tenere 800 e documentare il limite) con una raccomandazione. Si prosegue solo dopo la sua scelta. Se il dato non si perde, scriverlo nel rapporto e proseguire.
+- [x] 4.2 **Se** in qualche domanda il dato si perde: fermarsi e presentare all'utente le alternative (alzare il default, ad es. 1000, oppure tenere 800 e documentare il limite) con una raccomandazione. Si prosegue solo dopo la sua scelta. Se il dato non si perde, scriverlo nel rapporto e proseguire.
 
 ## 5. Prova reale con un client stdio
 
-- [ ] 5.1 Avviare Qdrant (container `projectwork_llm-qdrant-1`) e chiedere all'utente di avviare LM Studio con `text-embedding-nomic-embed-text-v1.5`. Leggere i metadati della collezione: stato `completa`, arricchimento `titoli`, modello, 811 punti. Verifica: se tutto coincide, si annota «ingestion non ripetuta»; altrimenti ci si ferma e si chiede all'utente.
-- [ ] 5.2 Con uno script nello scratchpad che usa `fastmcp.Client` su `python -m rag.server_mcp` (stdio, `cwd` `retrieval/`) eseguire:
+- [x] 5.1 Avviare Qdrant (container `projectwork_llm-qdrant-1`) e chiedere all'utente di avviare LM Studio con `text-embedding-nomic-embed-text-v1.5`. Leggere i metadati della collezione: stato `completa`, arricchimento `titoli`, modello, 811 punti. Verifica: se tutto coincide, si annota «ingestion non ripetuta»; altrimenti ci si ferma e si chiede all'utente.
+- [x] 5.2 Con uno script nello scratchpad che usa `fastmcp.Client` su `python -m rag.server_mcp` (stdio, `cwd` `retrieval/`) eseguire:
   - elenco strumenti e schema;
   - «Quante porzioni di frutta e verdura al giorno?» senza filtri;
   - «Quanto sale al giorno?» con direttiva 7 e k 3, con gli id confrontati con `python -m rag.ricerca … --json`;

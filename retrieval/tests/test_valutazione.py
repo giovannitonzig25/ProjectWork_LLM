@@ -1,5 +1,8 @@
 import json
 
+import pytest
+
+from rag.confronto import ConfrontoNonValido, confronta
 from rag.valutazione import FILE_DOMANDE, pertinente, tabella_markdown, valuta_domanda
 from rag.configurazione import carica
 
@@ -38,3 +41,31 @@ def test_file_delle_domande():
     con = [d for d in dati if d["direttiva_attesa"]]
     assert len(con) >= 8 and len(dati) - len(con) >= 2
     assert all(1 <= d["direttiva_attesa"] <= 13 and d["pagine_attese"] for d in con)
+
+
+def _riga(id_, posizione, risultati, con_risposta=True):
+    punteggi = {r[0]: r[1] for r in risultati}
+    pertinente_id = risultati[posizione - 1][0] if posizione else None
+    return {"id": id_, "domanda": id_, "con_risposta": con_risposta, "posizione": posizione, "k": 5,
+            "punteggio_pertinente": punteggi.get(pertinente_id), "punteggio_migliore": risultati[0][1],
+            "risultati": [{"id": i, "punteggio": p} for i, p in risultati]}
+
+
+def test_confronto_tra_valutazioni():
+    a = {"x": _riga("x", None, [("d1-s1-c1", 0.70), ("d8-s3-c7", 0.69)]),
+         "y": _riga("y", 1, [("d4-s1-c1", 0.74), ("d8-s9-c4", 0.73)]),
+         "z": _riga("z", None, [("d5-s4-c5", 0.72)], con_risposta=False)}
+    b = {"x": _riga("x", 2, [("d8-s3-c7", 0.71), ("d1-s1-c1", 0.70)]),
+         "y": _riga("y", None, [("d8-s9-c4", 0.75), ("d4-s2-c1", 0.70)]),
+         "z": _riga("z", None, [("d5-s4-c5", 0.70)], con_risposta=False)}
+    c = confronta(a, b)
+    assert [d["esito"] for d in c["domande"]] == ["migliorata", "peggiorata", "—"]
+    assert (c["metriche_a"]["hit"], c["metriche_a"]["mrr"]) == (0.5, 0.5)
+    assert (c["metriche_b"]["hit"], c["metriche_b"]["mrr"]) == (0.5, 0.25)
+    assert not c["equivalenti"]
+    # stessi ID e posizioni, punteggi entro la tolleranza: equivalenti; oltre: no
+    quasi = {i: {**r, "risultati": [{**x, "punteggio": x["punteggio"] + 0.001} for x in r["risultati"]]}
+             for i, r in a.items()}
+    assert confronta(a, quasi)["equivalenti"] and not confronta(a, quasi, tolleranza=0.0005)["equivalenti"]
+    with pytest.raises(ConfrontoNonValido, match="z"):
+        confronta(a, {i: r for i, r in b.items() if i != "z"})

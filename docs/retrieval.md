@@ -216,3 +216,58 @@ Una ricerca valida senza punti restituisce `esito` uguale a `nessun_risultato` c
   - Una soglia fissa a 0.6 lascerebbe passare tutto: lo score da solo non dice se il corpus contiene la risposta (Lez. 7). Le soglie andranno tarate su questa tabella nel change dedicato.
 - **La granularità per pagina è grossolana**: un passaggio è «pertinente» se sta sulla pagina giusta, anche se la frase della risposta è nel chunk vicino. Per esempio `d6-s2-c4` e `d6-s2-c3` stanno entrambi a p. 92, ma la frase sul 10% è nel secondo.
 - **Un chunk «tuttofare»**: `d10-s28-c2` («Gli anziani – COME COMPORTARSI», p. 173) arriva primo per domande diverse (girovita, zuccheri). È un elenco di raccomandazioni generiche su peso, zuccheri e sale, vicino a molte domande. Da osservare quando si aggiungerà il titolo della sezione al testo indicizzato.
+
+## 7. Baseline ufficiale per i confronti successivi (approvata il 13/12/2026)
+
+I risultati del change `rag-ingestion-baseline` sono il **riferimento** con cui si confrontano i change successivi: soglie, riscrittura della domanda, RRF, reranking, testo arricchito, chunking diverso. Si cambia **un parametro per volta** e si ripete la stessa valutazione (Lez. 7).
+
+### Metriche
+| Metrica | Valore | Come si calcola |
+|---|---|---|
+| Chunk indicizzati | **811** | punti nella collezione `linee_guida_crea` |
+| Test automatici | **65 superati** | `pytest` da `retrieval/`, senza servizi |
+| **Hit@5** | **62,5%** (5/8) | domande con risposta che hanno un passaggio pertinente nei primi 5 |
+| **MRR@5** | **0,525** | media di 1/posizione del primo pertinente (0 se assente) sulle 8 domande con risposta: (1/5 + 1 + 1 + 0 + 0 + 0 + 1 + 1) / 8 = 4,2 / 8 |
+| Punteggio migliore delle domande senza risposta | 0,717 e 0,729 | nella stessa fascia delle risposte corrette (0,740–0,801): il punteggio da solo non separa i casi |
+
+### Configurazione della baseline
+| Elemento | Valore |
+|---|---|
+| Documento | *Linee guida per una sana alimentazione*, CREA, revisione 2018 (PDF di 231 pagine), in `retrieval/dati/linee-guida-crea-2018.pdf` |
+| Parser | PyMuPDF 2.2, `VERSIONE_PARSER = "1"`; esclusioni in `retrieval/config/esclusioni.json` (47 aree) |
+| Chunking | strategia `sezione`, `CHUNK_DIMENSIONE=1200`, `CHUNK_OVERLAP=200`; impronta `7d79d26127168522` |
+| Embedding | LM Studio, `text-embedding-nomic-embed-text-v1.5`, 768 dimensioni, lotti da 32, prefissi `search_document: ` / `search_query: ` |
+| Indice | Qdrant `v1.20.3`, collezione `linee_guida_crea`, coseno, indice intero su `direttiva` |
+| Ricerca | domanda originale, top-k = 5, nessun filtro, nessuna soglia, nessun modello generativo |
+| Librerie | `retrieval/requirements.txt`: pymupdf 2.2, qdrant-client 1.20.1, openai 3.68.0, pytest 9.2.0 |
+| Codice | commit `a9114eb` su `feature/rag` |
+
+### Dataset di valutazione (da non modificare)
+`retrieval/valutazione/domande.json`.
+- Le fonti attese sono state fissate leggendo il PDF prima di qualsiasi ricerca.
+- **Il file resta invariato nei change successivi**, così i confronti restano validi. Si controlla con `git diff a9114eb -- retrieval/valutazione/domande.json`, che deve restare vuoto.
+- Nuove domande, se servono, vanno in un file separato, con una baseline propria.
+
+| ID | Domanda | Fonte attesa (pagine stampate) | Risposta nel documento |
+|---|---|---|---|
+| `sale_massimo` | Qual è la quantità massima di sale che un adulto dovrebbe assumere in una giornata? | dir. 7, p. 101 | meno di 5 g al giorno (sezione «1. Abbiamo bisogno del sale?») |
+| `acqua_giornaliera` | Quanta acqua bisognerebbe bere in un giorno? | dir. 4, p. 61 | 1,5-2 litri, almeno 6-8 bicchieri (COME COMPORTARSI) |
+| `porzioni_frutta_verdura` | Quante porzioni di frutta e verdura al giorno? | dir. 2, p. 46 | almeno 5: due di verdura e tre di frutta (sezione «5. Quanta frutta e quanta verdura») |
+| `alcol_donna` | Quanto vino o birra può bere al massimo una donna per restare a basso rischio? | dir. 8, p. 111 | fino a 1 unità alcolica al giorno (COME COMPORTARSI, regola 2-1-0) |
+| `girovita_uomo` | Da quale misura del giro vita un uomo deve iniziare a preoccuparsi? | dir. 1, p. 26 | oltre 94 cm nel maschio (80 cm nella femmina), sezione «5. Circonferenza vita» |
+| `zuccheri_oms` | Che tetto fissa l'Organizzazione Mondiale della Sanità per gli zuccheri liberi? | dir. 6, p. 92 | 10% dell'energia complessiva (sezione «1. Quali e quanti zuccheri?») |
+| `caffe_gravidanza` | Una donna incinta quante tazzine di caffè può prendere ogni giorno? | dir. 10, p. 149 | non più di 2 caffè al giorno durante la gravidanza |
+| `legumi_bambini` | Ogni quanto dovrebbe mangiare legumi un bambino? | dir. 10, p. 164 | almeno 2-4 volte a settimana (Bambini fino all'età scolare – COME COMPORTARSI) |
+| `senza_risposta_tiramisu` | Qual è la ricetta del tiramisù? | — (senza risposta) | il corpus cita il tiramisù solo tra i cibi con uova crude da evitare in gravidanza: nessuna ricetta |
+| `senza_risposta_prezzo_olio` | Quanto costa in media un litro di olio extravergine d'oliva? | — (senza risposta) | nessun prezzo di prodotti nel corpus |
+
+### Come riprodurre la baseline
+Dalla cartella `retrieval/`, con l'ambiente virtuale attivo e il PDF in `dati/`:
+```bash
+docker compose up -d qdrant                   # dalla radice del repository (vedi §1 finché il compose non è su dev)
+# LM Studio sull'host con text-embedding-nomic-embed-text-v1.5 caricato
+python -m rag.ingestion                       # 811 punti; rieseguita non cambia il conteggio
+python -m rag.valutazione --k 5               # tabella e JSONL in valutazione/risultati/
+```
+
+Con configurazione e dataset invariati, il JSONL prodotto coincide con `valutazione/risultati/2026-12-12_1748_text-embedding-nomic-embed-text-v1.5_sezione-1200-200_k5.jsonl`. La tabella con le osservazioni è il `.md` con lo stesso nome, ed è anche nel §6.

@@ -1,4 +1,4 @@
-"""Prova manuale (grafo/prova.py): salvataggio del PDF allegato al piano con --pdf."""
+"""Prova manuale (grafo/prova.py): PDF allegato al piano con --pdf e stampa delle fonti."""
 
 import base64
 
@@ -25,3 +25,16 @@ def test_niente_da_salvare_senza_allegato(tmp_path):
     percorso = tmp_path / "piano.pdf"
     assert prova.salva_allegato(_risultato(None), percorso) is None
     assert not percorso.exists()
+
+
+def test_fonti_con_direttiva_e_titolo(capsys):
+    risultato = _risultato(None) | {"fonti": [
+        {"id": "d7-s1-c1", "documento": "Linee guida CREA", "direttiva": 7,
+         "titolo_direttiva": "Il sale? Meno è meglio", "sezione": "COME COMPORTARSI", "pagina": 101},
+        {"id": "12.3", "documento": None, "direttiva": None, "titolo_direttiva": None,
+         "sezione": "Quanta frutta", "pagina": 41},
+    ]}
+    prova.stampa_risultato(risultato)
+    righe = capsys.readouterr().out.splitlines()
+    assert "  [d7-s1-c1] Linee guida CREA Direttiva 7 · Il sale? Meno è meglio, COME COMPORTARSI p.101" in righe
+    assert "  [12.3]  Quanta frutta p.41" in righe

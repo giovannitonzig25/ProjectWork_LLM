@@ -14,7 +14,8 @@ from api.schemi import RispostaChat
 from api.sessioni import GestoreSessioni
 from grafo.strumenti_mcp import StrumentiNonDisponibili
 from grafo.turno import esegui_turno
-from tests.finti import (EsitoRouterFinto, ModelloFinto, ModelloLento, cerca_linee_guida, chiamata,
+from tests.finti import (EsitoRouterFinto, ModelloFinto, ModelloLento, cerca_linee_guida, cerca_linee_guida_rag,
+                         chiamata,
                          errore_connessione)
 
 DOMANDA = {"messaggi": [{"ruolo": "utente", "contenuto": "Quante porzioni di frutta al giorno?"}]}
@@ -72,6 +73,19 @@ def test_turno_riuscito():
     assert corpo["allegato"] is None
     assert [f["id"] for f in corpo["fonti"]] == ["12.3"]
     assert corpo["strumenti"][0]["nome"] == "cerca_linee_guida"
+
+
+def test_fonti_con_direttiva_numerica_del_retrieval():
+    modello = ModelloFinto([chiamata("cerca_linee_guida", {"query": "sale"}),
+                            AIMessage("Meno sale è meglio [d7-s1-c1].")])
+    with _client(modello, contesto=ContestoFinto(strumenti=(cerca_linee_guida_rag,))) as client:
+        risposta = client.post("/chat", json=DOMANDA)
+    assert risposta.status_code == 200
+    RispostaChat.model_validate(risposta.json())  # lo schema pubblicato (contratto 2) accetta le fonti
+    [fonte] = risposta.json()["fonti"]
+    assert fonte["id"] == "d7-s1-c1" and fonte["direttiva"] == 7
+    assert fonte["titolo_direttiva"] == "Il sale? Meno è meglio"
+    assert fonte["sezione"] == "COME COMPORTARSI" and fonte["pagina"] == 101
 
 
 def test_fuori_ambito_non_e_un_errore():

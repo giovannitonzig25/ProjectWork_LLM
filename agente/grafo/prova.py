@@ -30,7 +30,10 @@ def stampa_risultato(risultato: dict) -> None:
     if risultato["fonti"]:
         print("\nFonti:")
         for fonte in risultato["fonti"]:
-            print(f"  [{fonte['id']}] {fonte.get('documento') or ''} {fonte.get('sezione') or ''}"
+            direttiva = " · ".join(str(v) for v in (fonte.get("direttiva"), fonte.get("titolo_direttiva"))
+                                   if v not in (None, ""))
+            direttiva = f"Direttiva {direttiva}, " if direttiva else ""
+            print(f"  [{fonte['id']}] {fonte.get('documento') or ''} {direttiva}{fonte.get('sezione') or ''}"
                   f" p.{fonte.get('pagina')}")
     if risultato["strumenti"]:
         print("\nStrumenti usati:")

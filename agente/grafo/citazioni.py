@@ -48,6 +48,7 @@ def fonti(verificati: list[str], passaggi: dict[str, dict]) -> list[dict]:
             "id": i,
             "documento": passaggi[i].get("documento"),
             "direttiva": passaggi[i].get("direttiva"),
+            "titolo_direttiva": passaggi[i].get("titolo_direttiva"),
             "sezione": passaggi[i].get("sezione"),
             "pagina": passaggi[i].get("pagina"),
         }

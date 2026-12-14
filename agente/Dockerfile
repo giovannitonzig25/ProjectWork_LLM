@@ -1,5 +1,6 @@
-# Immagine dell'agente: servizio HTTP (FastAPI) + server MCP stdio avviati al suo interno.
-# Contesto di build = radice del repository (per poter includere anche retrieval/ in futuro):
+# Immagine dell'agente: servizio HTTP (FastAPI) + server MCP stdio avviati al suo interno
+# (prodotti e scheda da agente/, linee_guida da retrieval/, contratto 1).
+# Contesto di build = radice del repository, per includere anche retrieval/:
 #   docker build -f agente/Dockerfile -t agente .
 # Le esclusioni sono in agente/Dockerfile.dockerignore (richiede BuildKit, predefinito in Compose v2).
 
@@ -15,11 +16,15 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app/agente
 
-# prima le dipendenze: lo strato resta in cache finché requirements.txt non cambia
+# prima le dipendenze: lo strato resta in cache finché i requirements non cambiano.
+# Agente e Retrieval in un solo pip install, così le versioni si risolvono insieme.
 COPY agente/requirements.txt .
-RUN pip install -r requirements.txt
+COPY retrieval/requirements.txt /app/retrieval/requirements.txt
+RUN pip install -r requirements.txt -r /app/retrieval/requirements.txt
 
 COPY agente/ .
+# server MCP linee_guida: config/mcp_server.json lo avvia con cwd ../retrieval = /app/retrieval
+COPY retrieval/ /app/retrieval/
 
 VOLUME ["/dati"]
 EXPOSE 8000

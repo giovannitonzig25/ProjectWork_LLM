@@ -23,7 +23,10 @@ class StrumentiNonDisponibili(Exception):
 
 
 def leggi_connessioni(percorso: Path) -> dict[str, dict]:
-    """Legge mcp_server.json e completa i campi: interprete corrente, cartella, ambiente."""
+    """Legge mcp_server.json e completa i campi: interprete corrente, cartella, ambiente.
+
+    Un `cwd` relativo è risolto rispetto ad agente/: `../retrieval` indica la cartella del
+    Retrieval sia nel repository sia nel container (/app/agente → /app/retrieval)."""
     try:
         server = json.loads(Path(percorso).read_text(encoding="utf-8"))
     except (OSError, ValueError) as errore:
@@ -33,7 +36,8 @@ def leggi_connessioni(percorso: Path) -> dict[str, dict]:
         connessione = dict(connessione)
         if connessione.get("command") == "python":
             connessione["command"] = sys.executable  # stesso interprete (e venv) dell'agente
-        connessione.setdefault("cwd", str(CARTELLA_AGENTE))
+        cartella = Path(connessione.get("cwd") or CARTELLA_AGENTE)
+        connessione["cwd"] = str(cartella if cartella.is_absolute() else (CARTELLA_AGENTE / cartella).resolve())
         connessione.setdefault("env", dict(os.environ))
         connessioni[nome] = connessione
     return connessioni

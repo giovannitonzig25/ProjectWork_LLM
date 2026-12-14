@@ -140,8 +140,23 @@ browser → frontend → backend (FastAPI) → agente (HTTP, stateless) → serv
 In presentazione si espongono i limiti riscontrati, con riferimento ai casi di prova, e le soluzioni adottate o tentate.
 
 ## Git
-- Branch: `main` (consegna) ← `dev` (integrazione) ← `feature/<parte>-<cosa>` (es. `feature/agente-grafo`).
-- Si lavora sempre su un branch feature e si fa merge su `dev`. Il merge su `main` si fa solo per le versioni stabili.
+- Branch su tre livelli: `main` (consegna) ← `dev` (integrazione) ← `feature/<parte>` (la parte) ← `feature/<parte>-<cosa>` (una feature).
+  - Parti: `feature/agente`, `feature/retrieval`, `feature/app`. Esempi di feature: `feature/agente-grafo`, `feature/app-backend`.
+  ```
+  main               ●───────────────────────────────●  consegna
+                      \                             /
+  dev                  ●──────────●(app)──────●(agente)   integrazione
+                        \        /  \         /
+  feature/app            ●──────●    ●─ ...  /           parte
+                          \    /             /
+  feature/app-backend      ●─●              /            feature
+  feature/agente  ─────────────────────────●
+  ```
+- Ogni `feature/<parte>-<cosa>` nasce da `feature/<parte>`, dura poco e torna nella parte con una **pull request** quando i test passano.
+- La parte si aggiorna spesso da `dev` (`git merge origin/dev`), per accorgersi presto delle modifiche degli altri.
+- La parte va su `dev` con una pull request **a ogni traguardo stabile**, non solo alla fine: su `dev` si verifica che il lavoro si integri con quello dei colleghi.
+- Le modifiche comuni (`CLAUDE.md` parte comune, `docs/contratti.md`, file in root) vanno su `dev` con un branch e una PR dedicati, avvisando il gruppo.
+- Su `main` si fa il merge di `dev` solo quando tutto funziona, cioè quando `docker compose up` avvia il sistema completo.
 - Messaggi di commit nello stile **Conventional Commits** (Lez. 7, 8), un commit per ogni incremento verificato.
 - Non fare commit di: `materiali/`, file `.env`, chiavi, database locali, dati scaricati, `CLAUDE.local.md`.
 
@@ -168,6 +183,10 @@ Da completare quando esistono `docker-compose.yml`, gli script e i test. Servono
 - servizio HTTP dell'agente in locale, dalla cartella `agente/` con `LLM_MODELLO` impostata: `uvicorn api.app:app --port 8001` (`/health`, `/chat`, `/docs`);
 - immagine dell'agente, dalla radice: `docker build -f agente/Dockerfile -t projectwork-agente .` (al primo avvio il container genera il catalogo sul volume `/dati`);
 - esecuzione dei casi di prova, dalla cartella `agente/` con `LLM_MODELLO` impostata: `python -m casi_di_prova.esegui` (`--solo id1,id2` per alcuni casi; tabella e risposte in `casi_di_prova/risultati/`).
+
+Backend dell'Applicazione, dalla cartella `app/backend/` (dettagli in `app/README.md`):
+- avvio locale: `uvicorn api:crea_app --factory --port 8080`, con `DATABASE_URL` impostata (e `AGENTE_URL` se l'agente non è su `http://agente:8000`);
+- test senza servizi: `python -m pytest`; anche su PostgreSQL reale con `TEST_DATABASE_URL` impostata (database usa e getta: i test cancellano le tabelle).
 
 ---
 
@@ -342,10 +361,15 @@ Una pagina con due aree: **a sinistra l'elenco delle conversazioni, a destra la 
 - Streaming della risposta, lungo tutta la catena fino al browser, ad es. con Server-Sent Events.
 - Ridenominazione ed eliminazione delle conversazioni.
 
+### Decisioni prese (change `backend-chat`)
+- **Backend tutto sincrono** (endpoint `def`, psycopg e httpx sincroni), codice in `app/backend/`. L'invio di un messaggio è una sola richiesta che dura quanto il turno dell'agente (fino a ~10 min); timeout verso l'agente `AGENTE_TIMEOUT` = 620 s.
+- **Schema**: tabelle `conversazioni` e `messaggi`; fonti e strumenti in colonne `jsonb`, salvati come arrivano dall'agente; eliminazione a cascata.
+- **Errori dell'agente salvati come messaggi** con ruolo `errore` (invio sempre HTTP 201); esclusi dalla cronologia inviata all'agente.
+- **Titolo**: i primi 50 caratteri del primo messaggio dell'utente, senza modello.
+- Endpoint: `POST/GET /conversazioni`, `GET/DELETE /conversazioni/{id}`, `POST /conversazioni/{id}/messaggi` (vedi `app/README.md` e `/docs`).
+
 ### Ancora da decidere
 - Tecnologia del frontend.
-- Schema delle tabelle, in particolare come si salvano fonti e strumenti di ogni risposta.
-- Come si genera il titolo della conversazione.
 
 ---
 

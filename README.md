@@ -66,7 +66,8 @@ browser → frontend → backend (FastAPI) → agente (HTTP, stateless) → serv
 Per le linee guida (parte Retrieval) servono anche:
 - in LM Studio, insieme al modello di chat, il modello di embedding **`text-embedding-nomic-embed-text-v1.5`** (768 dimensioni). Si usa sia per indicizzare il documento sia per ogni ricerca dell'agente;
 - il **PDF delle Linee guida** CREA 2018, da scaricare a parte perché non è nel repository (vedi [Linee guida: ingestion](#linee-guida-ingestion));
-- **Python 3.12 o successivo** sul PC, solo per l'ingestion, che si esegue una volta dall'host.
+- **Python 3.12 o successivo** sul PC, solo per l'ingestion, che si esegue una volta dall'host;
+- solo se si attiva una modalità di ricerca avanzata (`RICERCA_MODALITA` diversa da `base`, vedi [Modalità di ricerca](#modalità-di-ricerca-aggiunta-del-14122026)): il modello generativo in LM Studio, per default lo stesso `google/gemma-4-e4b` dell'agente, già caricato. Con `base`, il default, non serve.
 
 ## Configurazione
 
@@ -106,6 +107,7 @@ Le variabili principali (elenco completo e commentato nella sezione Retrieval di
 | `CHUNK_STRATEGIA`, `CHUNK_DIMENSIONE`, `CHUNK_OVERLAP` | `sezione`, `1200`, `200` | chunking, in caratteri |
 | `RICERCA_K_DEFAULT`, `RICERCA_K_MAX` | `5`, `10` | passaggi restituiti; oltre il massimo `k` viene ridotto e la `nota` lo dice |
 | `RICERCA_TESTO_MAX` | `800` | caratteri massimi del testo di ogni passaggio restituito all'agente |
+| `RICERCA_MODALITA` | `base` | `base`, `riscrittura`, `reranking` o `entrambe`. Le tre modalità avanzate usano il modello generativo di LM Studio; le loro variabili sono nel [contratto 1](#modalità-di-ricerca-aggiunta-del-14122026) |
 
 Gli indirizzi dipendono da dove gira il processo: l'ingestion e le prove da terminale girano sul PC e usano `localhost`; il server MCP gira nel container dell'agente e usa gli indirizzi fissati in `docker-compose.yml`.
 
@@ -243,13 +245,21 @@ PDF → righe (PyMuPDF) → pulizia ed esclusioni → 13 direttive e sezioni →
 - **Errori**, sempre con un messaggio in italiano e senza traceback, e il server resta attivo: query vuota, direttiva inesistente (con l'elenco dei valori validi), `k` non valido, collezione assente o in aggiornamento, modello di embedding incompatibile, Qdrant o LM Studio non raggiungibili, configurazione non valida.
 - **Log**: una riga per chiamata su stderr, con argomenti, esito, numero di passaggi e durata. Lo stdout è riservato al protocollo MCP.
 - **Soglie sul punteggio**: **non ancora attive**. La valutazione ha mostrato che il punteggio coseno non separa le domande senza risposta da quelle con risposta (vedi [Limiti noti](#limiti-noti)). Oggi a decidere se astenersi è l'agente, seguendo il system prompt; il campo `affidabilita` previsto dal contratto arriverà con un change dedicato.
+- **Modalità di ricerca** (Lez. 8, esercizio 3), scelte con `RICERCA_MODALITA` nella configurazione del server e non dal modello dell'agente:
+  - `base` (default): una ricerca vettoriale;
+  - `riscrittura`: il modello generativo aggiunge fino a 2 query alla domanda originale, che resta la prima; una ricerca per query e fusione con **RRF** (Σ 1/(60 + rango));
+  - `reranking`: il modello riordina fino a 10 candidati e restituisce solo quelli pertinenti, quindi anche meno di k;
+  - `entrambe`: riscrittura, fusione, poi reranking.
+
+  Il modello generativo risponde con un JSON vincolato da schema, a temperatura 0. I passaggi gli arrivano racchiusi tra delimitatori, come dati e non come istruzioni. Se il modello va in timeout, dà errore o restituisce un JSON non valido, la ricerca **ripiega** (sola domanda originale, oppure ordine della ricerca) e lo dichiara nella `nota`: verso l'agente l'esito resta `ok`. Parametri e schema dello strumento sono gli stessi in tutte le modalità; il risultato ha solo campi in più (`modalita`, `query_usate`, `punteggio_rrf`).
 
 **Scelte principali** (motivazioni ed evidenze in [`docs/retrieval.md`](docs/retrieval.md)):
 - titoli riconosciuti dal **grassetto** e non solo da espressioni regolari: è più fedele alla struttura reale del documento (§1);
 - `direttiva` come **numero** con il titolo in un campo a parte, così il filtro è semplice e le fonti restano leggibili;
 - **testo arricchito con i titoli**: Hit@5 passa dal 62,5% al 75% e MRR@5 da 0,525 a 0,594, senza domande peggiorate (§8);
 - testo dei passaggi **accorciato a 800 caratteri** per il contesto del modello dell'agente, dopo aver verificato che il taglio non tolga le risposte già trovate (§9.2);
-- server MCP **separato** in `retrieval/`, che non importa PyMuPDF: il PDF serve solo all'ingestion (§9.1).
+- server MCP **separato** in `retrieval/`, che non importa PyMuPDF: il PDF serve solo all'ingestion (§9.1);
+- modalità **`base` come default**: `entrambe` è la più precisa (Hit@5 100%, MRR@5 0,917), ma su CPU porta una ricerca da circa 2 s a circa 44 s in media. Si attiva dove la latenza è accettabile (§10.6).
 
 ### Applicazione (`app/`)
 > *Da completare a cura della parte Applicazione*: backend (operazioni, persistenza, gestione degli errori), frontend (interfaccia, attesa, fonti e strumenti usati), Docker Compose.
@@ -347,6 +357,47 @@ Esempio reale del 13/12/2026 per `{"query": "Quanto sale al giorno?", "direttiva
 
 - **Uso da parte dell'agente**: il grafo raccoglie i passaggi del turno per `id`. Le fonti di `POST /chat` (contratto 2) copiano `id`, `documento`, `direttiva`, `titolo_direttiva`, `sezione` e `pagina` dei soli passaggi citati e verificati. Gli altri campi l'agente li ignora.
 - **Non ancora presenti**: le soglie di punteggio e il campo `affidabilita` (`alta` / `media`) per passaggio, che arriveranno con il change dedicato alle soglie. Oggi il campo manca e l'agente lo tollera; quando arriverà userà questo nome e questi valori.
+
+#### Modalità di ricerca (aggiunta del 14/12/2026)
+Stato: **aggiunta proposta dal Retrieval** con il change OpenSpec `rag-advanced-retrieval` (Lez. 8, esercizio 3), **da confermare con l'Agente**. Riguarda solo campi nuovi: i parametri, i campi descritti sopra, i codici di errore e lo schema MCP non cambiano.
+- **Scelta**: la modalità si legge da `RICERCA_MODALITA` nell'ambiente del server, quindi nel servizio dell'agente del compose. **Non è un argomento** dello strumento. Il default è `base`.
+
+| `RICERCA_MODALITA` | Fasi | Chiamate al modello generativo |
+|---|---|---|
+| `base` (default) | una ricerca vettoriale, come prima del change | 0 |
+| `riscrittura` | riscrittura e scomposizione della domanda, una ricerca per query, fusione RRF | 1 |
+| `reranking` | una ricerca vettoriale, reranking listwise dei candidati | 1 |
+| `entrambe` | riscrittura, ricerche, fusione RRF, reranking | 2 |
+
+- **Campi aggiunti** al risultato con `esito` `ok` o `nessun_risultato` (i risultati con `esito: "errore"` restano come sopra):
+
+| Campo | Contenuto |
+|---|---|
+| `modalita` | la modalità configurata: `base`, `riscrittura`, `reranking` o `entrambe` |
+| `query_usate` | le query cercate; la prima è sempre la domanda originale, senza modifiche. In `base` contiene solo la domanda |
+| `punteggio_rrf` | solo nei passaggi delle modalità `riscrittura` ed `entrambe`: punteggio della fusione, Σ 1/(60 + rango) sulle query, a 6 decimali. Il `punteggio` resta la similarità coseno più alta tra le query |
+
+- **Ordine dei passaggi per modalità**: in `base` per `punteggio` decrescente, come sopra; in `riscrittura` per `punteggio_rrf` decrescente; in `reranking` ed `entrambe` nell'ordine del reranker, che può restituire meno di k passaggi. Se il reranking ripiega, resta l'ordine della fase precedente.
+- **Astensione del reranker**: se il modello giudica non pertinente ogni candidato, il risultato è `nessun_risultato` con `passaggi` vuota, nessun `codice` e il messaggio «Nessun passaggio è stato giudicato pertinente alla domanda.».
+- **Ripieghi nella `nota`**: un errore, un timeout o un JSON non valido del modello generativo **non** producono mai `esito: "errore"`. La `nota` li dichiara dopo la riduzione di `k` e prima dei passaggi accorciati e degradati, in quest'ordine:
+  - «Riscrittura non riuscita (motivo): usata solo la domanda originale.»;
+  - «Reranking non riuscito (motivo): mantenuto l'ordine della ricerca.».
+
+  Il motivo è `timeout`, `errore`, `json_non_valido` oppure, solo per il reranking, `id_sconosciuti`.
+- **Errori**: nessun codice nuovo. Un valore di `RICERCA_MODALITA` fuori elenco dà `configurazione_non_valida`, e il server resta attivo. Gli errori della richiesta e della collezione arrivano prima di qualsiasi chiamata al modello generativo.
+- **Variabili** (`.env.example`, sezione Retrieval), usate solo nelle modalità diverse da `base`:
+
+| Variabile | Default | Note |
+|---|---|---|
+| `RICERCA_CANDIDATI` | 15 | candidati di ogni ricerca vettoriale (si usa il massimo con k) |
+| `RISCRITTURA_MAX_QUERY` | 3 | query cercate, domanda originale compresa |
+| `RERANK_MAX_CANDIDATI`, `RERANK_TESTO_MAX` | 10, 800 | candidati inviati al reranker e caratteri di ciascuno |
+| `RICERCA_LLM_BASE_URL` | vuota = `EMBEDDING_BASE_URL` | nel container diventa quindi `http://host.docker.internal:1234/v1` |
+| `RICERCA_LLM_MODELLO` | vuota = `LLM_MODELLO`, poi `google/gemma-4-e4b` | il modello va tenuto caricato in LM Studio insieme a quello di embedding |
+| `RICERCA_LLM_TIMEOUT` | 120 | secondi per chiamata; oltre si ripiega |
+| `RICERCA_LLM_REASONING` | `none` | vuota = parametro `reasoning_effort` non inviato |
+
+- **Log**: la riga di sempre conserva prefisso e campi, e in coda aggiunge `modalita=… query_generate=[…] query_usate=[…] candidati=N id=[…] chiamate=[…] ripieghi=[…]`, in JSON compatto. Ogni chiamata riporta fase, esito, motivo, durata e token del prompt.
 
 #### Errori
 In caso di errore il risultato ha sempre `esito: "errore"`, `passaggi` vuota, un `codice` e un `messaggio` utile al modello, **senza traceback**. Il server resta attivo dopo ogni errore.
@@ -542,7 +593,7 @@ python -m venv .venv
 pip install -r requirements.txt
 python -m pytest
 ```
-94 test, circa 15 s, senza LM Studio né Docker: Qdrant in memoria, embedder finto, righe di PDF costruite a mano e server MCP interrogato con il client `fastmcp` in memoria. I 4 test che leggono il PDF reale si saltano se `dati/linee-guida-crea-2018.pdf` manca.
+190 test, circa 30 s, senza LM Studio né Docker: Qdrant in memoria, embedder finto, modello generativo finto con risposte preparate per fase (anche timeout e JSON non valido), righe di PDF costruite a mano e server MCP interrogato con il client `fastmcp` in memoria. I 4 test che leggono il PDF reale si saltano se `dati/linee-guida-crea-2018.pdf` manca.
 
 ## Casi di prova e rapporto di valutazione
 
@@ -567,6 +618,22 @@ Il comando confronta ogni caso con attese verificabili dal codice (categoria del
   | **titoli nel testo indicizzato** (default) | **75% (6/8)** | **0,594** | 0,698 · 0,719 |
 
   Si è cambiato un parametro per volta, ripetendo le stesse domande. Le due domande ancora mancate (girovita, alcol per una donna) sono errori di vocabolario: «giro vita» contro «circonferenza vita», «vino o birra» contro «unità alcolica». **Calibrazione delle soglie**: non ancora fatta, perché i punteggi delle domande senza risposta (fino a 0,719) stanno nella stessa fascia delle fonti corrette (da 0,742). Una soglia fissa, compresa la proposta iniziale di 0,6 / 0,3, non le separa. Tabelle domanda per domanda e analisi: [`docs/retrieval.md`](docs/retrieval.md) §6–§8.
+
+  **Modalità di ricerca** (confronto del 14/12/2026, k = 5): le 10 domande di `domande.json` più 3 **domande composte** in `valutazione/domande_composte.json`, ognuna con due fonti attese in direttive diverse. Servono Qdrant, il modello di embedding e il modello generativo:
+  ```bash
+  python -m rag.valutazione --k 5 --modalita tutte     # quattro JSONL e confronto_modalita_<data>.md
+  python -m rag.confronto A.jsonl B.jsonl C.jsonl ...  # confronto di N esecuzioni già scritte
+  ```
+  | Metrica | base | riscrittura | reranking | entrambe |
+  |---|---|---|---|---|
+  | Hit@5 (8 domande con risposta) | 75% | 75% | 75% | **100%** |
+  | MRR@5 | 0,594 | 0,656 | 0,750 | **0,917** |
+  | Copertura delle composte (fonti trovate) | 1 su 6 | 1 su 6 | 2 su 6 | 2 su 6 |
+  | Liste vuote sulle 2 domande senza risposta | 0 | 0 | 0 | 0 |
+  | Latenza media / massima per ricerca | 2,3 s / 2,5 s | 20,3 s / 38,1 s | 34,3 s / 75,6 s | 44,1 s / 91,2 s |
+  | Ripieghi | 0 | riscrittura 4 | reranking 1 | riscrittura 4, reranking 1 |
+
+  `entrambe` migliora 5 domande e non ne peggiora nessuna, e risolve i due errori di vocabolario (girovita e alcol). `riscrittura` da sola peggiora la domanda sugli zuccheri. In `base` l'esecuzione è equivalente alla baseline (stessi id nelle stesse posizioni). Analisi domanda per domanda: [`docs/retrieval.md`](docs/retrieval.md) §10.
 - **Sistema integrato**: *da completare* (prova dall'interfaccia, casi che usano le linee guida).
 
 ## Limiti noti
@@ -582,14 +649,19 @@ Il comando confronta ogni caso con attese verificabili dal codice (categoria del
 **Applicazione**:
 > *Da completare a cura della parte Applicazione.*
 
-**Retrieval** (elenco completo in [`docs/retrieval.md`](docs/retrieval.md), §2, §8.4 e §9):
+**Retrieval** (elenco completo in [`docs/retrieval.md`](docs/retrieval.md), §2, §8.4, §9 e §10.5):
 - **il punteggio non dice se il corpus contiene la risposta**: le domande senza risposta hanno punteggi vicini a quelli delle risposte corrette. Nella prova del sistema integrato del 14/12/2026, con k=3, la carne coltivata (assente dal corpus) ha 0,701 come punteggio migliore e il digiuno (presente) 0,732, uno scarto di 0,03. Le soglie e il campo `affidabilita` sono rimandati a un change dedicato; per ora l'astensione dipende dal system prompt dell'agente, che nella prova si è comunque astenuto;
 - **errori di vocabolario**: le domande scritte con parole diverse da quelle del testo possono mancare la fonte (2 su 8 nel dataset). Il filtro per direttiva aiuta in alcuni casi, ma non in tutti;
 - **risultati concentrati per direttiva**: i titoli nel testo indicizzato avvicinano alla domanda un intero capitolo. Le domande che toccano più capitoli ricevono meno varietà, e dentro un capitolo l'ordine tra chunk vicini è fragile;
 - **tabelle**: le Tabelle 9.1–9.3 (porzioni per fasce d'età) sono escluse perché illeggibili; altre 20 aree di tabella sono `degradata`, e la `nota` del risultato chiede di verificarle sul PDF;
 - **testo accorciato a 800 caratteri**: il margine è stretto (per il caffè in gravidanza la frase con la risposta si chiude a 767 caratteri). Se le risposte risultano incomplete si alza `RICERCA_TESTO_MAX`, senza toccare il codice;
 - **dataset piccolo**: con 8 domande con risposta, una domanda vale 12,5 punti di Hit@5;
-- **tempi**: ogni ricerca dura circa 2,5–3,5 s, quasi tutti per l'embedding della domanda su CPU; l'ingestion completa circa 15 minuti.
+- **tempi**: in `base` ogni ricerca dura circa 2,5–3,5 s, quasi tutti per l'embedding della domanda su CPU; l'ingestion completa circa 15 minuti;
+- **modalità avanzate lente su CPU**: in `entrambe` una ricerca dura in media 44 s e fino a 91 s. L'agente usa lo stesso modello in LM Studio, quindi le chiamate si mettono in coda con le sue e un turno con più ricerche si allunga di minuti. Per questo il default resta `base`;
+- **il reranker non si astiene**: sulle 2 domande senza risposta non ha mai restituito una lista vuota. Tiene invece passaggi «correlati», quindi non sostituisce le soglie;
+- **ragionamento non sempre disattivato**: in 4 domande su 13 `gemma-4-e4b` ragiona anche con `reasoning_effort=none`, esaurisce i token della riscrittura e la ricerca ripiega sulla sola domanda originale. Il ripiego è dichiarato nella `nota`, e la ricerca non fallisce;
+- **liste corte con il reranking**: 2–3 passaggi in media. In una domanda composta una delle due parti può restare scoperta;
+- **nome del modello generativo non verificato**: se `RICERCA_LLM_MODELLO` contiene un nome inesistente, LM Studio risponde con il modello caricato, senza errore.
 
 ---
 

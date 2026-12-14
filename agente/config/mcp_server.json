@@ -8,5 +8,11 @@
     "transport": "stdio",
     "command": "python",
     "args": ["-m", "mcp_scheda.server"]
+  },
+  "linee_guida": {
+    "transport": "stdio",
+    "command": "python",
+    "args": ["-m", "rag.server_mcp"],
+    "cwd": "../retrieval"
   }
 }

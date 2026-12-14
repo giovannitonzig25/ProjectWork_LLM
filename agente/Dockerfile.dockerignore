@@ -9,6 +9,8 @@
 **/.env.*
 !**/.env.example
 agente/data/
+# PDF delle linee guida e dati dell'ingestion: servono solo dall'host, il server MCP legge Qdrant
+retrieval/dati/
 **/*.db
 materiali/
 docs/

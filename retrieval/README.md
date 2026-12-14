@@ -82,6 +82,26 @@ pytest                                    # test senza servizi (quelli sul PDF r
 - **Log**: una riga per chiamata su stderr; lo stdout appartiene al protocollo MCP.
 - **Dipendenze**: non importa PyMuPDF né il PDF, che servono solo all'ingestion.
 
+## Modalità di ricerca avanzate
+Change OpenSpec `rag-advanced-retrieval` (Lez. 8, esercizio 3). La modalità si sceglie con `RICERCA_MODALITA` e vale per la CLI, il server MCP e la valutazione. Non è un argomento dello strumento, il cui schema non cambia.
+
+| `RICERCA_MODALITA` | Cosa fa | Chiamate al modello generativo |
+|---|---|---|
+| `base` (default) | la ricerca vettoriale di sempre, con risultati identici a prima del change | 0 |
+| `riscrittura` | riformula e scompone la domanda (fino a `RISCRITTURA_MAX_QUERY` query, l'originale per prima), una ricerca per query, fusione RRF | 1 |
+| `reranking` | una ricerca con `RICERCA_CANDIDATI` candidati, poi il modello ordina i primi `RERANK_MAX_CANDIDATI` e scarta quelli non pertinenti | 1 |
+| `entrambe` | riscrittura, fusione e reranking | 2 |
+
+- **Modello da caricare**: oltre all'embedding, LM Studio deve avere caricato il modello generativo, cioè `RICERCA_LLM_MODELLO`. Se è vuoto si usa `LLM_MODELLO` dell'agente e poi `google/gemma-4-e4b`. L'URL è `RICERCA_LLM_BASE_URL`, e se è vuoto si usa `EMBEDDING_BASE_URL`. Le altre variabili sono in `.env.example`.
+- **Ripieghi**: se il modello generativo non risponde, va in timeout (`RICERCA_LLM_TIMEOUT`) o restituisce JSON non valido, la ricerca non fallisce. La riscrittura usa la sola domanda, il reranking mantiene l'ordine della ricerca, e la `nota` lo dichiara.
+- **Risultato**: si aggiungono `modalita`, `query_usate` e, con la fusione, `punteggio_rrf` per passaggio (`docs/contratti.md`, contratto 1). Una lista vuota del reranker dà `nessun_risultato`.
+- **Log**: la riga di ogni ricerca aggiunge modalità, query generate e usate, candidati, id finali, chiamate al modello con durata e token, ripieghi.
+- **Rollback**: `RICERCA_MODALITA=base`, oppure la variabile assente. Non serve reindicizzare. Il server MCP rilegge la configurazione a ogni chiamata, ma nel container la variabile si cambia nell'ambiente del servizio dell'agente, che va ricreato.
+
+```bash
+RICERCA_MODALITA=entrambe python -m rag.ricerca "Quanto sale al giorno?" --json   # Git Bash / Linux / macOS
+```
+
 ## Prima installazione su una macchina nuova: popolare Qdrant
 La collezione va creata **una volta**. Resta poi nel volume di Qdrant anche dopo `docker compose down` e `up`.
 1. Dalla radice: `docker compose up -d qdrant`.
@@ -103,11 +123,14 @@ La collezione va creata **una volta**. Resta poi nel volume di Qdrant anche dopo
 | `rag/embedding.py` | client compatibile OpenAI per LM Studio, lotti e prefissi |
 | `rag/indice.py` | collezione Qdrant, upsert, punti obsoleti, compatibilità del modello |
 | `rag/ingestion.py` | comando di ingestion |
-| `rag/ricerca.py` | `cerca(query, direttiva, k, *, contiene_tabella)` e relativa CLI (contratto 1) |
+| `rag/ricerca.py` | `cerca(query, direttiva, k, *, contiene_tabella)` e relativa CLI (contratto 1); `cerca_con_traccia` con le fasi della modalità e la traccia |
+| `rag/avanzata.py` | fasi delle modalità avanzate, come funzioni pure: riscrittura, fusione RRF, reranking listwise, nota dei ripieghi |
+| `rag/generativo.py` | client del modello generativo su LM Studio con output JSON vincolato da schema e ripieghi espliciti |
+| `rag/testo.py` | `accorcia`, il taglio del testo a confine di parola, senza dipendenze |
 | `rag/server_mcp.py` | server MCP `linee_guida` con lo strumento `cerca_linee_guida`: testo accorciato, nota, errori nel risultato |
 | `rag/valutazione.py` | valutazione con fonte attesa |
 | `rag/confronto.py` | confronto tra due valutazioni: Hit@k, MRR@k, domande migliorate e peggiorate |
 | `config/esclusioni.json` | aree tabellari e figure censite (tabella / degradata / escludi) |
 | `valutazione/domande.json` | domande con fonte attesa e senza risposta |
 | `valutazione/risultati/` | tabelle delle valutazioni (versionate) |
-| `tests/` | test senza servizi (`finti.py`: righe costruite a mano, embedder finto) |
+| `tests/` | test senza servizi (`finti.py`: righe costruite a mano, embedder finto, modello generativo finto) |

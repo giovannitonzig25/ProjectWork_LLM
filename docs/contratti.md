@@ -90,6 +90,47 @@ Esempio reale del 13/12/2026 per `{"query": "Quanto sale al giorno?", "direttiva
 - **Uso da parte dell'agente**: il grafo raccoglie i passaggi del turno per `id`. Le fonti di `POST /chat` (contratto 2) copiano `id`, `documento`, `direttiva`, `titolo_direttiva`, `sezione` e `pagina` dei soli passaggi citati e verificati. Gli altri campi l'agente li ignora.
 - **Non ancora presenti**: le soglie di punteggio e il campo `affidabilita` (`alta` / `media`) per passaggio, che arriveranno con il change dedicato alle soglie. Oggi il campo manca e l'agente lo tollera; quando arriverà userà questo nome e questi valori.
 
+### Modalità di ricerca (aggiunta del 14/12/2026)
+Stato: **aggiunta proposta dal Retrieval** con il change OpenSpec `rag-advanced-retrieval` (Lez. 8, esercizio 3), **da confermare con l'Agente**. Riguarda solo campi nuovi: i parametri, i campi descritti sopra, i codici di errore e lo schema MCP non cambiano.
+- **Scelta**: la modalità si legge da `RICERCA_MODALITA` nell'ambiente del server, quindi nel servizio dell'agente del compose. **Non è un argomento** dello strumento. Il default è `base`.
+
+| `RICERCA_MODALITA` | Fasi | Chiamate al modello generativo |
+|---|---|---|
+| `base` (default) | una ricerca vettoriale, come prima del change | 0 |
+| `riscrittura` | riscrittura e scomposizione della domanda, una ricerca per query, fusione RRF | 1 |
+| `reranking` | una ricerca vettoriale, reranking listwise dei candidati | 1 |
+| `entrambe` | riscrittura, ricerche, fusione RRF, reranking | 2 |
+
+- **Campi aggiunti** al risultato con `esito` `ok` o `nessun_risultato` (i risultati con `esito: "errore"` restano come sopra):
+
+| Campo | Contenuto |
+|---|---|
+| `modalita` | la modalità configurata: `base`, `riscrittura`, `reranking` o `entrambe` |
+| `query_usate` | le query cercate; la prima è sempre la domanda originale, senza modifiche. In `base` contiene solo la domanda |
+| `punteggio_rrf` | solo nei passaggi delle modalità `riscrittura` ed `entrambe`: punteggio della fusione, Σ 1/(60 + rango) sulle query, a 6 decimali. Il `punteggio` resta la similarità coseno più alta tra le query |
+
+- **Ordine dei passaggi per modalità**: in `base` per `punteggio` decrescente, come sopra; in `riscrittura` per `punteggio_rrf` decrescente; in `reranking` ed `entrambe` nell'ordine del reranker, che può restituire meno di k passaggi. Se il reranking ripiega, resta l'ordine della fase precedente.
+- **Astensione del reranker**: se il modello giudica non pertinente ogni candidato, il risultato è `nessun_risultato` con `passaggi` vuota, nessun `codice` e il messaggio «Nessun passaggio è stato giudicato pertinente alla domanda.».
+- **Ripieghi nella `nota`**: un errore, un timeout o un JSON non valido del modello generativo **non** producono mai `esito: "errore"`. La `nota` li dichiara dopo la riduzione di `k` e prima dei passaggi accorciati e degradati, in quest'ordine:
+  - «Riscrittura non riuscita (motivo): usata solo la domanda originale.»;
+  - «Reranking non riuscito (motivo): mantenuto l'ordine della ricerca.».
+
+  Il motivo è `timeout`, `errore`, `json_non_valido` oppure, solo per il reranking, `id_sconosciuti`.
+- **Errori**: nessun codice nuovo. Un valore di `RICERCA_MODALITA` fuori elenco dà `configurazione_non_valida`, e il server resta attivo. Gli errori della richiesta e della collezione arrivano prima di qualsiasi chiamata al modello generativo.
+- **Variabili** (`.env.example`, sezione Retrieval), usate solo nelle modalità diverse da `base`:
+
+| Variabile | Default | Note |
+|---|---|---|
+| `RICERCA_CANDIDATI` | 15 | candidati di ogni ricerca vettoriale (si usa il massimo con k) |
+| `RISCRITTURA_MAX_QUERY` | 3 | query cercate, domanda originale compresa |
+| `RERANK_MAX_CANDIDATI`, `RERANK_TESTO_MAX` | 10, 800 | candidati inviati al reranker e caratteri di ciascuno |
+| `RICERCA_LLM_BASE_URL` | vuota = `EMBEDDING_BASE_URL` | nel container diventa quindi `http://host.docker.internal:1234/v1` |
+| `RICERCA_LLM_MODELLO` | vuota = `LLM_MODELLO`, poi `google/gemma-4-e4b` | il modello va tenuto caricato in LM Studio insieme a quello di embedding |
+| `RICERCA_LLM_TIMEOUT` | 120 | secondi per chiamata; oltre si ripiega |
+| `RICERCA_LLM_REASONING` | `none` | vuota = parametro `reasoning_effort` non inviato |
+
+- **Log**: la riga di sempre conserva prefisso e campi, e in coda aggiunge `modalita=… query_generate=[…] query_usate=[…] candidati=N id=[…] chiamate=[…] ripieghi=[…]`, in JSON compatto. Ogni chiamata riporta fase, esito, motivo, durata e token del prompt.
+
 ### Errori
 In caso di errore il risultato ha sempre `esito: "errore"`, `passaggi` vuota, un `codice` e un `messaggio` utile al modello, **senza traceback**. Il server resta attivo dopo ogni errore.
 

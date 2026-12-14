@@ -47,8 +47,8 @@ Comandi da `retrieval/` con il venv `retrieval/.venv` e `PYTHONUTF8=1`. Si resta
 
 ## 5. Integrazione nella ricerca e nello strumento MCP (D1, D2, D7, D8)
 
-- [ ] 5.1 Dividere `_interroga` in `_controlla_collezione` e `_cerca_vettore` senza cambiare messaggi né codici. Verifica: `pytest tests/test_ricerca.py` passa senza modificare i test esistenti.
-- [ ] 5.2 Aggiungere `cerca_con_traccia(…, genera=None)` con la pipeline di D1: embedding a lotto unico, `limit=k` in `base` e `max(RICERCA_CANDIDATI, k)` altrove, `modalita` e `query_usate` su `ok` e `nessun_risultato`, traccia di D8. `cerca()` ne diventa il wrapper e scrive la riga di log estesa. Test con `EmbedderFinto`, `GenerativoFinto` e `QdrantClient(":memory:")`, uno per scenario delle delta spec:
+- [x] 5.1 Dividere `_interroga` in `_controlla_collezione` e `_cerca_vettore` senza cambiare messaggi né codici. Verifica: `pytest tests/test_ricerca.py` passa senza modificare i test esistenti.
+- [x] 5.2 Aggiungere `cerca_con_traccia(…, genera=None)` con la pipeline di D1: embedding a lotto unico, `limit=k` in `base` e `max(RICERCA_CANDIDATI, k)` altrove, `modalita` e `query_usate` su `ok` e `nessun_risultato`, traccia di D8. `cerca()` ne diventa il wrapper e scrive la riga di log estesa. Test con `EmbedderFinto`, `GenerativoFinto` e `QdrantClient(":memory:")`, uno per scenario delle delta spec:
   - `base`: nessuna chiamata a `genera`, una sola chiamata di embedding con un testo, stessi id e punteggi di prima;
   - query vuota e collezione assente in `entrambe`, senza chiamate a `genera`;
   - filtro `direttiva` applicato a ogni query;
@@ -59,15 +59,15 @@ Comandi da `retrieval/` con il venv `retrieval/.venv` e `PYTHONUTF8=1`. Si resta
   - errori con la stessa forma di prima.
 
   Verifica: `pytest tests/test_ricerca.py`.
-- [ ] 5.3 Test sulla riga di log con `caplog`: una sola riga per ricerca, con il prefisso di oggi più modalità, query, candidati, id, chiamate e ripieghi. Test sulla CLI `--json` con `RICERCA_MODALITA=riscrittura`. Verifica: `pytest tests/test_ricerca.py -k "log or cli"`.
-- [ ] 5.4 In `server_mcp.py`, `esegui(…, genera=None)` inoltra il modello finto; nella descrizione dello strumento «ordinati per punteggio» diventa «ordinati dal più pertinente». Test in `tests/test_server_mcp.py`:
+- [x] 5.3 Test sulla riga di log con `caplog`: una sola riga per ricerca, con il prefisso di oggi più modalità, query, candidati, id, chiamate e ripieghi. Test sulla CLI `--json` con `RICERCA_MODALITA=riscrittura`. Verifica: `pytest tests/test_ricerca.py -k "log or cli"`.
+- [x] 5.4 In `server_mcp.py`, `esegui(…, genera=None)` inoltra il modello finto; nella descrizione dello strumento «ordinati per punteggio» diventa «ordinati dal più pertinente». Test in `tests/test_server_mcp.py`:
   - schema letto con `fastmcp.Client` uguale in `base` ed `entrambe`;
   - `RICERCA_MODALITA=ibrida` → `configurazione_non_valida` e server attivo;
   - riscrittura in timeout → `ok` senza `codice`, con la sola domanda in `query_usate`;
   - nota con il ripiego del reranking e i passaggi accorciati.
 
   Verifica: `pytest` passa tutta la suite.
-- [ ] 5.5 Contratto 1 in `docs/contratti.md`: aggiungere **solo** `modalita`, `query_usate`, `punteggio_rrf`, l'ordine per modalità e i ripieghi nella nota, senza toccare i campi esistenti. In `retrieval/README.md`, la sezione sulle modalità (variabili, modello da caricare, rollback a `base`) e la riga di `rag/avanzata.py`, `rag/generativo.py` e `rag/testo.py` nella tabella Struttura. Verifica: `git diff docs/contratti.md` mostra solo aggiunte nella sezione 1. Commit `feat(retrieval): modalità avanzate nella ricerca e nello strumento MCP`.
+- [x] 5.5 Contratto 1 in `docs/contratti.md`: aggiungere **solo** `modalita`, `query_usate`, `punteggio_rrf`, l'ordine per modalità e i ripieghi nella nota, senza toccare i campi esistenti. In `retrieval/README.md`, la sezione sulle modalità (variabili, modello da caricare, rollback a `base`) e la riga di `rag/avanzata.py`, `rag/generativo.py` e `rag/testo.py` nella tabella Struttura. Verifica: `git diff docs/contratti.md` mostra solo aggiunte nella sezione 1. Commit `feat(retrieval): modalità avanzate nella ricerca e nello strumento MCP`.
 
 ## 6. Domande composte, valutazione e confronto (D11, D12)
 

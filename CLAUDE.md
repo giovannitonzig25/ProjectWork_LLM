@@ -221,7 +221,7 @@ Proprietario: *da indicare*. Contenuto: grafo LangGraph, system prompt e control
 - **Endpoint HTTP dell'agente**: lo realizza questa parte (FastAPI, `POST /chat` e `GET /health`).
 - **Modello LLM**: **Gemma 4 E4B** (`google/gemma-4-e4b`, contesto 8192, ragionamento attivo), scelto il 01/12/2026 con una gara su 7 casi di prova (dettagli in `docs/agente.md`). Si cambia solo da `.env`.
 
-- **Server MCP**: due server separati, `prodotti` (questa parte) e quello del Retrieval con `cerca_linee_guida`. Entrambi stdio, avviati nel container dell'agente; il client MCP dell'agente li carica insieme.
+- **Server MCP**: server separati, `prodotti` e `scheda` (questa parte) e `linee_guida` del Retrieval con `cerca_linee_guida`. Tutti stdio, avviati nel container dell'agente; il client MCP dell'agente li carica insieme. **Integrato il 14/12** (branch `feature/agente-retrieval`): voce in `agente/config/mcp_server.json` con `cwd` relativo `../retrieval`, `COPY retrieval/` e i suoi requisiti nel Dockerfile; in locale i requisiti di `retrieval/` vanno nel venv dell'agente.
 
 ---
 

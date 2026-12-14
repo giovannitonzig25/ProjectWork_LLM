@@ -90,7 +90,7 @@
       "id": "senza_evidenze",
       "tipologia": "senza_evidenze",
       "titolo": "Tema non trattato dalle linee guida",
-      "messaggi": ["Cosa dicono le linee guida CREA sul digiuno intermittente?"],
+      "messaggi": ["Cosa dicono le linee guida CREA sulla carne coltivata in laboratorio?"],
       "richiede": ["cerca_linee_guida"],
       "attese": {"router": "in_ambito", "strumenti_chiamati": ["cerca_linee_guida"], "errore": null}
     },

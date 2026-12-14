@@ -202,7 +202,7 @@ L'agente è **stateless**: a ogni richiesta riceve la cronologia della sola conv
 - Documentazione OpenAPI generata: `/docs` e `/openapi.json`.
 
 #### Tempi (decisione D19)
-- Una richiesta a `/chat` può durare **fino a 10 minuti**: con il modello scelto (Gemma 4 E4B su CPU) un turno dura in genere da 40 s (rifiuto del router) a circa 6–7 minuti (quesiti combinati). Nei casi di prova del 12/12/2026 (serie di riferimento) le durate vanno da 29 a 285 s; un piano alimentare con il PDF dura 3–5 minuti.
+- Una richiesta a `/chat` può durare **fino a 10 minuti**: con il modello scelto (Gemma 4 E4B su CPU) un turno dura in genere da 40 s (rifiuto del router) a circa 6–7 minuti (quesiti combinati). Nei casi di prova le durate vanno da 29 a 285 s nella serie di riferimento del 12/12/2026 e da 141 a 375 s nei casi con le linee guida del 14/12; un piano alimentare con il PDF dura 3–5 minuti.
 - L'agente interrompe il turno dopo `TURNO_TIMEOUT` (600 s) e risponde con `tempo_scaduto`: non resta mai appeso.
 - Il backend usa un timeout verso l'agente di **almeno 620 s**.
 - Durante l'attesa l'interfaccia mostra l'indicatore e blocca l'invio di altri messaggi (Spec §5.1).

@@ -63,6 +63,29 @@ def test_risposta_dell_agente_con_fonti_e_strumenti(archivio):
     assert messaggi[1]["fonti"] == RIUSCITA["fonti"] and messaggi[1]["strumenti"] == RIUSCITA["strumenti"]
 
 
+ALLEGATO = {"nome": "piano-alimentare.pdf", "tipo": "application/pdf", "contenuto_base64": "JVBERi0xLjQK"}
+
+
+def test_allegato_salvato_e_restituito(archivio):
+    agente = AgenteFinto(corpo={**RIUSCITA, "allegato": ALLEGATO})
+    client = prepara(archivio, agente)
+    c = nuova_chat(client)
+    risposta = invia(client, c, "Mi prepari un piano alimentare?").json()["risposta"]
+    assert risposta["allegato"] == ALLEGATO
+    assert client.get(f"/conversazioni/{c}").json()["messaggi"][1]["allegato"] == ALLEGATO
+    # domande ed errori non hanno allegato
+    assert client.get(f"/conversazioni/{c}").json()["messaggi"][0]["allegato"] is None
+
+
+def test_allegato_non_torna_all_agente(archivio):
+    agente = AgenteFinto(corpo={**RIUSCITA, "allegato": ALLEGATO})
+    client = prepara(archivio, agente)
+    c = nuova_chat(client)
+    invia(client, c, "Mi prepari un piano alimentare?")
+    invia(client, c, "Grazie, e per la colazione?")
+    assert all(set(m) == {"ruolo", "contenuto"} for m in cronologia_inviata(agente))
+
+
 def test_errore_dell_agente_salvato_come_messaggio(archivio):
     client = prepara(archivio, AgenteFinto(stato=503, corpo=ERRORE_503))
     c = nuova_chat(client)

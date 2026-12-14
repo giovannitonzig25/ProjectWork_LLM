@@ -29,6 +29,7 @@ FONTI = [{"id": "lg-3-2", "documento": "Linee guida CREA 2018", "direttiva": "3"
           "sezione": "Frutta e verdura", "pagina": 42}]
 STRUMENTI = [{"nome": "cerca_prodotto", "argomenti": {"nome": "Baiocchi", "categoria": None},
               "esito": "ok", "durata_ms": 17}]
+ALLEGATO = {"nome": "piano-alimentare.pdf", "tipo": "application/pdf", "contenuto_base64": "JVBERi0xLjQK"}
 
 
 @pytest.fixture(params=["finto", pytest.param("postgres", marks=richiede_postgres)])
@@ -92,7 +93,47 @@ def test_messaggi_in_ordine_con_fonti_e_strumenti(archivio):
     messaggi = archivio.leggi_conversazione(c["id"])["messaggi"]
     assert [m["ruolo"] for m in messaggi] == ["utente", "assistente"]
     assert messaggi[1]["fonti"] == FONTI and messaggi[1]["strumenti"] == STRUMENTI
-    assert set(messaggi[0]) == {"id", "ruolo", "contenuto", "fonti", "strumenti", "codice_errore", "creato_il"}
+    assert set(messaggi[0]) == {"id", "ruolo", "contenuto", "fonti", "strumenti", "allegato",
+                                "codice_errore", "creato_il"}
+    assert messaggi[0]["allegato"] is None and messaggi[1]["allegato"] is None
+
+
+def test_allegato_salvato_e_riletto(archivio):
+    c = archivio.crea_conversazione()
+    archivio.aggiungi_domanda(c["id"], "Mi prepari un piano alimentare?")
+    risposta = archivio.aggiungi_risposta(c["id"], "assistente", "# Piano", allegato=ALLEGATO)
+    assert risposta["allegato"] == ALLEGATO
+    assert archivio.leggi_conversazione(c["id"])["messaggi"][1]["allegato"] == ALLEGATO
+
+
+@richiede_postgres
+def test_colonna_allegato_aggiunta_a_un_database_esistente():
+    """Volume creato prima della colonna: crea_schema la aggiunge, i vecchi messaggi restano."""
+    with psycopg.connect(URL) as conn:
+        conn.execute("DROP TABLE IF EXISTS messaggi, conversazioni")
+        conn.execute(SCHEMA_SENZA_ALLEGATO)
+        conn.execute("INSERT INTO conversazioni (titolo) VALUES ('Vecchia')")
+        conn.execute("INSERT INTO messaggi (conversazione_id, ruolo, contenuto) VALUES (1, 'utente', 'Ciao')")
+    archivio = Archivio(URL)
+    archivio.crea_schema()
+    vecchia = archivio.leggi_conversazione(1)
+    assert vecchia["titolo"] == "Vecchia"
+    assert [(m["contenuto"], m["allegato"]) for m in vecchia["messaggi"]] == [("Ciao", None)]
+    assert archivio.aggiungi_risposta(1, "assistente", "Ecco", allegato=ALLEGATO)["allegato"] == ALLEGATO
+
+
+# schema del change backend-chat, prima della colonna allegato (change allegato-e-fonti)
+SCHEMA_SENZA_ALLEGATO = """
+CREATE TABLE conversazioni (
+    id serial PRIMARY KEY, titolo text NOT NULL DEFAULT 'Nuova conversazione',
+    creata_il timestamptz NOT NULL DEFAULT now(), aggiornata_il timestamptz NOT NULL DEFAULT now());
+CREATE TABLE messaggi (
+    id serial PRIMARY KEY,
+    conversazione_id integer NOT NULL REFERENCES conversazioni(id) ON DELETE CASCADE,
+    ruolo text NOT NULL CHECK (ruolo IN ('utente', 'assistente', 'errore')), contenuto text NOT NULL,
+    fonti jsonb NOT NULL DEFAULT '[]', strumenti jsonb NOT NULL DEFAULT '[]', codice_errore text,
+    creato_il timestamptz NOT NULL DEFAULT now());
+"""
 
 
 def test_messaggio_di_errore(archivio):

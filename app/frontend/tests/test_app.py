@@ -4,9 +4,11 @@ Il backend finto si mette in session_state["cliente"] prima della prima esecuzio
 usa al posto di ClienteBackend.
 """
 
+import base64
 from pathlib import Path
 
 import pytest
+import streamlit
 from streamlit.testing.v1 import AppTest
 
 from tests.finti import NON_RAGGIUNGIBILE, BackendFinto
@@ -15,6 +17,9 @@ PAGINA = str(Path(__file__).resolve().parent.parent / "app.py")
 
 FONTE = {"id": "lg-2-1", "documento": "Linee guida CREA 2018", "direttiva": "2", "sezione": "Grassi",
          "pagina": 31}
+PDF = b"%PDF-1.4 piano di prova"
+ALLEGATO = {"nome": "piano-alimentare.pdf", "tipo": "application/pdf",
+            "contenuto_base64": base64.b64encode(PDF).decode()}
 STRUMENTO = {"nome": "cerca_prodotto", "argomenti": {"nome": "Baiocchi"}, "esito": "ok", "durata_ms": 12}
 
 
@@ -113,12 +118,84 @@ def test_messaggi_con_markdown_fonti_e_strumenti(backend):
     assert riquadro.json[0].value == '{"nome": "Baiocchi"}'
 
 
+def test_fonte_con_il_titolo_della_direttiva(backend):
+    con_titolo = {"id": "lg-7-2", "documento": None, "direttiva": 7,
+                  "titolo_direttiva": "Il sale? Meno è meglio", "sezione": "Quanto sale", "pagina": 120}
+    senza_titolo = {"id": "lg-9-1", "documento": None, "direttiva": 9, "titolo_direttiva": None,
+                    "sezione": "Bevande", "pagina": None}
+    c = backend.aggiungi("Sale", [{"ruolo": "utente", "contenuto": "Quanto sale al giorno?"},
+                                  {"ruolo": "assistente", "contenuto": "Meno di 5 g [lg-7-2].",
+                                   "fonti": [con_titolo, senza_titolo]}])
+    righe = pagina(backend, chat_aperta=c).chat_message[1].caption[0].value.split("\n")
+    assert righe[1].strip() == "[lg-7-2] — direttiva 7 · Il sale? Meno è meglio, sezione Quanto sale, p. 120"
+    assert righe[2].strip() == "[lg-9-1] — direttiva 9, sezione Bevande"
+
+
 def test_risposta_senza_fonti_ne_strumenti(backend):
     c = backend.aggiungi("Chat", [{"ruolo": "utente", "contenuto": "Ciao"},
                                   {"ruolo": "assistente", "contenuto": "Ciao!"}])
     at = pagina(backend, chat_aperta=c)
     assert len(at.chat_message[1].caption) == 0
     assert len(at.chat_message[1].expander) == 0
+
+
+# --- allegato del piano alimentare -----------------------------------------------------------
+
+@pytest.fixture
+def scaricamenti(monkeypatch):
+    """Registra gli argomenti di st.download_button: i byte non sono leggibili da AppTest."""
+    chiamate = []
+    originale = streamlit.download_button
+
+    def spia(*args, **kwargs):
+        chiamate.append(kwargs | {"label": args[0], "data": args[1]})
+        return originale(*args, **kwargs)
+
+    monkeypatch.setattr(streamlit, "download_button", spia)
+    return chiamate
+
+
+def chat_con_allegato(backend, allegato) -> int:
+    return backend.aggiungi("Piano", [{"ruolo": "utente", "contenuto": "Mi prepari un piano?"},
+                                      {"ruolo": "assistente", "contenuto": "# Piano", "allegato": allegato}])
+
+
+def test_pulsante_per_scaricare_il_pdf(backend, scaricamenti):
+    at = pagina(backend, chat_aperta=chat_con_allegato(backend, ALLEGATO))
+    pulsanti = at.chat_message[1].get("download_button")
+    assert len(pulsanti) == 1 and not pulsanti[0].proto.disabled
+    assert len(scaricamenti) == 1
+    chiamata = scaricamenti[0]
+    assert chiamata["data"] == PDF
+    assert chiamata["file_name"] == "piano-alimentare.pdf" and chiamata["mime"] == "application/pdf"
+    assert chiamata["on_click"] == "ignore"  # scaricare non riesegue la pagina
+
+
+def test_nessun_pulsante_senza_allegato(backend):
+    at = pagina(backend, chat_aperta=chat_con_allegato(backend, None))
+    assert len(at.get("download_button")) == 0
+
+
+def test_allegato_illeggibile(backend):
+    rotto = {**ALLEGATO, "contenuto_base64": "non è base64!"}
+    at = pagina(backend, chat_aperta=chat_con_allegato(backend, rotto))
+    assert not at.exception
+    assert len(at.get("download_button")) == 0
+    assert "non si può scaricare" in at.chat_message[1].warning[0].value
+    assert at.chat_message[1].markdown[0].value == "# Piano"
+
+
+def test_pulsante_disattivato_durante_l_attesa(backend):
+    c = chat_con_allegato(backend, ALLEGATO)
+
+    def ferma(conversazione_id, testo):
+        raise Interrompi()
+
+    backend.al_invio = ferma
+    at = pagina(backend, chat_aperta=c)
+    at.chat_input[0].set_value("E per la colazione?").run()
+    assert at.exception  # fermata durante la chiamata
+    assert at.get("download_button")[0].proto.disabled
 
 
 def test_html_non_eseguito():

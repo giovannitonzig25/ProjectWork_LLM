@@ -20,7 +20,7 @@ class BackendFinto:
         self.spento = False
         self.errore_invio: tuple[int, str] | None = None
         self.risposta = {"ruolo": "assistente", "contenuto": "Risposta di prova.", "fonti": [],
-                         "strumenti": [], "codice_errore": None}
+                         "strumenti": [], "allegato": None, "codice_errore": None}
         self.al_invio = None
         self.chiamate: list[tuple] = []
         self._ultimo_id = 0
@@ -46,17 +46,19 @@ class BackendFinto:
                 return c
         raise ErroreBackend("Conversazione non trovata.", 404)
 
-    def _messaggio(self, ruolo, contenuto, fonti=None, strumenti=None, codice_errore=None) -> dict:
+    def _messaggio(self, ruolo, contenuto, fonti=None, strumenti=None, codice_errore=None,
+                   allegato=None) -> dict:
         return {"id": self._nuovo_id(), "ruolo": ruolo, "contenuto": contenuto,
-                "fonti": fonti or [], "strumenti": strumenti or [], "codice_errore": codice_errore,
-                "creato_il": self._adesso()}
+                "fonti": fonti or [], "strumenti": strumenti or [], "allegato": allegato,
+                "codice_errore": codice_errore, "creato_il": self._adesso()}
 
     def aggiungi(self, titolo: str, messaggi: list[dict] | None = None) -> int:
         """Prepara una conversazione per un test; i messaggi sono dict con almeno ruolo e contenuto."""
         ora = self._adesso()
         conversazione = {"id": self._nuovo_id(), "titolo": titolo, "creata_il": ora, "aggiornata_il": ora,
                          "messaggi": [self._messaggio(m["ruolo"], m["contenuto"], m.get("fonti"),
-                                                      m.get("strumenti"), m.get("codice_errore"))
+                                                      m.get("strumenti"), m.get("codice_errore"),
+                                                      m.get("allegato"))
                                       for m in (messaggi or [])]}
         self.conversazioni.append(conversazione)
         return conversazione["id"]

@@ -42,10 +42,11 @@ class ArchivioFinto:
     def _trova(self, conversazione_id: int) -> dict | None:
         return next((c for c in self.conversazioni if c["id"] == conversazione_id), None)
 
-    def _messaggio(self, conversazione_id, ruolo, contenuto, fonti, strumenti, codice_errore, ora):
+    def _messaggio(self, conversazione_id, ruolo, contenuto, fonti, strumenti, allegato, codice_errore, ora):
         messaggio = {"id": self._nuovo_id(), "conversazione_id": conversazione_id, "ruolo": ruolo,
                      "contenuto": contenuto, "fonti": copy.deepcopy(fonti or []),
-                     "strumenti": copy.deepcopy(strumenti or []), "codice_errore": codice_errore,
+                     "strumenti": copy.deepcopy(strumenti or []), "allegato": copy.deepcopy(allegato),
+                     "codice_errore": codice_errore,
                      "creato_il": ora}
         self.messaggi.append(messaggio)
         return _senza_conversazione(messaggio)
@@ -93,7 +94,7 @@ class ArchivioFinto:
         prima = not any(m["conversazione_id"] == conversazione_id and m["ruolo"] == "utente"
                         for m in self.messaggi)
         ora = self._adesso()
-        messaggio = self._messaggio(conversazione_id, "utente", contenuto, None, None, None, ora)
+        messaggio = self._messaggio(conversazione_id, "utente", contenuto, None, None, None, None, ora)
         if prima:
             conversazione["titolo"] = titolo_da(contenuto)
         conversazione["aggiornata_il"] = ora
@@ -101,13 +102,14 @@ class ArchivioFinto:
 
     def aggiungi_risposta(self, conversazione_id: int, ruolo: str, contenuto: str,
                           fonti: list | None = None, strumenti: list | None = None,
-                          codice_errore: str | None = None) -> dict | None:
+                          allegato: dict | None = None, codice_errore: str | None = None) -> dict | None:
         self._controlla()
         conversazione = self._trova(conversazione_id)
         if conversazione is None:
             return None
         ora = self._adesso()
-        messaggio = self._messaggio(conversazione_id, ruolo, contenuto, fonti, strumenti, codice_errore, ora)
+        messaggio = self._messaggio(conversazione_id, ruolo, contenuto, fonti, strumenti, allegato,
+                                    codice_errore, ora)
         conversazione["aggiornata_il"] = ora
         return messaggio
 

@@ -3,7 +3,7 @@
 `invia` restituisce sempre un esito pronto da salvare come messaggio, mai un'eccezione:
 
     {"ruolo": "assistente" | "errore", "contenuto": ..., "fonti": [...], "strumenti": [...],
-     "codice_errore": None | "<codice>"}
+     "allegato": None | {"nome", "tipo", "contenuto_base64"}, "codice_errore": None | "<codice>"}
 
 Il corpo dell'agente si legge con qualsiasi codice HTTP, perché il contratto 2 garantisce lo
 stesso formato anche in caso di errore.
@@ -12,6 +12,7 @@ stesso formato anche in caso di errore.
 import httpx
 
 RUOLI_PER_AGENTE = ("utente", "assistente")
+CAMPI_ALLEGATO = ("nome", "tipo", "contenuto_base64")
 CONNESSIONE_TIMEOUT = 10  # secondi per aprire la connessione; il timeout lungo vale per la risposta
 
 MESSAGGI_ERRORE = {
@@ -33,7 +34,8 @@ def cronologia_da(messaggi: list[dict]) -> list[dict]:
 
 
 def esito_errore(codice: str, messaggio: str) -> dict:
-    return {"ruolo": "errore", "contenuto": messaggio, "fonti": [], "strumenti": [], "codice_errore": codice}
+    return {"ruolo": "errore", "contenuto": messaggio, "fonti": [], "strumenti": [], "allegato": None,
+            "codice_errore": codice}
 
 
 class ClienteAgente:
@@ -66,10 +68,19 @@ class ClienteAgente:
         if corpo["errore"] is not None:
             return esito_errore(corpo["errore"]["codice"], corpo["errore"]["messaggio"])
         return {"ruolo": "assistente", "contenuto": corpo["risposta"], "fonti": corpo["fonti"],
-                "strumenti": corpo["strumenti"], "codice_errore": None}
+                "strumenti": corpo["strumenti"], "allegato": _allegato_da(corpo.get("allegato")),
+                "codice_errore": None}
 
     def _errore(self, codice: str) -> dict:
         return esito_errore(codice, MESSAGGI_ERRORE[codice].format(secondi=round(self.timeout)))
+
+
+def _allegato_da(allegato) -> dict | None:
+    """Il PDF del piano (contratto 2, dal 12/12), se ha i tre campi testuali; altrimenti None.
+    Un allegato assente o malformato non rende la risposta un errore: il piano è già nel testo."""
+    if isinstance(allegato, dict) and all(isinstance(allegato.get(c), str) for c in CAMPI_ALLEGATO):
+        return {c: allegato[c] for c in CAMPI_ALLEGATO}
+    return None
 
 
 def _nel_formato_del_contratto(corpo) -> bool:

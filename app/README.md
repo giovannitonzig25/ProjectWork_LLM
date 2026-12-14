@@ -3,7 +3,8 @@
 Stato attuale:
 - backend FastAPI delle conversazioni, salvate in PostgreSQL, con inoltro delle domande all'agente (change OpenSpec `backend-chat`);
 - frontend Streamlit, l'interfaccia web della chat (change `frontend-chat`);
-- Dockerfile di backend e frontend e `docker-compose.yml` nella radice: l'intero sistema parte con `docker compose up` (change `docker-compose`).
+- Dockerfile di backend e frontend e `docker-compose.yml` nella radice: l'intero sistema parte con `docker compose up` (change `docker-compose`);
+- PDF del piano alimentare scaricabile, titolo della direttiva nelle fonti, ricerca nelle linee guida dal container dell'agente (change `allegato-e-fonti`).
 
 Formati: `docs/contratti.md`, contratto 2 (backend → agente). Il contratto verso il frontend è il documento OpenAPI del backend (`/docs`, `/openapi.json`).
 
@@ -34,15 +35,18 @@ Formati: `docs/contratti.md`, contratto 2 (backend → agente). Il contratto ver
 | Inviare un messaggio | `POST /conversazioni/{id}/messaggi` con `{"contenuto": "..."}` | 201 con `domanda` e `risposta`; 404 chat inesistente; 422 testo vuoto |
 | Eliminare una conversazione | `DELETE /conversazioni/{id}` | 204; 404 se non esiste |
 
-- Ogni messaggio ha `ruolo` (`utente`, `assistente`, `errore`), `contenuto`, `fonti`, `strumenti`, `codice_errore`, `creato_il`.
+- Ogni messaggio ha `ruolo` (`utente`, `assistente`, `errore`), `contenuto`, `fonti`, `strumenti`, `allegato`, `codice_errore`, `creato_il`.
+- **`allegato`**: `null`, tranne nelle risposte con un piano alimentare, dove vale `{"nome": "piano-alimentare.pdf", "tipo": "application/pdf", "contenuto_base64": "..."}` (contratto 2). Si salva con la risposta, ma non torna all'agente: la cronologia inviata contiene solo `ruolo` e `contenuto`. Se l'agente manda un allegato malformato, la risposta si salva lo stesso con `allegato: null`.
 - **Un invio può durare fino a circa 10 minuti**: è il tempo di un turno dell'agente (in genere 100–310 s). La richiesta resta aperta per tutto il turno.
 - **Se l'agente fallisce, l'invio risponde comunque 201**: la `risposta` ha ruolo `errore`, un `contenuto` in italiano da mostrare nella chat e un `codice_errore`. I codici sono quelli dell'agente (`modello_non_raggiungibile`, `strumenti_non_disponibili`, `tempo_scaduto`, ...) più `agente_non_raggiungibile` (servizio spento) e `risposta_agente_non_valida` (risposta fuori dal contratto 2). I messaggi `errore` restano nella chat ma **non** vengono inviati all'agente nella cronologia.
 - **Database spento**: tutte le operazioni rispondono 503 con `{"detail": "Il database non è raggiungibile: riprovare tra poco."}`. Il backend parte anche senza database e crea le tabelle appena il database risponde.
+- **Database già esistente**: all'avvio il backend aggiunge le colonne nate dopo (oggi `allegato`) con `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`. Non serve cancellare il volume: i messaggi già salvati hanno `allegato: null`.
 - Il titolo diventa l'inizio del primo messaggio dell'utente (al massimo 50 caratteri, poi "…").
 
 ## Frontend
 - **Barra laterale**: pulsante "Nuova conversazione", elenco dalla più recente con la conversazione aperta evidenziata, icona del cestino per eliminarne una.
-- **Conversazione**: messaggi dell'agente in bolle verde salvia a sinistra, dell'utente in bolle blu ardesia a destra; risposte in Markdown (l'HTML non viene eseguito); fonti sotto la risposta; riquadro espandibile "Strumenti usati"; messaggi di errore in arancione.
+- **Conversazione**: messaggi dell'agente in bolle verde salvia a sinistra, dell'utente in bolle blu ardesia a destra; risposte in Markdown (l'HTML non viene eseguito); fonti sotto la risposta, con il titolo della direttiva se c'è («direttiva 7 · Il sale? Meno è meglio»); riquadro espandibile "Strumenti usati"; messaggi di errore in arancione.
+- **Piano alimentare**: sotto la risposta che lo contiene c'è il pulsante "Scarica piano-alimentare.pdf". Il PDF arriva in base64 dal backend e la pagina lo decodifica; se non è valido compare un avviso al posto del pulsante.
 - **Invio** con il tasto Invio. Se nessuna conversazione è aperta, il primo messaggio ne crea una.
 - **Attesa**: fino alla risposta (anche minuti) la domanda resta visibile con uno spinner e **tutti i comandi sono disattivati**.
 - **Backend o database spenti**: avviso arancione con il messaggio in italiano; la pagina resta utilizzabile.
@@ -52,8 +56,11 @@ Formati: `docs/contratti.md`, contratto 2 (backend → agente). Il contratto ver
 ## Avvio con Docker Compose (intero sistema)
 Prerequisiti:
 - **Docker Desktop** (Docker Compose v2).
-- **LM Studio** sul PC, con il server avviato (porta 1234) e il modello `google/gemma-4-e4b` caricato con contesto 8192 (`lms load google/gemma-4-e4b --context-length 8192`, vedi `agente/README.md`).
+- **LM Studio** sul PC, con il server avviato (porta 1234) e due modelli caricati:
+  - `google/gemma-4-e4b`, con contesto 8192: `lms load google/gemma-4-e4b --context-length 8192` (vedi `agente/README.md`);
+  - `text-embedding-nomic-embed-text-v1.5`, il modello di embedding della ricerca nelle linee guida.
 - Porte libere sul PC: 8501, 8080, 6333.
+- **Linee guida in Qdrant**: la collezione si crea **una volta**, poi resta nel volume `qdrant_dati`. Dalla radice si avvia solo Qdrant con `docker compose up -d qdrant`. Poi, dalla cartella `retrieval/`, si esegue l'ingestion **dall'host** con `python -m rag.ingestion` (circa 15 minuti su CPU). Prima va scaricato il PDF delle linee guida CREA. Ambiente Python, PDF e variabili: `retrieval/README.md`, sezione «Prima installazione su una macchina nuova». Senza collezione il sistema parte lo stesso, ma lo strumento di ricerca segnala la collezione assente e l'agente non può rispondere sulle linee guida.
 
 Dalla radice del repository:
 ```bash
@@ -71,9 +78,9 @@ docker compose up --build
 |---|---|---|---|
 | `frontend` | `app/frontend/Dockerfile` | 8501 | parla solo con il backend (`http://backend:8000`) |
 | `backend` | `app/backend/Dockerfile` | 8080 | parte quando PostgreSQL è pronto; raggiunge l'agente come `http://agente:8000` |
-| `agente` | `agente/Dockerfile` | nessuna | raggiunge LM Studio con `host.docker.internal`; catalogo sul volume `catalogo_agente` |
+| `agente` | `agente/Dockerfile` | nessuna | raggiunge LM Studio con `host.docker.internal` e Qdrant come `http://qdrant:6333`; catalogo sul volume `catalogo_agente` |
 | `postgres` | `postgres:17` | nessuna | conversazioni sul volume `chat_postgres`; credenziali `POSTGRES_*` del `.env` |
-| `qdrant` | `qdrant/qdrant:v1.20.3` | 6333 | collezioni sul volume `qdrant_dati` |
+| `qdrant` | `qdrant/qdrant:v1.20.3` | 6333 | collezioni sul volume `qdrant_dati`; la porta serve all'ingestion dall'host |
 
 - Gli indirizzi tra i servizi sono fissati nel compose e prevalgono sul `.env`: lo stesso `.env` serve anche per l'avvio in locale.
 - **Primo avvio**: l'agente scarica il catalogo da Open Food Facts (alcuni minuti). Se Open Food Facts risponde spesso "503", lo script si ferma e il servizio parte comunque con il catalogo incompleto; `docker compose restart agente` riprende dalle categorie mancanti. Per evitarlo si può copiare nel volume un catalogo già pronto (vedi `agente/README.md`). Finché il catalogo non è completo, le risposte sui prodotti possono mancare.

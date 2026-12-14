@@ -1,7 +1,7 @@
 """Archivio delle conversazioni su PostgreSQL (design D3, D4).
 
-Due tabelle: `conversazioni` e `messaggi`. Fonti e strumenti di ogni risposta sono salvati
-in colonne jsonb così come arrivano dall'agente. Ogni metodo apre una connessione, esegue
+Due tabelle: `conversazioni` e `messaggi`. Fonti, strumenti e allegato (il PDF del piano) di
+ogni risposta sono salvati in colonne jsonb così come arrivano dall'agente. Ogni metodo apre una connessione, esegue
 le sue query con parametri e la chiude: nessuna connessione resta aperta mentre il backend
 aspetta l'agente.
 """
@@ -29,13 +29,17 @@ CREATE TABLE IF NOT EXISTS messaggi (
     contenuto        text        NOT NULL,
     fonti            jsonb       NOT NULL DEFAULT '[]',
     strumenti        jsonb       NOT NULL DEFAULT '[]',
+    allegato         jsonb,
     codice_errore    text,
     creato_il        timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS messaggi_per_conversazione ON messaggi (conversazione_id, id);
+-- CREATE TABLE IF NOT EXISTS non tocca una tabella già presente nel volume: le colonne aggiunte
+-- dopo il primo avvio si aggiungono qui (null per i messaggi già salvati)
+ALTER TABLE messaggi ADD COLUMN IF NOT EXISTS allegato jsonb;
 """
 
-COLONNE_MESSAGGIO = "id, ruolo, contenuto, fonti, strumenti, codice_errore, creato_il"
+COLONNE_MESSAGGIO = "id, ruolo, contenuto, fonti, strumenti, allegato, codice_errore, creato_il"
 
 
 class DatabaseNonRaggiungibile(Exception):
@@ -129,16 +133,17 @@ class Archivio:
 
     def aggiungi_risposta(self, conversazione_id: int, ruolo: str, contenuto: str,
                           fonti: list | None = None, strumenti: list | None = None,
-                          codice_errore: str | None = None) -> dict | None:
+                          allegato: dict | None = None, codice_errore: str | None = None) -> dict | None:
         """Salva la risposta dell'agente (ruolo 'assistente') o un errore (ruolo 'errore').
         None se nel frattempo la conversazione è stata eliminata."""
         with self._transazione() as conn:
             if not _esiste(conn, conversazione_id):
                 return None
             messaggio = conn.execute(
-                "INSERT INTO messaggi (conversazione_id, ruolo, contenuto, fonti, strumenti, codice_errore) "
-                f"VALUES (%s, %s, %s, %s, %s, %s) RETURNING {COLONNE_MESSAGGIO}",
-                (conversazione_id, ruolo, contenuto, Jsonb(fonti or []), Jsonb(strumenti or []), codice_errore),
+                "INSERT INTO messaggi (conversazione_id, ruolo, contenuto, fonti, strumenti, allegato, "
+                f"codice_errore) VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING {COLONNE_MESSAGGIO}",
+                (conversazione_id, ruolo, contenuto, Jsonb(fonti or []), Jsonb(strumenti or []),
+                 Jsonb(allegato) if allegato is not None else None, codice_errore),
             ).fetchone()
             _aggiorna_data(conn, conversazione_id)
             return messaggio

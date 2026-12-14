@@ -44,6 +44,12 @@ services:
       # catalogo sul volume: senza questa riga varrebbe il percorso locale del .env
       # (data/catalogo.db) e il catalogo sparirebbe a ogni "docker compose down"
       CATALOGO_DB_PATH: /dati/catalogo.db
+      # ricerca nelle linee guida (server MCP del Retrieval, nel container dell'agente): nel .env
+      # restano gli indirizzi localhost, usati dall'ingestion eseguita dall'host
+      QDRANT_URL: http://qdrant:6333
+      EMBEDDING_BASE_URL: http://host.docker.internal:1234/v1
+    depends_on:
+      - qdrant
     extra_hosts:
       - "host.docker.internal:host-gateway"   # necessario su Linux; innocuo su Docker Desktop
     volumes:

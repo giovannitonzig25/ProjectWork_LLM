@@ -15,8 +15,8 @@
 
 ## 3. Compose e README
 
-- [ ] 3.1 Aggiungere al servizio `agente` di `docker-compose.yml` `QDRANT_URL`, `EMBEDDING_BASE_URL` e `depends_on: [qdrant]` (design D6) e verificare con `docker compose config` che i valori nel container siano quelli del compose
-- [ ] 3.2 Aggiornare `app/README.md`: prerequisiti dell'avvio (modello di embedding, ingestion dall'host una volta, rimando a `retrieval/README.md`), allegato e titolo della direttiva nella descrizione del frontend e dell'API
+- [x] 3.1 Aggiungere al servizio `agente` di `docker-compose.yml` `QDRANT_URL`, `EMBEDDING_BASE_URL` e `depends_on: [qdrant]` (design D6) e verificare con `docker compose config` che i valori nel container siano quelli del compose
+- [x] 3.2 Aggiornare `app/README.md`: prerequisiti dell'avvio (modello di embedding, ingestion dall'host una volta, rimando a `retrieval/README.md`), allegato e titolo della direttiva nella descrizione del frontend e dell'API
 
 ## 4. Prova con il sistema reale
 

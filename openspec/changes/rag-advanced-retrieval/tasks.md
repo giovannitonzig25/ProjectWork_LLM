@@ -84,17 +84,25 @@ Comandi da `retrieval/` con il venv `retrieval/.venv` e `PYTHONUTF8=1`. Si resta
 
 ## 7. Prova reale, confronto e documentazione dei risultati
 
-- [ ] 7.1 Non regressione: `python -m rag.valutazione --k 5 --modalita base --domande valutazione/domande.json`, poi `python -m rag.confronto` contro `2026-12-13_1608_…_arr-titoli_k5.jsonl`. Verifica: «Esecuzioni equivalenti: **sì**». Se non lo sono, fermarsi e analizzare prima di proseguire.
-- [ ] 7.2 Prova del modello generativo: chiedere all'utente di caricare in LM Studio il modello generativo (default `google/gemma-4-e4b`, contesto 8192) insieme all'embedding. Con uno script nello scratchpad che usa `fastmcp.Client` su `python -m rag.server_mcp` (stdio):
+- [x] 7.1 Non regressione: `python -m rag.valutazione --k 5 --modalita base --domande valutazione/domande.json`, poi `python -m rag.confronto` contro `2026-12-13_1608_…_arr-titoli_k5.jsonl`. Verifica: «Esecuzioni equivalenti: **sì**». Se non lo sono, fermarsi e analizzare prima di proseguire.
+  - *Esito (14/12 14:23)*: `…_arr-titoli_mod-base_k5.jsonl` equivalente alla baseline (stessi id e posizioni, Hit@5 6 su 8).
+- [x] 7.2 Prova del modello generativo: chiedere all'utente di caricare in LM Studio il modello generativo (default `google/gemma-4-e4b`, contesto 8192) insieme all'embedding. Con uno script nello scratchpad che usa `fastmcp.Client` su `python -m rag.server_mcp` (stdio):
   - una domanda in `riscrittura`;
   - la stessa domanda in `entrambe`;
   - un modello inesistente in `RICERCA_LLM_MODELLO`, per verificare il ripiego senza errore;
   - schema identico in `base`.
 
   Verifica: esiti conformi alle spec, stdout senza righe estranee e motivi dei ripieghi nel log. Se il motivo è `reasoning_effort`, ripetere con `RICERCA_LLM_REASONING=` vuoto e annotarlo.
-- [ ] 7.3 Confronto completo: `python -m rag.valutazione --k 5 --modalita tutte`. Verifica: quattro JSONL e `confronto_modalita_<data>.md` scritti, con la latenza per domanda. Se la latenza massima di una modalità supera `RICERCA_LLM_TIMEOUT` o i ripieghi sono sistematici, fermarsi e proporre all'utente come regolare `RERANK_MAX_CANDIDATI` e `RICERCA_LLM_TIMEOUT`, cambiando un fattore alla volta.
-- [ ] 7.4 `docs/retrieval.md` §10: decisioni, tabella del confronto con il comando per riprodurla, casi migliorati e peggiorati commentati domanda per domanda (girovita e alcol in particolare), latenza, ripieghi osservati, limiti (non determinismo, astensioni errate, costo su CPU) e raccomandazione sulla modalità, che resta da decidere con l'Agente.
-- [ ] 7.5 `docs/rag-agente.md`, dopo l'accordo con Alberto su chi lo crea: solo la sezione Retrieval (comando, tabella, casi migliorati e peggiorati), con un segnaposto per le tracce dell'Agente. In `CLAUDE.md`, solo la sezione Retrieval (Stato, Decisioni prese, Ancora da decidere). Verifica: `git diff CLAUDE.md` non tocca altre sezioni. Commit `docs(retrieval): confronto delle modalità avanzate`.
+  - *Esito (14/12, `google/gemma-4-e4b`, `RICERCA_LLM_REASONING=none` accettato)*, domanda del girovita, k=5, via `fastmcp.Client` stdio:
+    - `riscrittura`: `ok`, query `["giro vita uomini", "misura girovita rischio"]`, 40 candidati, fonte attesa assente (d1-s8-c1 p. 27-28 in posizione 2, d1-s6-c2 no); riscrittura 30,4 s alla prima chiamata (riscaldamento), circa 10 s dopo;
+    - `entrambe`: `ok`, il reranker tiene 2 passaggi, **d1-s6-c2 (dir. 1 p. 26, fonte attesa) in posizione 1**; riscrittura 10,4 s, reranking 21,5 s (1927 token di prompt);
+    - schema di `tools/list` identico in `base`, `riscrittura`, `entrambe` e con modello inesistente; stdout con sole righe JSON-RPC (prova grezza); una riga di log per ricerca;
+    - **modello inesistente**: LM Studio non dà errore e risponde con un modello caricato (`model: google/gemma-4-e4b` nella risposta), quindi niente ripiego. È un limite da documentare in §10: un nome sbagliato non viene rilevato;
+    - ripiego verificato invece con `RICERCA_LLM_BASE_URL=http://localhost:1/v1`: `ok` senza `codice`, nota con i due ripieghi (motivo `errore`, circa 4 s ciascuno), stessi id di `base`.
+- [x] 7.3 Confronto completo: `python -m rag.valutazione --k 5 --modalita tutte`. Verifica: quattro JSONL e `confronto_modalita_<data>.md` scritti, con la latenza per domanda. Se la latenza massima di una modalità supera `RICERCA_LLM_TIMEOUT` o i ripieghi sono sistematici, fermarsi e proporre all'utente come regolare `RERANK_MAX_CANDIDATI` e `RICERCA_LLM_TIMEOUT`, cambiando un fattore alla volta.
+  - *Esito (14/12 14:36)*: quattro JSONL e `confronto_modalita_2026-12-14_1436.md`. Latenza massima 91 s (`entrambe`), sotto i 120 s. **Ripieghi sistematici della riscrittura** (4 domande su 13, sempre le stesse, `json_non_valido`): `gemma-4-e4b` ragiona anche con `reasoning_effort=none` e finisce i 200 token. Diagnosi e prove (`low`, parametro assente, `enable_thinking=false`, `max_tokens=1024`) in `docs/retrieval.md` §10.5. Decisione: nessuna modifica al codice; la proposta di abbassare `max_tokens` resta aperta (§10.6).
+- [x] 7.4 `docs/retrieval.md` §10: decisioni, tabella del confronto con il comando per riprodurla, casi migliorati e peggiorati commentati domanda per domanda (girovita e alcol in particolare), latenza, ripieghi osservati, limiti (non determinismo, astensioni errate, costo su CPU) e raccomandazione sulla modalità, che resta da decidere con l'Agente.
+- [ ] 7.5 *(parziale: `CLAUDE.md` aggiornato il 14/12; `docs/rag-agente.md` in attesa dell'accordo con Alberto)* `docs/rag-agente.md`, dopo l'accordo con Alberto su chi lo crea: solo la sezione Retrieval (comando, tabella, casi migliorati e peggiorati), con un segnaposto per le tracce dell'Agente. In `CLAUDE.md`, solo la sezione Retrieval (Stato, Decisioni prese, Ancora da decidere). Verifica: `git diff CLAUDE.md` non tocca altre sezioni. Commit `docs(retrieval): confronto delle modalità avanzate`.
 
 ## Workflow follow-up
 

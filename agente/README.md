@@ -39,7 +39,7 @@ Formati: `docs/contratti.md`, contratto 2 (ingresso e uscita di un turno) e cont
 | `api/avvio.py` | punto d'ingresso del container: catalogo, poi servizio |
 | `Dockerfile`, `Dockerfile.dockerignore` | immagine dell'agente (contesto di build: la radice del repository) |
 | `config/ambito.txt` | cosa è in ambito e cosa no (letto dal router) |
-| `config/mcp_server.json` | server MCP da avviare (oggi `prodotti` e `scheda`; qui si aggiungerà quello del Retrieval) |
+| `config/mcp_server.json` | server MCP da avviare: `prodotti`, `scheda` e `linee_guida` del Retrieval (`cwd` relativo ad `agente/`: `../retrieval`) |
 | `config/ripartizione.json` | parametri della scheda: livelli di attività, pasti, soglie, composizione corporea, piano (alternative, opzioni, pasto principale, consigli), candidati del catalogo, settimana, frequenze delle fonti proteiche (Tabella 9.1), fonti |
 | `config/alimenti.json` | tabella degli alimenti generici con i valori CREA per 100 g |
 | `casi_di_prova/casi.json` | casi di prova della Spec §6.2 con le attese verificabili |
@@ -56,7 +56,10 @@ Formati: `docs/contratti.md`, contratto 2 (ingresso e uscita di un turno) e cont
 python -m venv .venv
 # Windows: .venv\Scripts\activate     Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
+pip install -r ../retrieval/requirements.txt   # server MCP linee_guida, avviato con lo stesso interprete
 ```
+
+Il server `linee_guida` del Retrieval parte con l'interprete dell'agente (cartella `../retrieval`), quindi le sue dipendenze vanno nello stesso venv, come nel container. Per le ricerche reali servono Qdrant con la collezione e il modello di embedding in LM Studio (`retrieval/README.md`); senza, lo strumento risponde con un errore esplicito.
 
 ## Configurazione
 Variabili d'ambiente, descritte in `.env.example` nella root:
@@ -137,7 +140,7 @@ curl -X POST http://localhost:8001/chat -H "Content-Type: application/json"   -d
 ```
 
 ## Container Docker
-Dalla **radice del repository** (il contesto di build è la radice, così in futuro l'immagine potrà includere `retrieval/`):
+Dalla **radice del repository**: il contesto di build è la radice, perché l'immagine include anche `retrieval/` (server `linee_guida` in `/app/retrieval`, senza il PDF):
 ```bash
 docker build -f agente/Dockerfile -t projectwork-agente .
 docker run --rm -p 8001:8000 --env-file .env -v catalogo_agente:/dati projectwork-agente
@@ -183,7 +186,7 @@ python -m casi_di_prova.esegui --solo ambigua_yogurt,fuori_ambito_meteo
 python -m casi_di_prova.esegui --casi altri_casi.json --uscita /tmp/risultati
 ```
 - Va rilanciato dopo ogni modifica al prompt, al modello o agli strumenti (regola dei file "caldi" in `docs/agente.md`). Codice d'uscita 0 se nessun caso è "non superato".
-- **Esiti**: `superato` (tutti i controlli dichiarati riescono), `non superato` (con i controlli falliti), `non eseguito` (manca uno strumento in `richiede`, ad esempio `cerca_linee_guida` finché non c'è il server del Retrieval; il modello non viene chiamato).
+- **Esiti**: `superato` (tutti i controlli dichiarati riescono), `non superato` (con i controlli falliti), `non eseguito` (manca uno strumento in `richiede`, ad esempio `cerca_linee_guida` se il server `linee_guida` non parte; il modello non viene chiamato). Per i casi sulle linee guida servono Qdrant con la collezione e il modello di embedding caricato in LM Studio.
 - **Controllo dei valori sempre attivo** (decisione D23, Spec §4.5). Vale per ogni caso senza dichiararlo nelle attese:
   - se la risposta dell'ultimo turno contiene una quantità («35 g», «510 kcal») che non risulta dai dati degli strumenti né dalla conversazione, il caso è "non superato" con il controllo fallito «valori non verificati: …»;
   - l'elenco si legge dalla riga di log `valori verificati=<n> sconosciuti=[…]` scritta dal grafo, e finisce anche nel JSONL (`valori_sconosciuti`).

@@ -50,7 +50,7 @@ def test_leggi_conversazione_con_messaggi(client):
     client.post(f"/conversazioni/{c}/messaggi", json={"contenuto": "Ciao"})
     corpo = client.get(f"/conversazioni/{c}").json()
     assert [m["ruolo"] for m in corpo["messaggi"]] == ["utente", "assistente"]
-    assert set(corpo["messaggi"][0]) == {"id", "ruolo", "contenuto", "fonti", "strumenti",
+    assert set(corpo["messaggi"][0]) == {"id", "ruolo", "contenuto", "fonti", "strumenti", "allegato",
                                          "codice_errore", "creato_il"}
 
 

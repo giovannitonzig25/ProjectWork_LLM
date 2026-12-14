@@ -33,7 +33,24 @@ def test_risposta_riuscita():
     esito = AgenteFinto(corpo=RIUSCITA).cliente().invia(CRONOLOGIA)
     assert esito == {"ruolo": "assistente", "contenuto": RIUSCITA["risposta"],
                      "fonti": RIUSCITA["fonti"], "strumenti": RIUSCITA["strumenti"],
-                     "codice_errore": None}
+                     "allegato": None, "codice_errore": None}
+
+
+ALLEGATO = {"nome": "piano-alimentare.pdf", "tipo": "application/pdf", "contenuto_base64": "JVBERi0xLjQK"}
+
+
+def test_allegato_copiato_con_la_risposta():
+    esito = AgenteFinto(corpo={**RIUSCITA, "allegato": ALLEGATO}).cliente().invia(CRONOLOGIA)
+    assert esito["ruolo"] == "assistente" and esito["allegato"] == ALLEGATO
+
+
+def test_allegato_assente_nullo_o_malformato_vale_null():
+    senza = {k: v for k, v in RIUSCITA.items()}  # agente precedente al 12/12: nessun campo allegato
+    malformati = [None, "piano.pdf", {"nome": "piano.pdf"},
+                  {"nome": "piano.pdf", "tipo": "application/pdf", "contenuto_base64": 42}]
+    for corpo in [senza] + [{**RIUSCITA, "allegato": a} for a in malformati]:
+        esito = AgenteFinto(corpo=corpo).cliente().invia(CRONOLOGIA)
+        assert esito["ruolo"] == "assistente" and esito["allegato"] is None, corpo.get("allegato")
 
 
 def test_corpo_inviato_e_timeout():
@@ -50,7 +67,7 @@ def test_errore_del_contratto_con_http_503():
     assert esito["ruolo"] == "errore"
     assert esito["codice_errore"] == "modello_non_raggiungibile"
     assert esito["contenuto"] == ERRORE_503["errore"]["messaggio"]
-    assert esito["fonti"] == [] and esito["strumenti"] == []
+    assert esito["fonti"] == [] and esito["strumenti"] == [] and esito["allegato"] is None
 
 
 def test_corpo_illeggibile():

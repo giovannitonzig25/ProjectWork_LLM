@@ -14,8 +14,8 @@ Comandi da `retrieval/` con il venv `retrieval/.venv` e `PYTHONUTF8=1`. Si resta
 
 ## 3. Client generativo e modello finto (D3, D13)
 
-- [ ] 3.1 Scrivere `rag/generativo.py` con `FunzioneGenerativa`, `RispostaGenerativa`, `GenerazioneNonRiuscita(motivo)` e `client_generativo(config)`. La funzione chiama `chat.completions.create` con `response_format` json_schema strict, `temperature=0`, `max_tokens` della fase e `reasoning_effort` solo se configurato; usa `max_retries=0` e il timeout di `RICERCA_LLM_TIMEOUT`.
-- [ ] 3.2 Test in `tests/test_generativo.py` con un client OpenAI finto iniettato:
+- [x] 3.1 Scrivere `rag/generativo.py` con `FunzioneGenerativa`, `RispostaGenerativa`, `GenerazioneNonRiuscita(motivo)` e `client_generativo(config)`. La funzione chiama `chat.completions.create` con `response_format` json_schema strict, `temperature=0`, `max_tokens` della fase e `reasoning_effort` solo se configurato; usa `max_retries=0` e il timeout di `RICERCA_LLM_TIMEOUT`.
+- [x] 3.2 Test in `tests/test_generativo.py` con un client OpenAI finto iniettato:
   - parametri inviati, compreso `reasoning_effort` assente quando è `None`;
   - JSON valido con `token_prompt` da `usage.prompt_tokens`;
   - contenuto vuoto, JSON malformato e forma diversa dallo schema → `json_non_valido`;
@@ -23,7 +23,7 @@ Comandi da `retrieval/` con il venv `retrieval/.venv` e `PYTHONUTF8=1`. Si resta
   - `APIConnectionError` e `APIError` → `errore`.
 
   Verifica: `pytest tests/test_generativo.py`.
-- [ ] 3.3 Aggiungere `GenerativoFinto` a `tests/finti.py`: risposte preparate per fase (dict o eccezione), con la registrazione di messaggi, schema e `max_tokens` ricevuti. Verifica: i test di 3.2 e quelli del gruppo 4 lo usano senza servizi. Commit `feat(retrieval): client del modello generativo con output strutturato`.
+- [x] 3.3 Aggiungere `GenerativoFinto` a `tests/finti.py`: risposte preparate per fase (dict o eccezione), con la registrazione di messaggi, schema e `max_tokens` ricevuti. Verifica: i test di 3.2 e quelli del gruppo 4 lo usano senza servizi. Commit `feat(retrieval): client del modello generativo con output strutturato`.
 
 ## 4. Fasi avanzate come funzioni pure (D4–D7)
 

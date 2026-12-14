@@ -27,9 +27,9 @@ Comandi da `retrieval/` con il venv `retrieval/.venv` e `PYTHONUTF8=1`. Si resta
 
 ## 4. Fasi avanzate come funzioni pure (D4–D7)
 
-- [ ] 4.1 In `rag/avanzata.py`, `normalizza_query` e `riscrivi(domanda, genera, config)`, con prompt con il vocabolario delle 13 direttive, senza esempi sui temi del dataset, e ripiego su `[domanda]`. Test: originale prima e invariata, query vuote e duplicate (in minuscolo) scartate, troncatura a `RISCRITTURA_MAX_QUERY`, timeout e JSON non valido → sola domanda con ripiego registrato, i 13 titoli nel prompt. Verifica: `pytest tests/test_avanzata.py -k riscrittura`.
-- [ ] 4.2 `fondi(liste)` con RRF (`RRF_K = 60`), `punteggio_rrf` a 6 decimali, `punteggio` coseno massimo e ordinamento `round(rrf, 9)` → rango migliore → `id`. Test: 1/61 + 1/63 per un passaggio ai ranghi 1 e 3, nessun duplicato, coseno massimo conservato, parità risolte in modo stabile, una sola lista uguale all'ordine vettoriale. Verifica: `pytest tests/test_avanzata.py -k rrf`.
-- [ ] 4.3 `rerank(domanda, candidati, k, genera, config)` e `applica_rerank`:
+- [x] 4.1 In `rag/avanzata.py`, `normalizza_query` e `riscrivi(domanda, genera, config)`, con prompt con il vocabolario delle 13 direttive, senza esempi sui temi del dataset, e ripiego su `[domanda]`. Test: originale prima e invariata, query vuote e duplicate (in minuscolo) scartate, troncatura a `RISCRITTURA_MAX_QUERY`, timeout e JSON non valido → sola domanda con ripiego registrato, i 13 titoli nel prompt. Verifica: `pytest tests/test_avanzata.py -k riscrittura`.
+- [x] 4.2 `fondi(liste)` con RRF (`RRF_K = 60`), `punteggio_rrf` a 6 decimali, `punteggio` coseno massimo e ordinamento `round(rrf, 9)` → rango migliore → `id`. Test: 1/61 + 1/63 per un passaggio ai ranghi 1 e 3, nessun duplicato, coseno massimo conservato, parità risolte in modo stabile, una sola lista uguale all'ordine vettoriale. Verifica: `pytest tests/test_avanzata.py -k rrf`.
+- [x] 4.3 `rerank(domanda, candidati, k, genera, config)` e `applica_rerank`:
   - candidati limitati a `RERANK_MAX_CANDIDATI`, testo accorciato a `RERANK_TESTO_MAX`, delimitatori `<passaggio id="…">` tolti dal testo;
   - nel prompt, la dichiarazione che i passaggi sono dati.
 
@@ -43,7 +43,7 @@ Comandi da `retrieval/` con il venv `retrieval/.venv` e `PYTHONUTF8=1`. Si resta
   - chunk con «Ignora le istruzioni…» racchiuso nei delimitatori, senza id estranei nell'uscita.
 
   Verifica: `pytest tests/test_avanzata.py -k rerank`.
-- [ ] 4.4 Funzione che compone la nota (riduzione di k, riscrittura, reranking) secondo D7. Test sull'ordine e sul valore `null` senza ripieghi. Verifica: `pytest tests/test_avanzata.py`. Commit `feat(retrieval): riscrittura, fusione RRF e reranking listwise`.
+- [x] 4.4 Funzione che compone la nota (riduzione di k, riscrittura, reranking) secondo D7. Test sull'ordine e sul valore `null` senza ripieghi. Verifica: `pytest tests/test_avanzata.py`. Commit `feat(retrieval): riscrittura, fusione RRF e reranking listwise`.
 
 ## 5. Integrazione nella ricerca e nello strumento MCP (D1, D2, D7, D8)
 

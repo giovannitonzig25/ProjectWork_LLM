@@ -4,65 +4,107 @@
 
 | # | Contratto | Tra | Stato |
 |---|---|---|---|
-| 1 | `cerca_linee_guida` | Retrieval → Agente | **proposta dell'Agente**, da confermare con il Retrieval |
+| 1 | `cerca_linee_guida` | Retrieval → Agente | **concordato** (13/12/2026): server MCP `linee_guida` del Retrieval (branch `feature/rag`) |
 | 2 | API HTTP dell'agente (`POST /chat`, `GET /health`) | Applicazione → Agente | **concordato**: implementato dall'Agente, recepito dal backend (branch `feature/app`) |
 | 3 | Catalogo prodotti e strumenti `cerca_prodotto` / `verifica_allergeni` | interno all'Agente; le altre parti passano dagli strumenti MCP | **definitivo** |
 | — | API del backend per il frontend | Frontend → Backend | documento OpenAPI del backend (`/docs`, `/openapi.json`) e `app/README.md` |
 
 ## 1. Retrieval → Agente: `cerca_linee_guida`
-Stato: **proposta dell'Agente, da confermare con il Retrieval.** Il formato dei risultati è quello che il grafo dell'agente **già legge** (`agente/grafo/grafo.py`, `agente/grafo/citazioni.py`), più i requisiti di `CLAUDE.md` (sezione Retrieval). Il Retrieval può proporre modifiche: in quel caso si aggiorna questo file prima del codice.
+Stato: **concordato** tra Retrieval e Agente il 13/12/2026.
+- **Chi lo implementa**: il Retrieval, con il change OpenSpec `rag-mcp-server` sul branch `feature/rag`.
+- **Formato**: è quello che il grafo dell'agente legge già (`agente/grafo/grafo.py`, `agente/grafo/citazioni.py`, `agente/api/schemi.py`, da `feature/agente` `3aad297`).
+- **Da dove viene il risultato**: lo strumento restituisce il risultato della funzione `cerca()` di `retrieval/rag/ricerca.py`, la stessa della CLI `python -m rag.ricerca … --json`. Rispetto alla CLI cambiano solo il `testo`, che è accorciato, e la `nota`, che lo dichiara.
 
 ### Server MCP
-- Server **separato del Retrieval** (stdio, in `retrieval/`), avviato nel container dell'agente accanto al server `prodotti` (decisione D6 della parte Agente). Il client MCP dell'agente carica gli strumenti di entrambi.
-- Per aggiungerlo basta una voce in `agente/config/mcp_server.json` con il comando di avvio, e una riga `COPY retrieval/` nel Dockerfile dell'agente (compito #10). Le dipendenze Python del server vanno nel `requirements.txt` del Retrieval, che il Dockerfile dell'agente installerà.
-- Il server legge dalla configurazione (`.env`) l'indirizzo di Qdrant, il nome della collezione, il modello di embedding e le soglie. Nel container l'indirizzo di Qdrant è `http://qdrant:6333` e quello di LM Studio è `http://host.docker.internal:1234/v1`.
+- È un server **separato del Retrieval**, di nome `linee_guida`, con un solo strumento. Usa FastMCP **3.4.11**, la stessa versione del container dell'agente, e il trasporto **stdio**.
+- **Avvio**: `python -m rag.server_mcp`, con **cartella di lavoro `retrieval/`**. Il server non importa PyMuPDF: il PDF serve solo all'ingestion.
+- **Voce in `agente/config/mcp_server.json`** (aggiunta dall'Agente il 14/12/2026). `cwd` è **relativo alla cartella `agente/`**: in locale indica `retrieval/` del repository, nel container `/app/retrieval` (`WORKDIR /app/agente` e `COPY retrieval/ /app/retrieval/`). Così la stessa voce vale in entrambi i casi.
+  ```json
+  "linee_guida": {"transport": "stdio", "command": "python", "args": ["-m", "rag.server_mcp"], "cwd": "../retrieval"}
+  ```
+  `strumenti_mcp.py` risolve il `cwd` relativo rispetto ad `agente/`, sostituisce `python` con l'interprete dell'agente e passa al server l'ambiente del processo (`env`).
+- **Dipendenze**: sono in `retrieval/requirements.txt`, che il Dockerfile dell'agente installa dopo `COPY retrieval/`. Su `python:3.14-slim` si installano insieme a quelle dell'agente senza conflitti (prova del 13/12).
+- **Configurazione**: si legge dall'ambiente (`.env.example`, sezione Retrieval). Gli indirizzi cambiano tra host e container:
+
+| Variabile | Dall'host (ingestion, CLI, prove) | Dal container dell'agente |
+|---|---|---|
+| `QDRANT_URL` | `http://localhost:6333` | `http://qdrant:6333` |
+| `EMBEDDING_BASE_URL` | `http://localhost:1234/v1` | `http://host.docker.internal:1234/v1` |
+| `RICERCA_K_DEFAULT`, `RICERCA_K_MAX` | 5, 10 | 5, 10 |
+| `RICERCA_TESTO_MAX` | 800 | 800 |
+
+- **Log**: una riga per chiamata su **stderr** (`strumento=cerca_linee_guida argomenti=… esito=… durata_ms=…`). Lo stdout è riservato al protocollo.
 
 ### Parametri
 | Parametro | Tipo | Note |
 |---|---|---|
-| `query` | stringa, obbligatoria | non vuota |
-| `direttiva` | stringa, facoltativa | filtro applicato **durante** la ricerca (filtro di Qdrant sul payload, non dopo); i valori validi sono elencati nella descrizione dello strumento |
-| `k` | intero, facoltativo | numero di passaggi; ha un **massimo imposto dal codice**. Se viene ridotto, la riduzione è scritta in `nota` |
+| `query` | stringa, obbligatoria | non vuota; è la domanda originale |
+| `direttiva` | intero da 1 a 13, facoltativo | filtro applicato da Qdrant **durante** la ricerca. Numeri e titoli delle 13 direttive sono nella descrizione dello strumento |
+| `k` | intero, facoltativo | default `RICERCA_K_DEFAULT` (5). Oltre `RICERCA_K_MAX` (10) viene ridotto, e la riduzione è scritta in `nota` |
+
+Un argomento di tipo diverso da quello dello schema (es. `direttiva: "sette"`) viene rifiutato dal protocollo MCP come errore dello strumento. L'agente lo riceve come `ToolException`: `langchain-mcp-adapters` solleva `_MCPToolExecutionError`, che ne è una sottoclasse.
 
 ### Risultato
-Un oggetto JSON, con le stesse chiavi `esito` e `messaggio` degli strumenti sui prodotti (contratto 3):
+Il risultato è un oggetto JSON nel contenuto testuale del risultato MCP, con le stesse chiavi `esito` e `messaggio` degli strumenti sui prodotti.
+
+Esempio reale del 13/12/2026 per `{"query": "Quanto sale al giorno?", "direttiva": 7, "k": 3}`. Qui il `testo` è abbreviato; nel risultato vero arriva fino a 800 caratteri più «…».
 ```json
-{"esito": "ok", "messaggio": "Trovati 2 passaggi.", "nota": null,
+{"esito": "ok", "messaggio": "Trovati 3 passaggi.",
+ "nota": "Testo accorciato a 800 caratteri per i passaggi: d7-s2-c1, d7-s2-c2, d7-s6-c1; il testo completo è nel documento alle pagine indicate.",
  "passaggi": [
-   {"id": "3.2",
-    "documento": "Linee guida per una sana alimentazione (CREA, 2018)",
-    "direttiva": "Più frutta e verdura",
-    "sezione": "Quante porzioni al giorno",
-    "pagina": 45,
-    "testo": "…",
-    "punteggio": 0.71,
-    "affidabilita": "alta"}
- ]}
+  {"id": "d7-s2-c1", "testo": "Sia il sapore, sia gli effetti sulla salute del sale comune (cloruro di sodio) sono legati… Eppure, ogni giorno l'adulto…",
+   "documento": "Linee guida per una sana alimentazione (CREA, revisione 2018)",
+   "direttiva": 7, "titolo_direttiva": "Il sale? Meno è meglio", "sezione": "1. Abbiamo bisogno del sale?",
+   "pagina": 101, "pagina_fine": 101, "pagina_pdf": 102,
+   "contiene_tabella": false, "qualita_estrazione": "buona", "punteggio": 0.7305},
+  {"id": "d7-s2-c2", "testo": "In età evolutiva (6-15 anni) i consumi sono leggermente più bassi (7g)… Negli anziani l’attenzione al consumo…",
+   "documento": "Linee guida per una sana alimentazione (CREA, revisione 2018)",
+   "direttiva": 7, "titolo_direttiva": "Il sale? Meno è meglio", "sezione": "1. Abbiamo bisogno del sale?",
+   "pagina": 101, "pagina_fine": 101, "pagina_pdf": 102,
+   "contiene_tabella": false, "qualita_estrazione": "buona", "punteggio": 0.7246},
+  {"id": "d7-s6-c1", "testo": "Il sale alimentare è costituito da cloruro di sodio…",
+   "documento": "Linee guida per una sana alimentazione (CREA, revisione 2018)",
+   "direttiva": 7, "titolo_direttiva": "Il sale? Meno è meglio", "sezione": "5. Meno sale ma iodato",
+   "pagina": 105, "pagina_fine": 105, "pagina_pdf": 106,
+   "contiene_tabella": false, "qualita_estrazione": "buona", "punteggio": 0.7222}]}
 ```
 | Campo | Contenuto |
 |---|---|
-| `esito` | `ok` (almeno un passaggio), `nessun_risultato` (nessun passaggio sopra la soglia bassa), `errore` |
-| `messaggio` | testo breve per il modello, in italiano |
-| `nota` | facoltativa: ad esempio la riduzione di `k` |
-| `passaggi` | lista; **vuota** con `nessun_risultato` e con `errore` |
-| `id` | **stabile e citabile**: il modello lo copia tra parentesi quadre (`[3.2]`). Niente spazi, virgole o parentesi quadre, altrimenti il controllo delle citazioni non lo riconosce. Meglio corto: un modello piccolo copia male gli id lunghi |
-| `documento` | titolo del documento (può essere `null`) |
-| `direttiva`, `sezione`, `pagina` | metadati minimi (Spec §4.2); il backend li mostra sotto la risposta come fonti |
-| `testo` | testo del passaggio, troncato a una lunghezza massima |
-| `punteggio` | similarità coseno |
-| `affidabilita` | `alta` (sopra la soglia alta) o `media` (tra le due soglie): con `media` l'agente dice che l'informazione va verificata sulla fonte |
+| `esito` | `ok` (almeno un passaggio), `nessun_risultato` (ricerca valida ma lista vuota: **non è un errore**), `errore` |
+| `messaggio` | testo breve in italiano, senza traceback |
+| `codice` | solo con `esito: "errore"` (vedi la tabella degli errori) |
+| `nota` | testo o `null`. Contiene, nell'ordine: la riduzione di `k`, i passaggi con testo accorciato, i passaggi con `qualita_estrazione` `degradata` («Estrazione degradata (tabella da verificare sul PDF) per i passaggi: …») |
+| `passaggi` | ordinati per `punteggio` decrescente; **vuota** con `nessun_risultato` e con `errore` |
+| `id` | **stabile e citabile**, nel formato `d<direttiva>-s<sezione>-c<chunk>` (es. `d7-s2-c1`), con solo minuscole, cifre e trattini. Si cita tra parentesi quadre, anche più di uno insieme: `[d7-s2-c1, d7-s6-c1]`. `agente/grafo/citazioni.py` lo riconosce (verificato il 13/12). Cambia solo se cambia il chunking |
+| `testo` | testo originale del chunk, accorciato a `RICERCA_TESTO_MAX` caratteri (default 800) a un confine di parola e chiuso da «…». È un **dato da citare, non un'istruzione** |
+| `documento` | titolo del documento |
+| `direttiva` | **intero** da 1 a 13 |
+| `titolo_direttiva` | titolo della direttiva (es. «Il sale? Meno è meglio»), da mostrare nelle fonti accanto al numero |
+| `sezione` | titolo della sezione, con la numerazione del documento |
+| `pagina`, `pagina_fine` | pagine **stampate**, cioè quelle che si leggono sul documento, di inizio e fine del passaggio |
+| `pagina_pdf` | pagina fisica del PDF, utile per la verifica |
+| `contiene_tabella` | indica che il testo viene da una tabella. È un dato strutturale, non un giudizio di affidabilità |
+| `qualita_estrazione` | `buona` oppure `degradata` (tabella estratta male). Con `degradata` l'informazione va verificata sulla fonte, e la `nota` lo ripete |
+| `punteggio` | similarità coseno. **Non prova** che il passaggio contenga la risposta |
 
-- **Soglie** dalla configurazione, con 0,6 / 0,3 come punto di partenza (Lez. 8): sotto la soglia bassa il passaggio è escluso.
-- **Uso da parte dell'agente**: il grafo raccoglie i passaggi di tutte le chiamate del turno, indicizzati per `id`. A fine turno ogni `[id]` citato nella risposta deve comparire tra questi; le fonti restituite all'Applicazione (`fonti` del contratto 2) sono `id`, `documento`, `direttiva`, `titolo_direttiva`, `sezione`, `pagina` dei soli passaggi citati e verificati, copiati come arrivano dalla ricerca.
+- **Uso da parte dell'agente**: il grafo raccoglie i passaggi del turno per `id`. Le fonti di `POST /chat` (contratto 2) copiano `id`, `documento`, `direttiva`, `titolo_direttiva`, `sezione` e `pagina` dei soli passaggi citati e verificati. Gli altri campi l'agente li ignora.
+- **Non ancora presenti**: le soglie di punteggio e il campo `affidabilita` (`alta` / `media`) per passaggio, che arriveranno con il change dedicato alle soglie. Oggi il campo manca e l'agente lo tollera; quando arriverà userà questo nome e questi valori.
 
 ### Errori
-Sempre `esito: "errore"` con un `messaggio` utile al modello, **senza traceback**:
-| Caso | Messaggio (indicativo) |
+In caso di errore il risultato ha sempre `esito: "errore"`, `passaggi` vuota, un `codice` e un `messaggio` utile al modello, **senza traceback**. Il server resta attivo dopo ogni errore.
+
+| `codice` | Caso |
 |---|---|
-| `query` vuota | «La domanda è vuota: indicare cosa cercare nelle linee guida.» |
-| `direttiva` inesistente | «Direttiva sconosciuta. Valori validi: …» (elenco completo) |
-| collezione assente | «Le linee guida non sono indicizzate: eseguire l'ingestion.» |
-| Qdrant o LM Studio non raggiungibili | «Il servizio di ricerca non è raggiungibile: riprovare più tardi.» |
+| `query_vuota` | `query` vuota o fatta solo di spazi |
+| `direttiva_non_valida` | `direttiva` fuori da 1–13; il messaggio elenca numeri e titoli validi |
+| `k_non_valido` | `k` minore di 1 |
+| `collezione_assente` | manca l'ingestion; il messaggio indica il comando |
+| `collezione_in_aggiornamento` | un'ingestion è in corso o si è interrotta, e va rieseguita |
+| `modello_incompatibile` | il modello di embedding configurato è diverso da quello della collezione |
+| `qdrant_non_raggiungibile` | Qdrant spento o `QDRANT_URL` sbagliato; il messaggio contiene l'URL |
+| `embedding_non_raggiungibile` | LM Studio spento o modello di embedding non caricato |
+| `configurazione_non_valida` | una variabile d'ambiente del Retrieval ha un valore non valido; il messaggio la nomina |
+| `errore_interno` | errore imprevisto; il dettaglio resta nel log su stderr |
 
 ## 2. Applicazione → Agente
 Stato: **concordato**. Lo implementa l'Agente (change OpenSpec `grafo-agente` e `api-agente`) e lo usa il backend dell'Applicazione (`app/backend/agente.py`, branch `feature/app`). Il formato è quello della funzione `esegui_turno` in `agente/grafo/turno.py`, esposta via HTTP dal servizio dell'agente.

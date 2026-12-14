@@ -100,6 +100,7 @@ def servizi_finti(monkeypatch):
     for nome, valore in AMBIENTE.items():
         monkeypatch.setenv(nome, valore)
     monkeypatch.delenv("RICERCA_TESTO_MAX", raising=False)
+    monkeypatch.delenv("RICERCA_MODALITA", raising=False)          # base, salvo i test che la impostano
     client = QdrantClient(":memory:")
     indicizza(carica(AMBIENTE), genera_chunk(_documento(), "sezione", 1200, 200, "imp"),
               embed=EmbedderFinto(), client=client)
@@ -183,3 +184,71 @@ def test_server_non_importa_pymupdf():
     codice = "import sys, rag.server_mcp; sys.exit('pymupdf' in sys.modules)"
     esito = subprocess.run([sys.executable, "-c", codice], cwd=CARTELLA_RETRIEVAL, capture_output=True, text=True)
     assert esito.returncode == 0, esito.stderr
+
+
+# --- modalità avanzate (change rag-advanced-retrieval, 5.4) ------------------------------------------------
+
+import importlib                                                               # noqa: E402
+
+from rag.generativo import GenerazioneNonRiuscita                             # noqa: E402
+from tests.finti import GenerativoFinto                                       # noqa: E402
+
+
+def _con_generativo(monkeypatch, finto: GenerativoFinto) -> GenerativoFinto:
+    monkeypatch.setattr(rag.ricerca, "client_generativo", lambda config: finto)
+    return finto
+
+
+def test_schema_uguale_in_base_ed_entrambe(monkeypatch):
+    def strumento(modalita: str) -> tuple:
+        monkeypatch.setenv("RICERCA_MODALITA", modalita)
+        importlib.reload(server_mcp)                     # descrizione e schema si costruiscono all'avvio
+        [s] = _elenco_strumenti()
+        return s.name, s.description, s.inputSchema
+    try:
+        base, entrambe = strumento("base"), strumento("entrambe")
+    finally:
+        monkeypatch.delenv("RICERCA_MODALITA")
+        importlib.reload(server_mcp)
+    assert base == entrambe
+    assert "ordinati dal più pertinente" in base[1] and "ordinati per punteggio" not in base[1]
+
+
+def test_modalita_non_valida_e_server_attivo(servizi_finti, monkeypatch):
+    async def main():
+        async with Client(server_mcp.mcp) as client:
+            monkeypatch.setenv("RICERCA_MODALITA", "ibrida")
+            prima = await client.call_tool("cerca_linee_guida", {"query": "sale"})
+            monkeypatch.setenv("RICERCA_MODALITA", "base")
+            dopo = await client.call_tool("cerca_linee_guida", {"query": "sale"})
+            return json.loads(prima.content[0].text), json.loads(dopo.content[0].text)
+    prima, dopo = asyncio.run(main())
+    assert (prima["esito"], prima["codice"]) == ("errore", "configurazione_non_valida")
+    assert "RICERCA_MODALITA" in prima["messaggio"] and "entrambe" in prima["messaggio"]
+    assert dopo["esito"] == "ok" and dopo["modalita"] == "base"              # stessa sessione, server attivo
+
+
+def test_riscrittura_in_timeout_e_ok(servizi_finti, monkeypatch):
+    monkeypatch.setenv("RICERCA_MODALITA", "riscrittura")
+    finto = _con_generativo(monkeypatch, GenerativoFinto({"riscrittura": GenerazioneNonRiuscita("timeout")}))
+    r = _chiama({"query": "Quanto sale al giorno?", "k": 2})
+    assert r["esito"] == "ok" and "codice" not in r and len(r["passaggi"]) == 2
+    assert (r["modalita"], r["query_usate"]) == ("riscrittura", ["Quanto sale al giorno?"])
+    assert r["nota"].startswith("Riscrittura non riuscita (timeout): usata solo la domanda originale.")
+    assert finto.fasi() == ["riscrittura"]
+
+
+def test_nota_con_ripiego_del_reranking_e_passaggi_accorciati(servizi_finti, monkeypatch):
+    monkeypatch.setenv("RICERCA_MODALITA", "reranking")
+    _con_generativo(monkeypatch, GenerativoFinto({"reranking": {"altro": []}}))
+    r = _chiama({"query": "Quanto sale al giorno?", "k": 2})
+    assert r["esito"] == "ok" and len(r["passaggi"]) == 2
+    assert r["nota"].startswith("Reranking non riuscito (json_non_valido): mantenuto l'ordine della ricerca. "
+                                "Testo accorciato a 800 caratteri per i passaggi: ")
+    assert all(len(p["testo"]) <= 801 for p in r["passaggi"])
+
+
+def test_esegui_inoltra_il_modello_finto(servizi_finti):
+    finto = GenerativoFinto({"reranking": {"pertinenti": ["d7-s2-c1"]}})
+    r = esegui("Quanto sale al giorno?", ambiente={**AMBIENTE, "RICERCA_MODALITA": "reranking"}, genera=finto)
+    assert [p["id"] for p in r["passaggi"]] == ["d7-s2-c1"] and finto.fasi() == ["reranking"]

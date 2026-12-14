@@ -1,9 +1,10 @@
-"""Oggetti finti per i test: righe di PDF costruite a mano, embedder deterministico."""
+"""Oggetti finti per i test: righe di PDF costruite a mano, embedder deterministico, modello generativo."""
 
 import hashlib
 import math
 
 from rag.estrazione import Riga
+from rag.generativo import RispostaGenerativa, valida_forma
 from rag.struttura import TITOLI_DIRETTIVE
 
 
@@ -57,3 +58,32 @@ class EmbedderFinto:
             raise self.guasto
         self.chiamate.append(list(testi))
         return [self.vettore(t) for t in testi]
+
+
+class GenerativoFinto:
+    """Modello generativo senza servizi, con la firma di FunzioneGenerativa.
+
+    `risposte` associa a ogni fase (il nome dello schema: "riscrittura" o "reranking") i dati da restituire
+    oppure un'eccezione da sollevare (es. GenerazioneNonRiuscita("timeout")). I dati passano dalla stessa
+    validazione della funzione reale. Registra messaggi, schema e max_tokens di ogni chiamata."""
+
+    def __init__(self, risposte: dict | None = None, token_prompt: int | None = 100):
+        self.risposte = risposte or {}
+        self.token_prompt = token_prompt
+        self.chiamate: list[dict] = []
+
+    def __call__(self, messaggi: list[dict], schema: dict, nome: str, max_tokens: int) -> RispostaGenerativa:
+        self.chiamate.append({"fase": nome, "messaggi": messaggi, "schema": schema, "max_tokens": max_tokens})
+        risposta = self.risposte[nome]  # una fase non preparata è un errore del test
+        if isinstance(risposta, Exception):
+            raise risposta
+        valida_forma(risposta, schema)
+        return RispostaGenerativa(risposta, self.token_prompt)
+
+    def fasi(self) -> list[str]:
+        return [c["fase"] for c in self.chiamate]
+
+    def prompt(self, fase: str) -> str:
+        """Tutto il testo inviato nell'ultima chiamata della fase."""
+        chiamata = [c for c in self.chiamate if c["fase"] == fase][-1]
+        return "\n".join(m["content"] for m in chiamata["messaggi"])

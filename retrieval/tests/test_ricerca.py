@@ -221,3 +221,273 @@ def test_upsert_interrotto_collezione_non_utilizzabile(config, indicizzato, monk
     indicizza(config, nuovi, embed=EmbedderFinto(), client=indicizzato)  # riesecuzione completa
     assert cerca("sale", config=config, embed=EmbedderFinto(), client=indicizzato)["esito"] == "ok"
     assert indicizzato.count("prova", exact=True).count == len(nuovi)
+
+
+# --- modalità avanzate (change rag-advanced-retrieval, D1, D2, D7, D8) -------------------------------------
+
+from rag.avanzata import MESSAGGIO_ASTENSIONE                                     # noqa: E402
+from rag.generativo import GenerazioneNonRiuscita                                 # noqa: E402
+from rag.ricerca import cerca_con_traccia                                        # noqa: E402
+from tests.finti import GenerativoFinto                                          # noqa: E402
+
+DOMANDA = "Quanto sale al giorno?"
+CAMPI_ERRORE = {"esito", "codice", "messaggio", "passaggi", "nota"}
+
+
+def conf(modalita: str, **altro) -> object:
+    return carica({"QDRANT_COLLEZIONE": "prova", "EMBEDDING_MODELLO": "modello-finto",
+                   "RICERCA_MODALITA": modalita, **altro})
+
+
+def spia_query_points(client, monkeypatch) -> list[dict]:
+    """Registra gli argomenti di ogni query_points, lasciando la ricerca reale (Qdrant in memoria)."""
+    chiamate, originale = [], client.query_points
+
+    def registra(*argomenti, **opzioni):
+        chiamate.append(opzioni)
+        return originale(*argomenti, **opzioni)
+    monkeypatch.setattr(client, "query_points", registra)
+    return chiamate
+
+
+def _ids(risultato: dict) -> list[str]:
+    return [p["id"] for p in risultato["passaggi"]]
+
+
+def test_base_senza_modello_generativo_e_identica_alla_ricerca_vettoriale(indicizzato):
+    config, finto, genera = conf("base"), EmbedderFinto(), GenerativoFinto()
+    r = cerca(DOMANDA, k=4, config=config, embed=finto, client=indicizzato, genera=genera)
+    vettore = EmbedderFinto().vettore(config.prefisso_domanda + DOMANDA)
+    attesi = indicizzato.query_points("prova", query=vettore, limit=4, with_payload=True).points
+    assert [(p["id"], p["punteggio"]) for p in r["passaggi"]] == [(p.payload["id"], round(p.score, 4)) for p in attesi]
+    assert genera.chiamate == [] and finto.chiamate == [[config.prefisso_domanda + DOMANDA]]
+    assert (r["modalita"], r["query_usate"]) == ("base", [DOMANDA])
+    assert all("punteggio_rrf" not in p for p in r["passaggi"])
+
+
+def test_modalita_assente_vale_base(config, indicizzato):
+    r = cerca(DOMANDA, config=config, embed=EmbedderFinto(), client=indicizzato)
+    assert (r["modalita"], r["query_usate"]) == ("base", [DOMANDA])
+
+
+@pytest.mark.parametrize("modalita", ["riscrittura", "reranking", "entrambe"])
+def test_errori_prima_del_modello_e_con_la_forma_di_prima(indicizzato, modalita):
+    genera, finto = GenerativoFinto(), EmbedderFinto()
+    vuota = cerca("   ", config=conf(modalita), embed=finto, client=indicizzato, genera=genera)
+    assert (vuota["esito"], vuota["codice"]) == ("errore", "query_vuota") and set(vuota) == CAMPI_ERRORE
+    assert_k = cerca("sale", k=0, config=conf(modalita), embed=finto, client=indicizzato, genera=genera)
+    assert assert_k["codice"] == "k_non_valido" and set(assert_k) == CAMPI_ERRORE
+    assente = cerca("sale", config=conf(modalita), embed=finto, client=QdrantClient(":memory:"), genera=genera)
+    assert assente["codice"] == "collezione_assente" and set(assente) == CAMPI_ERRORE
+    spento = cerca("sale", config=conf(modalita, QDRANT_URL="http://127.0.0.1:9"), embed=finto, genera=genera)
+    assert spento["codice"] == "qdrant_non_raggiungibile" and set(spento) == CAMPI_ERRORE
+    altro = cerca("sale", config=conf(modalita, EMBEDDING_MODELLO="altro"), embed=finto, client=indicizzato,
+                  genera=genera)
+    assert altro["codice"] == "modello_incompatibile" and set(altro) == CAMPI_ERRORE
+    assert genera.chiamate == [] and finto.chiamate == []
+
+
+def test_embedding_guasto_resta_un_errore_anche_dopo_la_riscrittura(indicizzato):
+    genera = GenerativoFinto({"riscrittura": {"query": ["sale quotidiano"]}})
+    guasto = EmbedderFinto(guasto=EmbeddingNonDisponibile("Il servizio di embedding non risponde (http://x)"))
+    r = cerca(DOMANDA, config=conf("riscrittura"), embed=guasto, client=indicizzato, genera=genera)
+    assert r["codice"] == "embedding_non_raggiungibile" and set(r) == CAMPI_ERRORE
+
+
+def test_domanda_composta_scomposta(indicizzato):
+    genera = GenerativoFinto({"riscrittura": {"query": ["sale nei formaggi", "zuccheri nei dolci"]}})
+    r = cerca("Sale nei formaggi e zuccheri nei dolci?", config=conf("riscrittura"), embed=EmbedderFinto(),
+              client=indicizzato, genera=genera)
+    assert r["esito"] == "ok" and r["modalita"] == "riscrittura"
+    assert r["query_usate"] == ["Sale nei formaggi e zuccheri nei dolci?", "sale nei formaggi", "zuccheri nei dolci"]
+    assert genera.fasi() == ["riscrittura"]
+
+
+def test_query_in_eccesso_o_ripetute(indicizzato):
+    genera = GenerativoFinto({"riscrittura": {"query": ["", "QUANTO  sale al giorno?", "sale massimo", "grammi",
+                                                        "etichette"]}})
+    r = cerca(DOMANDA, config=conf("riscrittura"), embed=EmbedderFinto(), client=indicizzato, genera=genera)
+    assert r["query_usate"] == [DOMANDA, "sale massimo", "grammi"]
+
+
+def test_filtro_direttiva_e_candidati_su_ogni_query(indicizzato, monkeypatch):
+    chiamate = spia_query_points(indicizzato, monkeypatch)
+    genera = GenerativoFinto({"riscrittura": {"query": ["zuccheri nei dolci", "sale nei formaggi"]}})
+    r = cerca(DOMANDA, direttiva=7, k=3, config=conf("riscrittura"), embed=EmbedderFinto(), client=indicizzato,
+              genera=genera)
+    assert len(chiamate) == 3 and all(c["limit"] == 15 for c in chiamate)        # max(RICERCA_CANDIDATI, k)
+    for c in chiamate:
+        [condizione] = c["query_filter"].must
+        assert (condizione.key, condizione.match.value) == ("direttiva", 7)
+    assert len(r["passaggi"]) == 3 and {p["direttiva"] for p in r["passaggi"]} == {7}
+
+
+def test_candidati_almeno_k(indicizzato, monkeypatch):
+    chiamate = spia_query_points(indicizzato, monkeypatch)
+    genera = GenerativoFinto({"reranking": {"pertinenti": ["d7-s1-c1"]}})
+    cerca(DOMANDA, k=8, config=conf("reranking", RICERCA_CANDIDATI="4"), embed=EmbedderFinto(),
+          client=indicizzato, genera=genera)
+    assert [c["limit"] for c in chiamate] == [8]
+
+
+def test_base_usa_limit_k(indicizzato, monkeypatch):
+    chiamate = spia_query_points(indicizzato, monkeypatch)
+    cerca(DOMANDA, k=3, config=conf("base"), embed=EmbedderFinto(), client=indicizzato)
+    assert [c["limit"] for c in chiamate] == [3]
+
+
+def test_stesso_prefisso_e_un_solo_lotto_per_tutte_le_query(indicizzato):
+    finto = EmbedderFinto()
+    genera = GenerativoFinto({"riscrittura": {"query": ["sale massimo", "fonti di sale"]}})
+    config = conf("riscrittura")
+    cerca(DOMANDA, config=config, embed=finto, client=indicizzato, genera=genera)
+    assert finto.chiamate == [[config.prefisso_domanda + q for q in (DOMANDA, "sale massimo", "fonti di sale")]]
+
+
+@pytest.mark.parametrize("modalita,con_rrf", [("base", False), ("riscrittura", True), ("reranking", False),
+                                              ("entrambe", True)])
+def test_punteggio_rrf_solo_con_la_fusione(indicizzato, modalita, con_rrf):
+    genera = GenerativoFinto({"riscrittura": {"query": ["sale massimo"]},
+                              "reranking": {"pertinenti": ["d7-s2-c1", "d7-s1-c1"]}})
+    r = cerca(DOMANDA, config=conf(modalita), embed=EmbedderFinto(), client=indicizzato, genera=genera)
+    assert r["esito"] == "ok" and r["modalita"] == modalita
+    assert all(("punteggio_rrf" in p) is con_rrf for p in r["passaggi"])
+    assert all(set(p) - {"punteggio_rrf"} == CAMPI for p in r["passaggi"])
+
+
+def test_riscrittura_ordina_per_punteggio_rrf(indicizzato):
+    genera = GenerativoFinto({"riscrittura": {"query": ["sale massimo", "zuccheri nei dolci"]}})
+    r = cerca(DOMANDA, k=10, config=conf("riscrittura"), embed=EmbedderFinto(), client=indicizzato, genera=genera)
+    rrf = [p["punteggio_rrf"] for p in r["passaggi"]]
+    assert len(rrf) == 10 and rrf == sorted(rrf, reverse=True)
+
+
+def test_ordine_del_reranker(indicizzato):
+    genera = GenerativoFinto({"reranking": {"pertinenti": ["d7-s3-c1", "d7-s8-c1", "d7-s1-c1"]}})
+    r = cerca(DOMANDA, k=5, config=conf("reranking"), embed=EmbedderFinto(), client=indicizzato, genera=genera)
+    assert r["esito"] == "ok" and _ids(r) == ["d7-s3-c1", "d7-s8-c1", "d7-s1-c1"] and r["nota"] is None
+
+
+def test_lista_vuota_del_reranker_e_un_astensione(indicizzato):
+    genera = GenerativoFinto({"reranking": {"pertinenti": []}})
+    r = cerca("Come si cucina il risotto?", config=conf("reranking"), embed=EmbedderFinto(), client=indicizzato,
+              genera=genera)
+    assert (r["esito"], r["passaggi"], r["messaggio"]) == ("nessun_risultato", [], MESSAGGIO_ASTENSIONE)
+    assert "codice" not in r and r["modalita"] == "reranking"
+
+
+def test_nessun_candidato_niente_reranking(indicizzato):
+    genera = GenerativoFinto()
+    r = cerca("sale", direttiva=12, config=conf("reranking"), embed=EmbedderFinto(), client=indicizzato,
+              genera=genera)
+    assert r["esito"] == "nessun_risultato" and "direttiva 12" in r["messaggio"] and genera.chiamate == []
+
+
+def test_modello_non_raggiungibile_in_entrambe(indicizzato):
+    vettoriale = cerca(DOMANDA, config=conf("base"), embed=EmbedderFinto(), client=indicizzato)
+    guasto = GenerazioneNonRiuscita("errore", "modello non raggiungibile")
+    genera = GenerativoFinto({"riscrittura": guasto, "reranking": guasto})
+    r, traccia = cerca_con_traccia(DOMANDA, config=conf("entrambe"), embed=EmbedderFinto(), client=indicizzato,
+                                   genera=genera)
+    assert r["esito"] == "ok" and "codice" not in r and r["query_usate"] == [DOMANDA]
+    assert _ids(r) == _ids(vettoriale)                                           # ordine della ricerca vettoriale
+    assert r["nota"] == ("Riscrittura non riuscita (errore): usata solo la domanda originale. "
+                         "Reranking non riuscito (errore): mantenuto l'ordine della ricerca.")
+    assert traccia["ripieghi"] == ["riscrittura", "reranking"]
+
+
+@pytest.mark.parametrize("risposta,motivo", [({"altro": 1}, "json_non_valido"),
+                                             ({"pertinenti": ["d99-s1-c1"]}, "id_sconosciuti"),
+                                             (GenerazioneNonRiuscita("timeout"), "timeout")])
+def test_ripiego_del_reranker_sull_ordine_vettoriale(indicizzato, risposta, motivo):
+    candidati = cerca(DOMANDA, k=10, config=conf("base"), embed=EmbedderFinto(), client=indicizzato)
+    genera = GenerativoFinto({"reranking": risposta})
+    r = cerca(DOMANDA, k=5, config=conf("reranking"), embed=EmbedderFinto(), client=indicizzato, genera=genera)
+    assert r["esito"] == "ok" and _ids(r) == _ids(candidati)[:5]
+    assert r["nota"] == f"Reranking non riuscito ({motivo}): mantenuto l'ordine della ricerca."
+
+
+def test_nota_con_k_ridotto_e_ripiego(indicizzato):
+    genera = GenerativoFinto({"riscrittura": GenerazioneNonRiuscita("timeout")})
+    r = cerca(DOMANDA, k=50, config=conf("riscrittura"), embed=EmbedderFinto(), client=indicizzato, genera=genera)
+    assert r["nota"] == ("k ridotto da 50 a 10, il massimo consentito. "
+                         "Riscrittura non riuscita (timeout): usata solo la domanda originale.")
+
+
+def test_traccia_completa(indicizzato):
+    genera = GenerativoFinto({"riscrittura": {"query": ["Sale massimo", "sale massimo"]},
+                              "reranking": {"pertinenti": ["d7-s2-c1"]}})
+    r, traccia = cerca_con_traccia(DOMANDA, config=conf("entrambe"), embed=EmbedderFinto(), client=indicizzato,
+                                   genera=genera)
+    assert traccia["modalita"] == "entrambe"
+    assert traccia["query_generate"] == ["Sale massimo", "sale massimo"]                     # grezze
+    assert traccia["query_usate"] == [DOMANDA, "Sale massimo"] == r["query_usate"]
+    assert traccia["candidati"] >= 5 and traccia["id_finali"] == ["d7-s2-c1"] == _ids(r)
+    assert [(c["fase"], c["esito"]) for c in traccia["chiamate"]] == [("riscrittura", "ok"), ("reranking", "ok")]
+    assert all(c["token_prompt"] == 100 and isinstance(c["durata_ms"], int) for c in traccia["chiamate"])
+    assert traccia["ripieghi"] == [] and isinstance(traccia["durata_ms"], int)
+
+
+def test_generativo_creato_solo_se_serve(indicizzato, monkeypatch):
+    import rag.ricerca
+    creati = []
+    monkeypatch.setattr(rag.ricerca, "client_generativo",
+                        lambda config: creati.append(config) or GenerativoFinto({"riscrittura": {"query": []}}))
+    cerca(DOMANDA, config=conf("base"), embed=EmbedderFinto(), client=indicizzato)
+    assert creati == []
+    cerca(DOMANDA, config=conf("riscrittura"), embed=EmbedderFinto(), client=indicizzato)
+    assert len(creati) == 1
+
+
+# --- log e CLI (5.3) --------------------------------------------------------------------------------------
+
+def _righe_ricerca(caplog) -> list[str]:
+    return [r.getMessage() for r in caplog.records if r.name == "rag.ricerca"]
+
+
+def test_log_una_riga_con_la_traccia(indicizzato, caplog, capsys):
+    caplog.set_level("INFO", logger="rag.ricerca")
+    genera = GenerativoFinto({"riscrittura": {"query": ["sale massimo"]},
+                              "reranking": {"pertinenti": ["d7-s2-c1", "d7-s1-c1"]}})
+    cerca(DOMANDA, config=conf("entrambe"), embed=EmbedderFinto(), client=indicizzato, genera=genera)
+    [riga] = _righe_ricerca(caplog)
+    assert riga.startswith('strumento=cerca_linee_guida argomenti={"query": "Quanto sale al giorno?", '
+                           '"direttiva": null, "k": null, "contiene_tabella": null} esito=ok codice=- passaggi=2 '
+                           'durata_ms=')
+    assert ' modalita=entrambe query_generate=["sale massimo"] ' in riga
+    assert ' query_usate=["Quanto sale al giorno?","sale massimo"] candidati=' in riga
+    assert ' id=["d7-s2-c1","d7-s1-c1"] ' in riga and riga.endswith(" ripieghi=[]")
+    chiamate = json.loads(re.search(r" chiamate=(\[.*\]) ripieghi=", riga).group(1))
+    assert [(c["fase"], c["esito"], c["token_prompt"]) for c in chiamate] == [("riscrittura", "ok", 100),
+                                                                              ("reranking", "ok", 100)]
+    assert all("durata_ms" in c for c in chiamate)
+    assert capsys.readouterr().out == ""                                          # niente log su stdout
+
+
+def test_log_con_ripieghi_ed_errori(indicizzato, caplog):
+    caplog.set_level("INFO", logger="rag.ricerca")
+    genera = GenerativoFinto({"reranking": GenerazioneNonRiuscita("timeout")})
+    cerca(DOMANDA, config=conf("reranking"), embed=EmbedderFinto(), client=indicizzato, genera=genera)
+    cerca("  ", config=conf("reranking"), embed=EmbedderFinto(), client=indicizzato, genera=genera)
+    ripiego, errore = _righe_ricerca(caplog)
+    assert ' modalita=reranking ' in ripiego and ripiego.endswith(' ripieghi=["reranking"]')
+    assert '"motivo":"timeout"' in ripiego
+    assert "esito=errore codice=query_vuota passaggi=0" in errore and errore.endswith(" chiamate=[] ripieghi=[]")
+
+
+def test_log_base_con_lo_stesso_prefisso(config, indicizzato, caplog):
+    caplog.set_level("INFO", logger="rag.ricerca")
+    cerca(DOMANDA, k=2, config=config, embed=EmbedderFinto(), client=indicizzato)
+    [riga] = _righe_ricerca(caplog)
+    assert re.match(r'strumento=cerca_linee_guida argomenti=\{.*\} esito=ok codice=- passaggi=2 durata_ms=\d+ '
+                    r'modalita=base query_generate=\[\] query_usate=\["Quanto sale al giorno\?"\] candidati=2 '
+                    r'id=\[.*\] chiamate=\[\] ripieghi=\[\]$', riga)
+
+
+def test_cli_json_in_riscrittura(indicizzato, capsys):
+    genera = GenerativoFinto({"riscrittura": {"query": ["sale massimo"]}})
+    assert main([DOMANDA, "--json"], config=conf("riscrittura"), embed=EmbedderFinto(), client=indicizzato,
+                genera=genera) == 0
+    r = json.loads(capsys.readouterr().out)                                      # stdout: solo il JSON
+    assert r["modalita"] == "riscrittura" and r["query_usate"][0] == DOMANDA
+    assert all("punteggio_rrf" in p for p in r["passaggi"])

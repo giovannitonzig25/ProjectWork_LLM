@@ -533,3 +533,103 @@ Alberto ha integrato il server nell'agente (`feature/agente-retrieval`, poi `fea
 - Lo scarto è di 0,03, in linea con il margine di 0,023 del §8.3: una soglia fissa non separa i due casi.
 - Oggi l'agente si astiene comunque: dice che le linee guida non parlano della carne coltivata e cita un passaggio come «correlato». Quando arriverà `affidabilita`, il prompt dell'agente dice già di segnalare i passaggi di affidabilità `media` come da verificare.
 - **Il digiuno non è una domanda senza risposta**: le linee guida ne parlano (direttiva 11, «6. È consigliabile il digiuno prolungato per dimagrire?»). Il caso di prova «senza evidenze» dell'agente ora usa la carne coltivata. Il dataset `domande.json` non usa il digiuno, quindi non cambia.
+
+## 10. Change `rag-advanced-retrieval`: riscrittura, fusione RRF e reranking (14/12/2026)
+
+Contesto: esercizio 3 della Lez. 8 (p. 25), confrontare riscrittura e scomposizione della domanda e reranking sulle stesse domande. Proposta, design e spec sono in `openspec/changes/rag-advanced-retrieval/`.
+
+### 10.1 Decisioni
+- **Quattro modalità** scelte dalla configurazione del server con `RICERCA_MODALITA`, non dallo strumento (Lez. 8 p. 19):
+  - `base`: ricerca vettoriale, il comportamento dei §7–9;
+  - `riscrittura`: il modello generativo propone fino a 2 query in più; la domanda originale resta la prima. Una ricerca per query (15 candidati ciascuna) e fusione con **RRF** (Σ 1/(60 + rango));
+  - `reranking`: il modello riordina fino a 10 candidati (testo accorciato a 800 caratteri) e restituisce solo gli id pertinenti. **Una lista vuota è un'astensione** (`nessun_risultato`);
+  - `entrambe`: riscrittura, fusione, poi reranking.
+- **Modello generativo**: `google/gemma-4-e4b` su LM Studio, lo stesso dell'agente. Output vincolato da schema JSON (`strict`), temperatura 0, `reasoning_effort=none`, nessun nuovo tentativo, `max_tokens` fisso per fase (200 per la riscrittura, 300 per il reranking).
+- **Il modello non è mai un punto di rottura**: timeout, errore o JSON non valido portano a un **ripiego** dichiarato nella `nota` (sola domanda originale, oppure ordine della ricerca). Verso l'agente l'esito resta `ok`.
+- **Contratto 1**: solo campi aggiunti (`modalita`, `query_usate`, `punteggio_rrf`); firma e schema dello strumento identici in tutte le modalità (verificato con `tools/list`, §10.2).
+- **Default: `base`**. La scelta della modalità per il sistema integrato si fa con l'Agente (§10.6).
+
+### 10.2 Prova reale sul server MCP (7.2)
+Server avviato con `python -m rag.server_mcp` (stdio) e interrogato con `fastmcp.Client`; domanda del girovita, k = 5.
+
+| Caso | Esito |
+|---|---|
+| `riscrittura` | `ok`; query aggiunte «giro vita uomini», «misura girovita rischio»; 40 candidati; fonte attesa non tra i primi 5 |
+| `entrambe` | `ok`; il reranker tiene 2 passaggi, **`d1-s6-c2` (dir. 1, p. 26, la fonte attesa) al 1° posto**; riscrittura 10 s, reranking 21 s |
+| schema in `base`, `riscrittura`, `entrambe` | identico |
+| stdout (JSON-RPC grezzo, `entrambe`) | solo messaggi JSON-RPC; una riga di log per ricerca su stderr |
+| `RICERCA_LLM_BASE_URL=http://localhost:1/v1` | `ok` senza `codice`; nota con i due ripieghi (motivo `errore`, circa 4 s ciascuno); stessi id di `base` |
+| `RICERCA_LLM_MODELLO=modello-inesistente` | **nessun errore**: LM Studio risponde con un modello caricato (`model: google/gemma-4-e4b` nella risposta), quindi nessun ripiego (limite, §10.5) |
+
+### 10.3 Confronto delle quattro modalità (7.3)
+**Condizioni**: collezione del §8.4 (811 punti, impronta `67ba30d93ae94f39`, `titoli`), k = 5, nessun filtro, nessuna soglia. Domande: le 10 di `domande.json` (invariato) più le 3 composte di `valutazione/domande_composte.json`, ciascuna con due fonti in direttive diverse fissate sul PDF **prima** di qualsiasi ricerca. LM Studio su CPU con l'embedding e `gemma-4-e4b`.
+
+**Non regressione** (7.1): `--modalita base --domande valutazione/domande.json` è equivalente alla baseline `2026-12-13_1608_…_arr-titoli_k5.jsonl` (stessi id nelle stesse posizioni).
+
+**Come riprodurre** (da `retrieval/`):
+```bash
+python -m rag.valutazione --k 5 --modalita tutte
+# quattro JSONL ..._mod-<modalita>_k5.jsonl e valutazione/risultati/confronto_modalita_<data>.md
+python -m rag.confronto A.jsonl B.jsonl C.jsonl ...   # stesso confronto su file già scritti
+```
+Risultati: `valutazione/risultati/2026-12-14_1436_…_mod-*_k5.jsonl` e `confronto_modalita_2026-12-14_1436.md`.
+
+| Metrica | base | riscrittura | reranking | entrambe |
+|---|---|---|---|---|
+| Hit@5 (8 domande semplici) | 75,0% | 75,0% | 75,0% | **100%** |
+| MRR@5 | 0,594 | 0,656 | 0,750 | **0,917** |
+| Copertura composte (fonti) | 1 su 6 | 1 su 6 | 2 su 6 | 2 su 6 |
+| Liste vuote corrette (2 senza risposta) | 0 | 0 | 0 | 0 |
+| Liste vuote errate | 0 | 0 | 0 | 0 |
+| Chiamate al modello | 0 | 13 | 13 | 26 |
+| Latenza media per ricerca | 2,3 s | 20,3 s | 34,3 s | 44,1 s |
+| Latenza massima | 2,5 s | 38,1 s | 75,6 s | 91,2 s |
+| Ripieghi | 0 | riscrittura 4 | reranking 1 | riscrittura 4, reranking 1 |
+| Passaggi restituiti (media) | 5 | 5 | 2,8 | 2,6 |
+
+| Domanda | base | riscrittura | reranking | entrambe |
+|---|---|---|---|---|
+| sale_massimo | 2 | 1 | 1 | 1 |
+| acqua_giornaliera | 1 | 1 | 1 | 1 |
+| porzioni_frutta_verdura | 1 | 1 | 1 | 1 |
+| alcol_donna | assente | **4** | assente | **3** |
+| girovita_uomo | assente | assente | assente | **1** |
+| zuccheri_oms | 4 | assente | **1** | **1** |
+| caffe_gravidanza | 1 | 1 | 1 | 1 |
+| legumi_bambini | 1 | 1 | 1 | 1 |
+| composta_legumi_pesce | 0 su 2 | 0 su 2 | 0 su 2 | 0 su 2 |
+| composta_gravidanza_alcol_zuccheri | 0 su 2 | 0 su 2 | 1 su 2 | 1 su 2 |
+| composta_avanzi_frutta | 1 su 2 | 1 su 2 | 1 su 2 | 1 su 2 |
+
+Rispetto a `base`: **riscrittura** migliora sale e alcol, peggiora zuccheri; **reranking** migliora sale, zuccheri e la composta sulla gravidanza, nessuna peggiorata; **entrambe** migliora sale, alcol, girovita, zuccheri e la composta sulla gravidanza, **nessuna peggiorata**.
+
+### 10.4 Casi commentati
+- **Girovita** (errore di vocabolario, §8.4): la riscrittura aggiunge «giro vita uomini» e «misura girovita rischio», ma le query restano nel vocabolario della domanda e la fusione porta in alto `d1-s8-c1` (obesità a mela, p. 27–28), non la fonte. Nei candidati fusi però c'è `d1-s6-c2` «Circonferenza vita» (p. 26), e il reranker la mette al **1° posto**, tenendo solo 2 passaggi. Il reranking da solo non basta: senza le query aggiuntive la fonte non è tra i 15 candidati e il reranker tiene il solo `d1-s9-c2`. **Serve la combinazione.** Stesso risultato nella prova del §10.2: con temperatura 0, su questa domanda l'esito si è ripetuto.
+- **Alcol** (errore di vocabolario): la query «bevande alcoliche quantità donne» porta tutti i primi 5 nella direttiva 8 e la fonte (`d8-s2-c2`, p. 111) al 4° posto; in `entrambe` è 3ª su 3. Il solo reranking non la trova, perché non è tra i candidati della domanda originale.
+- **Zuccheri (OMS)**: con la riscrittura la fonte `d6-s2-c4` esce dai primi 5. Le query aggiunte, più generiche, premiano i chunk introduttivi della direttiva 6 (`d6-s1-*`) che compaiono in più liste e salgono con l'RRF. Il reranker la riporta al 1° posto: legge il testo e riconosce il passaggio sul limite dell'OMS.
+- **Composte**: la scomposizione aiuta poco.
+  - *Legumi e pesce*: 0 su 2 in tutte le modalità. Le query «sostituire carne legumi» e «consumo pesce frequenza» sono sensate, ma i risultati finiscono su direttive vicine (9, 10, 13).
+  - *Gravidanza, alcol e zuccheri*: la riscrittura va in ripiego (§10.5) e la domanda resta intera. Il reranker tiene **un solo passaggio** (`d6-s1-c1`, zuccheri, p. 91) e perde la parte sull'alcol.
+  - *Avanzi e frutta*: la parte sugli avanzi è sempre coperta (dir. 12); quella sulla frutta di stagione (dir. 2, p. 39) mai.
+- **Domande senza risposta**: **il reranker non si è mai astenuto.** Sul prezzo dell'olio tiene 2 passaggi «correlati» (`d9-s4-c7`, `d10-s28-c12`); sul tiramisù va in ripiego e restituisce l'ordine della ricerca. Il segnale di astensione atteso dalla proposta non si è visto su queste 2 domande.
+
+### 10.5 Limiti
+- **Il ragionamento non si spegne sempre.** In 4 domande su 13 (caffè in gravidanza, tiramisù, prezzo dell'olio, composta sulla gravidanza) `gemma-4-e4b` inizia un «Thinking Process» anche con `reasoning_effort=none`. Spende i 200 token nel ragionamento e lascia il contenuto vuoto (`finish_reason: length`, motivo `json_non_valido`, circa 35 s). Le stesse 4 domande falliscono in `riscrittura` ed `entrambe`, quindi il fenomeno è **sistematico**, non casuale. Prove fatte sulla domanda del caffè:
+  - senza `reasoning_effort`, con `low` e con `chat_template_kwargs.enable_thinking=false`: stesso esito;
+  - con `max_tokens=1024`: il caffè riesce in **68 s** (contro 10 s); il tiramisù dura **122 s**, oltre il timeout di 120 s, e restituisce comunque una lista vuota di query.
+
+  **Decisione**: il codice non cambia. Alzare il limite raddoppia o triplica la latenza senza togliere i ripieghi; il ripiego (sola domanda originale) è il comportamento previsto. Il reranking ha un caso analogo (tiramisù, 53–73 s).
+- **Latenza su CPU**: da 2,3 s a 44 s in media per ricerca in `entrambe`, fino a 91 s. L'agente usa lo stesso modello in LM Studio, quindi le chiamate si mettono in coda con le sue: un turno con 2 ricerche può superare i 2 minuti.
+- **Liste corte**: il reranker restituisce 2–3 passaggi in media. Questo alza MRR e Hit@5, perché premia la precisione. Ma con una domanda composta può lasciare scoperta una delle due parti (gravidanza: un solo passaggio).
+- **Nessuna astensione osservata**: 0 liste vuote corrette su 2. Le soglie sullo score restano necessarie (change dedicato).
+- **Nome del modello non verificato**: con un nome inesistente LM Studio risponde con un modello caricato, senza errore. Un errore di battitura in `RICERCA_LLM_MODELLO` non viene segnalato.
+- **Non determinismo**: temperatura 0 e output vincolato rendono gli esiti ripetibili nelle prove fatte (stesse query in `riscrittura` ed `entrambe`, stesso esito sul girovita nel §10.2 e nel §10.3). Non è però garantito al variare della versione di LM Studio o del modello.
+- **Dataset piccolo**: 8 domande semplici (una vale 12,5 punti di Hit@5), 3 composte e 2 senza risposta. Il miglioramento di `entrambe` è coerente (5 migliorate, nessuna peggiorata), ma non statisticamente solido.
+
+### 10.6 Raccomandazione e punti aperti
+- **Qualità**: `entrambe` è la configurazione migliore (Hit@5 100%, MRR@5 0,917, nessuna domanda peggiorata) ed è l'unica che risolve tutti e due gli errori di vocabolario del §8.4.
+- **Costo**: su CPU porta la ricerca da circa 2 s a circa 45 s in media.
+- **Proposta per l'integrazione**: lasciare `RICERCA_MODALITA=base` nel compose per i casi di prova e per la verifica dell'avvio, e attivare `entrambe` solo dove la latenza è accettabile (GPU, oppure la dimostrazione del confronto). **La scelta si fa con l'Agente** (Alberto), dopo aver misurato un turno completo dell'agente con `entrambe`.
+- **Possibile miglioramento, non fatto**: abbassare `max_tokens` della riscrittura (ad es. 80) farebbe fallire prima le chiamate che iniziano a ragionare (circa 15 s invece di 35 s), lasciando spazio alle risposte riuscite (20–40 token). Va misurato con un nuovo confronto.
+
+**Test automatici**: 190 (erano 94). I nuovi coprono configurazione, client generativo, fasi avanzate (riscrittura, RRF, reranking, nota), integrazione nella ricerca e nel server MCP, e valutazione e confronto per modalità; tutti con modello e servizi finti.

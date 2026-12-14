@@ -276,13 +276,13 @@ Proprietario: *da indicare*. Contenuto: ingestion delle linee guida CREA, collez
 - Si registrano posizione e score della fonte attesa. La calibrazione delle soglie va documentata.
 - Si cambia un parametro per volta e si ripetono le stesse domande (Lez. 7).
 
-### Stato (13/12/2026)
+### Stato (14/12/2026)
 - **Fatto, ma non ancora su `dev`**: la baseline di ingestion e ricerca è sul branch `feature/rag`. I change OpenSpec sono archiviati in `openspec/changes/archive/2026-12-13-rag-ingestion-baseline/` `openspec/changes/archive/2026-12-13-rag-metadata-enrichment/` e `openspec/changes/archive/2026-12-13-rag-mcp-server/`; le spec correnti sono `openspec/specs/ingestion-linee-guida/`, `openspec/specs/ricerca-linee-guida/` e `openspec/specs/strumento-mcp-linee-guida/`.
 - Codice in `retrieval/rag/`, comandi da `retrieval/` (vedi `retrieval/README.md`):
   - `python -m rag.ingestion [--solo-analisi] [--ricrea] [--solo-indici]`
   - `python -m rag.ricerca "domanda" [--direttiva N] [--tabella si|no] [--k K] [--json]`
-  - `python -m rag.valutazione --k 5`
-  - `python -m rag.confronto A.jsonl B.jsonl`, per confrontare due valutazioni
+  - `python -m rag.valutazione --k 5 [--modalita base|riscrittura|reranking|entrambe|tutte] [--domande FILE ...]`
+  - `python -m rag.confronto A.jsonl B.jsonl [C.jsonl ...]`, per confrontare due o più valutazioni
   - `python -m rag.server_mcp`, il server MCP stdio, che lo avvia l'agente
   - `pytest`
 - Diario, scelte, limiti e **baseline ufficiale** in `docs/retrieval.md`, §7: 811 chunk, 65 test, Hit@5 62,5%, MRR@5 0,525. Il dataset `retrieval/valutazione/domande.json` **non si modifica**, perché serve ai confronti.
@@ -297,9 +297,15 @@ Proprietario: *da indicare*. Contenuto: ingestion delle linee guida CREA, collez
   - 94 test;
   - prova reale con un client stdio e con il client dell'agente (`langchain-mcp-adapters` 0.3.2), entrambe su Python 3.13;
   - esecuzione nel container dell'agente (Python 3.14) verificata dall'Agente il 14/12 (`docs/retrieval.md` §9.5).
-- **Non ancora fatto**, un change ciascuno: soglie sullo score con `affidabilita`; RAG avanzato (riscrittura, RRF, reranking).
+- **Change `rag-advanced-retrieval`** (in corso, da archiviare dopo l'approvazione), risultati e limiti in `docs/retrieval.md` §10:
+  - `RICERCA_MODALITA` = `base` (default) | `riscrittura` | `reranking` | `entrambe`; il modello generativo è `google/gemma-4-e4b` su LM Studio, con output JSON vincolato e ripiego dichiarato nella `nota` se fallisce;
+  - contratto 1: solo campi aggiunti (`modalita`, `query_usate`, `punteggio_rrf`), schema dello strumento invariato;
+  - domande composte in `retrieval/valutazione/domande_composte.json` (`domande.json` invariato);
+  - confronto del 14/12 (k=5): `entrambe` Hit@5 100% e MRR@5 0,917 (base 75% e 0,594), nessuna domanda peggiorata, ma latenza media 44 s per ricerca su CPU (base 2,3 s);
+  - limiti: il reranker non si è mai astenuto; `gemma-4-e4b` ragiona anche con `reasoning_effort=none` in 4 domande su 13 (ripiego della riscrittura); 190 test.
+- **Non ancora fatto**: soglie sullo score con `affidabilita` (change dedicato).
 - **Integrazione nell'agente: fatta** il 14/12 dall'Agente su `feature/integrazione`, candidato per `dev`. Comprende la voce `linee_guida` con `"cwd": "../retrieval"` in `agente/config/mcp_server.json`, `COPY retrieval/` nel Dockerfile, le variabili del compose e la porta 6333 pubblicata. Esiti in `docs/retrieval.md` §9.5.
-- **README principale**: le sezioni del Retrieval sono compilate, compreso il contratto 1 copiato da `docs/contratti.md` (branch `feature/rag-readme`).
+- **README principale**: le sezioni del Retrieval sono compilate, comprese le modalità di ricerca e il contratto 1 copiato da `docs/contratti.md` (branch `feature/rag-readme`, che contiene anche `feature/rag`).
 
 ### Decisioni prese
 - **Estrazione**: PyMuPDF, una libreria nuova da segnalare al gruppo. Titoli di sezione riconosciuti dal grassetto; le 13 direttive dai titoli dell'indice.
@@ -313,6 +319,8 @@ Proprietario: *da indicare*. Contenuto: ingestion delle linee guida CREA, collez
 ### Ancora da decidere
 - Con il gruppo: aggiungere PyMuPDF (Retrieval) e fpdf2 (Agente) allo stack.
 - Nome del branch della parte: `feature/rag` (attuale) o `feature/retrieval` (CLAUDE.md di `feature/setup-openspec`).
+- Con l'Agente: la modalità di retrieval nel sistema integrato. Proposta: `base` nel compose, `entrambe` solo dove la latenza è accettabile (`docs/retrieval.md` §10.6). Va misurato un turno completo dell'agente con `entrambe`.
+- Con l'Agente: chi crea `docs/rag-agente.md` (confronto delle modalità e tracce dell'agente).
 
 ---
 

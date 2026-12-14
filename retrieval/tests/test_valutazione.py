@@ -1,9 +1,14 @@
+import dataclasses
+import hashlib
 import json
+from datetime import datetime
 
 import pytest
 
-from rag.confronto import ConfrontoNonValido, confronta
-from rag.valutazione import FILE_DOMANDE, pertinente, tabella_markdown, valuta_domanda
+from rag.confronto import ConfrontoNonValido, confronta, confronta_molti, leggi, main as main_confronto, \
+    markdown_molti, riassunto
+from rag.valutazione import (CARTELLA_RISULTATI, FILE_DOMANDE, FILE_DOMANDE_COMPOSTE, pertinente, tabella_markdown,
+                             valuta_domanda)
 from rag.configurazione import carica
 
 DOMANDA = {"id": "sale", "domanda": "Quanto sale?", "direttiva_attesa": 7, "pagine_attese": [101, 102]}
@@ -88,5 +93,145 @@ def test_valutazione_rifiuta_arricchimento_diverso_dalla_collezione(tmp_path):
         esegui(carica({**base, "EMBEDDING_ARRICCHIMENTO": "titoli"}), 5, cartella=tmp_path,
                embed=EmbedderFinto(), client=client)
     _, md = esegui(carica(base), 5, cartella=tmp_path, embed=EmbedderFinto(), client=client)
-    assert md.name.endswith("_arr-nessuno_k5.md") and "Arricchimento del testo indicizzato: `nessuno`" in md.read_text(
+    assert md.name.endswith("_arr-nessuno_mod-base_k5.md") and "Arricchimento del testo indicizzato: `nessuno`" in md.read_text(
         encoding="utf-8")
+
+
+# --- rag-advanced-retrieval, gruppo 6: domande composte, modalità, confronto tra più file ---
+
+COMPOSTA = {"id": "c", "domanda": "Legumi e pesce?",
+            "fonti_attese": [{"direttiva": 3, "pagine": [51]}, {"direttiva": 9, "pagine": [130]}]}
+SENZA = {"id": "s", "domanda": "Tiramisù?", "direttiva_attesa": None, "pagine_attese": []}
+VUOTO = {"esito": "nessun_risultato", "passaggi": []}
+
+
+def test_file_delle_domande_composte():
+    composte = json.loads(FILE_DOMANDE_COMPOSTE.read_text(encoding="utf-8"))
+    assert "PRIMA" in composte["nota"]                                  # fonti fissate prima delle ricerche
+    assert len(composte["domande"]) >= 3
+    for d in composte["domande"]:
+        direttive = [f["direttiva"] for f in d["fonti_attese"]]
+        assert len(direttive) >= 2 and len(set(direttive)) == len(direttive)
+        assert all(1 <= f["direttiva"] <= 13 and f["pagine"] for f in d["fonti_attese"])
+    semplici = json.loads(FILE_DOMANDE.read_text(encoding="utf-8"))["domande"]
+    assert not any("fonti_attese" in d for d in semplici)                # domande.json resta com'era
+
+
+def test_copertura_parziale_della_composta():
+    risultato = {"esito": "ok", "passaggi": [passaggio(7, 101, id_="d7-s1-c1"), passaggio(3, 51, id_="d3-s2-c1")]}
+    riga = valuta_domanda(COMPOSTA, risultato, 5, {"modalita": "reranking", "query_usate": ["Legumi e pesce?"],
+                                                   "chiamate": [{"fase": "reranking"}], "durata_ms": 12,
+                                                   "ripieghi": []})
+    assert (riga["tipo"], riga["copertura"], riga["posizione"]) == ("composta", {"trovate": 1, "attese": 2}, 2)
+    assert riga["fonte_attesa"] == "dir. 3, p. 51 + dir. 9, p. 130"
+    assert (riga["modalita"], riga["durata_ms"], len(riga["chiamate"])) == ("reranking", 12, 1)
+    md = tabella_markdown([riga], carica({}), 5, "oggi")
+    assert "Copertura delle domande composte: 1 fonti su 2" in md and "| 1 su 2 |" in md
+
+
+def test_liste_vuote_corrette_ed_errate():
+    righe = [valuta_domanda(SENZA, VUOTO, 5), valuta_domanda(DOMANDA, VUOTO, 5),
+             valuta_domanda(DOMANDA, {"esito": "ok", "passaggi": [passaggio(7, 101)]}, 5)]
+    r = riassunto(righe)
+    assert (r["vuote_corrette"], r["vuote_errate"]) == ((1, 1), 1)
+    assert "Liste vuote corrette (senza risposta nel corpus): 1 su 1 · errate (con fonte attesa): 1" in \
+        tabella_markdown(righe, carica({}), 5, "oggi")
+
+
+def test_hit_e_mrr_escludono_le_composte():
+    righe = [valuta_domanda(DOMANDA, {"esito": "ok", "passaggi": [passaggio(6, 92), passaggio(7, 101)]}, 5),
+             valuta_domanda(COMPOSTA, {"esito": "ok", "passaggi": [passaggio(3, 51)]}, 5)]
+    r = riassunto(righe)
+    assert (r["n"], r["hit"], r["mrr"], r["copertura"]) == (1, 1.0, 0.5, (1, 2))
+    assert "trovata nei primi 5 in 1 casi su 1" in tabella_markdown(righe, carica({}), 5, "oggi")
+
+
+def _modalita(righe: dict, modalita: str, **cambi) -> dict:
+    return {i: {**r, "modalita": modalita, **cambi.get(i, {})} for i, r in righe.items()}
+
+
+def test_domanda_peggiorata_in_reranking():
+    base = {"x": _riga("x", 1, [("d4-s1-c1", 0.74)]), "y": _riga("y", None, [("d8-s1-c1", 0.70)])}
+    base = {i: {**r, "tipo": "semplice"} for i, r in base.items()}
+    rerank = _modalita(base, "reranking", x={"posizione": None, "risultati": []})
+    c = confronta_molti({"a.jsonl": base, "b.jsonl": rerank})
+    md = markdown_molti(c)
+    assert "- **reranking** — migliorate: nessuna; peggiorate: x" in md
+    assert "| x | 1 | assente |" in md
+
+
+def test_confronto_tra_un_file_di_prima_e_file_nuovi(tmp_path, capsys):
+    vecchio = CARTELLA_RISULTATI / "2026-12-13_1608_text-embedding-nomic-embed-text-v1.5_sezione-1200-200_arr-titoli_k5.jsonl"
+    righe = leggi(vecchio)
+    assert all(r["modalita"] == "base" and r["chiamate"] == [] and r["durata_ms"] is None for r in righe.values())
+    for nome, modalita in (("b.jsonl", "riscrittura"), ("c.jsonl", "reranking")):
+        nuove = _modalita(righe, modalita)
+        (tmp_path / nome).write_text("".join(
+            json.dumps({**r, "chiamate": [{"fase": modalita}], "durata_ms": 900, "ripieghi": [modalita]},
+                       ensure_ascii=False) + "\n" for r in nuove.values()), encoding="utf-8")
+    assert main_confronto([str(vecchio), str(tmp_path / "b.jsonl"), str(tmp_path / "c.jsonl")]) == 0
+    uscita = capsys.readouterr().out
+    assert "| Metrica | base | riscrittura | reranking |" in uscita
+    assert "| Latenza media (ms) | — | 900 | 900 |" in uscita and "| Ripieghi | 0 | riscrittura 10 | reranking 10 |" in uscita
+
+
+def test_uscita_con_due_file_invariata(capsys):
+    """Stessa uscita, byte per byte, prodotta da rag.confronto prima di rag-advanced-retrieval sugli stessi due
+    JSONL versionati (MD5 del testo, con a capo \\n, salvato prima della modifica)."""
+    a = CARTELLA_RISULTATI / "2026-12-13_1557_text-embedding-nomic-embed-text-v1.5_sezione-1200-200_k5.jsonl"
+    b = CARTELLA_RISULTATI / "2026-12-13_1608_text-embedding-nomic-embed-text-v1.5_sezione-1200-200_arr-titoli_k5.jsonl"
+    assert main_confronto([str(a), str(b)]) == 0
+    testo = capsys.readouterr().out[:-1]                                    # print aggiunge un a capo
+    assert hashlib.md5(testo.encode("utf-8")).hexdigest() == "79e31be099c6d0b71e6a5a3454663b08"
+
+
+@pytest.fixture()
+def collezione():
+    from qdrant_client import QdrantClient
+
+    from rag.chunking import genera_chunk
+    from rag.ingestion import indicizza
+    from rag.struttura import Direttiva, Documento, Sezione
+    from tests.finti import EmbedderFinto
+    base = {"QDRANT_COLLEZIONE": "prova", "EMBEDDING_MODELLO": "modello-finto", "EMBEDDING_ARRICCHIMENTO": "nessuno"}
+    client = QdrantClient(":memory:")
+    documento = Documento([Direttiva(7, "Il sale? Meno è meglio", 102, 110,
+                                     [Sezione(7, 1, "COME COMPORTARSI", "Meno sale.", [(0, 102)])])], [])
+    indicizza(carica(base), genera_chunk(documento, "sezione", 1200, 200, "imp"), embed=EmbedderFinto(), client=client)
+    return carica(base), client
+
+
+def test_un_file_per_modalita_senza_sovrascrivere(tmp_path, collezione):
+    from rag.generativo import GenerazioneNonRiuscita
+    from rag.valutazione import esegui
+    from tests.finti import EmbedderFinto, GenerativoFinto
+    config, client = collezione
+    adesso = datetime(2026, 12, 14, 18, 0)
+    genera = GenerativoFinto({"reranking": GenerazioneNonRiuscita("timeout")})
+    _, md_base = esegui(config, 5, cartella=tmp_path, adesso=adesso, embed=EmbedderFinto(), client=client)
+    righe, md = esegui(dataclasses.replace(config, modalita="reranking"), 5, cartella=tmp_path, adesso=adesso,
+                       embed=EmbedderFinto(), client=client, genera=genera)
+    assert md.name.endswith("_mod-reranking_k5.md") and "Modalità di ricerca: `reranking`" in md.read_text(
+        encoding="utf-8")
+    assert md_base.exists() and md_base.name.endswith("_mod-base_k5.md")
+    assert len(list(tmp_path.glob("*.jsonl"))) == 2
+    assert {r["tipo"] for r in righe} == {"semplice", "senza_risposta", "composta"}   # default: i due file
+    assert all(r["modalita"] == "reranking" and r["ripieghi"] == ["reranking"] and r["durata_ms"] is not None
+               for r in righe)
+
+
+def test_modalita_tutte(tmp_path, collezione):
+    from rag.generativo import GenerazioneNonRiuscita
+    from rag.valutazione import esegui_tutte
+    from tests.finti import EmbedderFinto, GenerativoFinto
+    config, client = collezione
+    guasto = GenerazioneNonRiuscita("errore", "modello non raggiungibile")
+    jsonl, confronto = esegui_tutte(config, 5, FILE_DOMANDE, cartella=tmp_path, embed=EmbedderFinto(),
+                                    client=client, genera=GenerativoFinto({"riscrittura": guasto,
+                                                                           "reranking": guasto}))
+    assert [p.name.split("_mod-")[1] for p in jsonl] == ["base_k5.jsonl", "riscrittura_k5.jsonl",
+                                                        "reranking_k5.jsonl", "entrambe_k5.jsonl"]
+    testo = confronto.read_text(encoding="utf-8")
+    assert confronto.name.startswith("confronto_modalita_")
+    assert "| Metrica | base | riscrittura | reranking | entrambe |" in testo
+    assert "| Chiamate al modello | 0 | 10 | 10 | 20 |" in testo

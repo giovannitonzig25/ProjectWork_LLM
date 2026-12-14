@@ -9,9 +9,9 @@
 
 ## 2. Frontend: download e titolo della direttiva
 
-- [ ] 2.1 Scrivere i test di `riga_fonte` con il titolo della direttiva (numero intero e testo, titolo assente o `null`), poi implementarlo (design D5)
-- [ ] 2.2 Scrivere i test `AppTest` per l'allegato (pulsante con nome e byte giusti, nessun pulsante senza allegato, avviso con base64 non valido, pulsante disattivato durante l'attesa), poi implementare il pulsante (design D4)
-- [ ] 2.3 Eseguire `python -m pytest` dalla cartella `app/frontend/` e verificare che passi senza backend
+- [x] 2.1 Scrivere i test di `riga_fonte` con il titolo della direttiva (numero intero e testo, titolo assente o `null`), poi implementarlo (design D5)
+- [x] 2.2 Scrivere i test `AppTest` per l'allegato (pulsante con nome e byte giusti, nessun pulsante senza allegato, avviso con base64 non valido, pulsante disattivato durante l'attesa), poi implementare il pulsante (design D4)
+- [x] 2.3 Eseguire `python -m pytest` dalla cartella `app/frontend/` e verificare che passi senza backend
 
 ## 3. Compose e README
 

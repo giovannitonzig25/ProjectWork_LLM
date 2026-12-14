@@ -11,6 +11,8 @@ Attesa bloccante (design D3): premendo Invio, la funzione `invia` salva la doman
 domanda e lo spinner, chiama il backend (fino a qualche minuto) e poi riparte con st.rerun().
 """
 
+import base64
+import binascii
 from pathlib import Path
 
 import streamlit as st
@@ -69,16 +71,32 @@ def invia():
 # --- disegno dei messaggi (design D5) -------------------------------------------------------
 
 def riga_fonte(fonte: dict) -> str:
-    """[id] documento — direttiva D, sezione S, p. P (le parti assenti si omettono)."""
+    """[id] documento — direttiva D · titolo, sezione S, p. P (le parti assenti si omettono)."""
     testa = " ".join(p for p in (f"[{fonte.get('id', '?')}]", fonte.get("documento")) if p)
     dettagli = []
-    if fonte.get("direttiva"):
-        dettagli.append(f"direttiva {fonte['direttiva']}")
+    if fonte.get("direttiva"):  # numero (1-13) o testo, stampato com'è (contratto 2)
+        direttiva = f"direttiva {fonte['direttiva']}"
+        if fonte.get("titolo_direttiva"):
+            direttiva += f" · {fonte['titolo_direttiva']}"
+        dettagli.append(direttiva)
     if fonte.get("sezione"):
         dettagli.append(f"sezione {fonte['sezione']}")
     if fonte.get("pagina") is not None:
         dettagli.append(f"p. {fonte['pagina']}")
     return testa + (" — " + ", ".join(dettagli) if dettagli else "")
+
+
+def mostra_allegato(messaggio: dict):
+    """Pulsante per scaricare il PDF del piano (design D4): il backend lo passa in base64."""
+    allegato = messaggio["allegato"]
+    try:
+        dati = base64.b64decode(allegato["contenuto_base64"], validate=True)
+    except (binascii.Error, ValueError):
+        st.warning(f"L'allegato «{allegato['nome']}» non si può scaricare: il file ricevuto non è valido.")
+        return
+    st.download_button(f"Scarica {allegato['nome']}", dati, file_name=allegato["nome"],
+                       mime=allegato["tipo"], key=f"allegato-{messaggio['id']}", on_click="ignore",
+                       icon=":material/download:", disabled=bloccato)
 
 
 def mostra_messaggio(messaggio: dict):
@@ -100,6 +118,8 @@ def mostra_messaggio(messaggio: dict):
                     st.markdown(f"`{strumento['nome']}` — esito {strumento['esito']}, "
                                 f"{strumento['durata_ms']} ms")
                     st.json(strumento["argomenti"], expanded=False)
+        if messaggio.get("allegato"):
+            mostra_allegato(messaggio)
 
 
 # --- avviso lasciato da un'azione o da un invio precedente ----------------------------------

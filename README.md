@@ -166,7 +166,10 @@ Opzioni, struttura del codice e comandi di valutazione: [`retrieval/README.md`](
 
 ## Verifica dell'avvio (Spec §6.3)
 
-> *Da completare*: avvio su una macchina senza configurazioni preesistenti, conversazioni separate e persistenti dopo il riavvio, comportamento senza modello.
+Verificato il 14/12/2026 su una copia pulita del repository (branch `feature/integrazione`, progetto compose nuovo, `.env` copiato da `.env.example`), seguendo questo README, `app/README.md` e `retrieval/README.md`. Dettagli nel [diario dell'agente](docs/agente.md#14122026-integrazione-del-retrieval-e-prova-da-zero-del-sistema-intero-10-d30-d31).
+- **Avvio senza configurazioni preesistenti**: ingestion dall'host (811 punti in Qdrant), poi `docker compose up -d --build`. Le 5 immagini si costruiscono, il container dell'agente scarica il catalogo (61 prodotti) e apre i 3 server MCP con 5 strumenti. L'interfaccia risponde su <http://localhost:8501> e la documentazione del backend su <http://localhost:8080/docs>; l'agente non è raggiungibile dall'esterno.
+- **Conversazioni dopo il riavvio**: dopo `docker compose down` e `up` le conversazioni della prova ci sono ancora, dalla più recente, con i loro messaggi e il PDF allegato; anche gli 811 punti di Qdrant restano.
+- **Senza il modello**: con il server di LM Studio spento, il messaggio di errore compare nella conversazione in circa 1 s e l'interfaccia resta utilizzabile.
 
 Per la parte Agente:
 - **senza LM Studio o senza modello caricato** l'agente risponde con l'errore `modello_non_raggiungibile` e un messaggio in italiano da mostrare nella conversazione, senza bloccarsi;
@@ -549,13 +552,13 @@ python -m pytest
 I casi coprono le 7 tipologie della Spec §6.2. Si eseguono con il modello reale, dalla cartella `agente/` con LM Studio avviato e `LLM_MODELLO` impostata:
 
 ```bash
-python -m casi_di_prova.esegui                       # tutti i casi, circa 35 minuti con E4B su CPU
+python -m casi_di_prova.esegui                       # tutti i 21 casi, circa 40 minuti con E4B su CPU
 python -m casi_di_prova.esegui --solo ambigua_yogurt,fuori_ambito_meteo
 ```
 
 Il comando confronta ogni caso con attese verificabili dal codice (categoria del router, strumenti chiamati e argomenti, numero massimo di chiamate, codice di errore, frasi che la risposta deve o non deve contenere) e con il controllo dei valori numerici, sempre attivo; scrive in `agente/casi_di_prova/risultati/` la tabella in Markdown e le risposte complete.
 
-- **Parte Agente**: [rapporto di valutazione](docs/agente.md#rapporto-di-valutazione-parte-agente), con la tabella dei 21 casi (serie del 12/12/2026: **18 superati, 0 non superati, 3 in attesa di `cerca_linee_guida`**; 7 casi riguardano l'estensione del piano alimentare, 5 dei quali con il PDF) e i limiti riscontrati con le soluzioni adottate.
+- **Parte Agente**: [rapporto di valutazione](docs/agente.md#rapporto-di-valutazione-parte-agente), con la tabella dei 21 casi: **21 superati su 21**. 18 vengono dalla serie di riferimento del 12/12/2026; i 3 che usano le linee guida (documenti, quesito combinato della specifica, senza evidenze) sono stati eseguiti il 14/12/2026 con il Retrieval integrato. 7 casi riguardano l'estensione del piano alimentare, 5 dei quali con il PDF. Il rapporto riporta anche i limiti riscontrati, con le soluzioni adottate.
 - **Retrieval**: valutazione del solo retrieval, senza agente, su `retrieval/valutazione/domande.json`: 8 domande con **fonte attesa** (direttiva e pagine, fissate leggendo il PDF prima di qualsiasi ricerca) e 2 domande **senza risposta** nel corpus. Il dataset non si modifica, così i confronti tra configurazioni restano validi. Dalla cartella `retrieval/`, con Qdrant e LM Studio attivi:
   ```bash
   python -m rag.valutazione --k 5                 # tabella e JSONL in valutazione/risultati/
@@ -567,7 +570,11 @@ Il comando confronta ogni caso con attese verificabili dal codice (categoria del
   | **titoli nel testo indicizzato** (default) | **75% (6/8)** | **0,594** | 0,698 · 0,719 |
 
   Si è cambiato un parametro per volta, ripetendo le stesse domande. Le due domande ancora mancate (girovita, alcol per una donna) sono errori di vocabolario: «giro vita» contro «circonferenza vita», «vino o birra» contro «unità alcolica». **Calibrazione delle soglie**: non ancora fatta, perché i punteggi delle domande senza risposta (fino a 0,719) stanno nella stessa fascia delle fonti corrette (da 0,742). Una soglia fissa, compresa la proposta iniziale di 0,6 / 0,3, non le separa. Tabelle domanda per domanda e analisi: [`docs/retrieval.md`](docs/retrieval.md) §6–§8.
-- **Sistema integrato**: *da completare* (prova dall'interfaccia, casi che usano le linee guida).
+- **Sistema integrato**: prova da zero del 14/12/2026 (vedi [Verifica dell'avvio](#verifica-dellavvio-spec-63)) con due richieste attraverso il backend, come le invia l'interfaccia:
+  - domanda sulle porzioni di frutta e verdura: risposta in 150 s, con 3 fonti verificate che riportano numero e titolo della direttiva;
+  - piano alimentare con l'allergia al latte: risposta in 229 s, con il PDF allegato (9 KB) salvato nel database.
+
+  Con il Retrieval integrato sono stati eseguiti anche i casi 1, 7, 8 e 15 del rapporto dell'Agente.
 
 ## Limiti noti
 
@@ -577,7 +584,8 @@ Il comando confronta ogni caso con attese verificabili dal codice (categoria del
 - i dati di Open Food Facts sono inseriti da volontari: «assente» vale per i dati disponibili, e ogni risposta invita a verificare l'etichetta;
 - l'esito automatico dei casi di prova non giudica il testo: le risposte sono state lette e confrontate con i dati del catalogo;
 - il primo avvio su una macchina nuova richiede rete e alcuni minuti per il catalogo;
-- il piano alimentare a scelta libera (estensione) è una bozza indicativa per adulti sani, solo per il mantenimento del peso: non sostituisce un piano preparato da un professionista. Per chi si allena senza indicare la massa grassa si usa un valore di riferimento (17% uomini, 24% donne), con il rinvio al medico da BMI 35; con fabbisogni alti i grammi dei carboidrati per pasto diventano grandi; gli alimenti fuori dai 14 allergeni UE si escludono per nome, in modo prudente. Il PDF usa `fpdf2`, da concordare con il gruppo, e per scaricarlo serve il pulsante nell'Applicazione.
+- il piano alimentare a scelta libera (estensione) è una bozza indicativa per adulti sani, solo per il mantenimento del peso: non sostituisce un piano preparato da un professionista. Per chi si allena senza indicare la massa grassa si usa un valore di riferimento (17% uomini, 24% donne), con il rinvio al medico da BMI 35; con fabbisogni alti i grammi dei carboidrati per pasto diventano grandi; gli alimenti fuori dai 14 allergeni UE si escludono per nome, in modo prudente. Il PDF usa `fpdf2`, da concordare con il gruppo, e si scarica con il pulsante sotto la risposta;
+- senza evidenze nei documenti l'agente dichiara che l'informazione manca, ma può citare un passaggio vicino presentandolo come «correlato»; il piano alimentare consulta le linee guida, ma i suoi consigli citano la pagina scritta nella configurazione e non i passaggi trovati.
 
 **Applicazione**:
 > *Da completare a cura della parte Applicazione.*

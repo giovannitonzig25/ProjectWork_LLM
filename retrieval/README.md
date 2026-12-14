@@ -39,7 +39,7 @@ Get-Content ..\.env | Where-Object { $_ -match '^\s*[^#].*=' } | ForEach-Object 
 ```
 
 ## Servizi
-- **Qdrant**: si usa il servizio `qdrant` del `docker-compose.yml` del progetto, senza duplicarlo. Dalla radice: `docker compose up -d qdrant`; API e dashboard su `http://localhost:6333`, dati nel volume `qdrant_dati`. Finché il compose non è su `dev`, vedi `docs/retrieval.md` §1.
+- **Qdrant**: si usa il servizio `qdrant` del `docker-compose.yml` del progetto, senza duplicarlo. Dalla radice: `docker compose up -d qdrant`; API e dashboard su `http://localhost:6333`, dati nel volume `qdrant_dati`.
 - **LM Studio**, sull'host: caricare `text-embedding-nomic-embed-text-v1.5`.
 
 Gli indirizzi dei servizi dipendono da dove gira il processo:
@@ -90,7 +90,7 @@ La collezione va creata **una volta**. Resta poi nel volume di Qdrant anche dopo
 4. **Dall'host**, dalla cartella `retrieval/` e con il venv attivo, lanciare `python -m rag.ingestion`. Ci vogliono circa 15 minuti su CPU e si usano gli indirizzi `localhost` della tabella sopra.
 5. Avviare il sistema completo con `docker compose up`. Il server MCP nel container dell'agente legge la stessa collezione da `http://qdrant:6333`.
 
-**Requisito da concordare con l'Applicazione (Brandon)**: il passo 4 richiede che il servizio `qdrant` del `docker-compose.yml` pubblichi la porta `6333` sull'host. L'alternativa è eseguire l'ingestion dentro il container dell'agente (`docker compose run agente …`), ma in quel caso il PDF deve essere raggiungibile dal container.
+Il passo 4 funziona perché il servizio `qdrant` del `docker-compose.yml` pubblica la porta `6333` sul PC. Il 14/12/2026 la parte Agente ha seguito questi passi su una copia pulita del repository: 811 punti, collezione creata come previsto.
 
 ## Struttura
 | Percorso | Contenuto |

@@ -296,9 +296,10 @@ Proprietario: *da indicare*. Contenuto: ingestion delle linee guida CREA, collez
   - nessun import di PyMuPDF (`rag/documento.py`);
   - 94 test;
   - prova reale con un client stdio e con il client dell'agente (`langchain-mcp-adapters` 0.3.2), entrambe su Python 3.13;
-  - **da verificare durante l'integrazione**: l'esecuzione effettiva nel container dell'agente (Python 3.14).
+  - esecuzione nel container dell'agente (Python 3.14) verificata dall'Agente il 14/12 (`docs/retrieval.md` §9.5).
 - **Non ancora fatto**, un change ciascuno: soglie sullo score con `affidabilita`; RAG avanzato (riscrittura, RRF, reranking).
-- **Integrazione nell'agente**, a cura di Agente e Applicazione: voce `linee_guida` in `agente/config/mcp_server.json`, `COPY retrieval/` nel Dockerfile, variabili del compose. Le istruzioni sono nel contratto 1.
+- **Integrazione nell'agente: fatta** il 14/12 dall'Agente su `feature/integrazione`, candidato per `dev`. Comprende la voce `linee_guida` con `"cwd": "../retrieval"` in `agente/config/mcp_server.json`, `COPY retrieval/` nel Dockerfile, le variabili del compose e la porta 6333 pubblicata. Esiti in `docs/retrieval.md` §9.5.
+- **README principale**: le sezioni del Retrieval sono compilate, compreso il contratto 1 copiato da `docs/contratti.md` (branch `feature/rag-readme`).
 
 ### Decisioni prese
 - **Estrazione**: PyMuPDF, una libreria nuova da segnalare al gruppo. Titoli di sezione riconosciuti dal grassetto; le 13 direttive dai titoli dell'indice.
@@ -310,7 +311,6 @@ Proprietario: *da indicare*. Contenuto: ingestion delle linee guida CREA, collez
 - **Fonti nell'interfaccia**: l'agente riporta `direttiva` (numero) e `titolo_direttiva`, gestiti da `feature/agente` `a74643b`.
 
 ### Ancora da decidere
-- Con l'Applicazione: pubblicare la porta 6333 di Qdrant per l'ingestion dall'host (`retrieval/README.md`).
 - Con il gruppo: aggiungere PyMuPDF (Retrieval) e fpdf2 (Agente) allo stack.
 - Nome del branch della parte: `feature/rag` (attuale) o `feature/retrieval` (CLAUDE.md di `feature/setup-openspec`).
 

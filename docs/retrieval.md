@@ -513,3 +513,23 @@ Contesto: l'allineamento con la parte Agente del 13/12 (Alberto). Proposta, desi
 - **Stack**: PyMuPDF (Retrieval) e fpdf2 (Agente) vanno proposte al gruppo nello stesso messaggio.
 
 Soglie e `affidabilita` restano fuori, nel change dedicato. Non sono stati introdotti riscrittura, decomposizione, RRF né reranking.
+
+### 9.5 Integrazione nel sistema completo (14/12/2026, prove della parte Agente)
+Alberto ha integrato il server nell'agente (`feature/agente-retrieval`, poi `feature/integrazione`).
+- **Voce in `agente/config/mcp_server.json`**: `"cwd": "../retrieval"`, relativo ad `agente/`. Vale sia in locale sia nel container (`/app/retrieval`). Il contratto 1 è aggiornato solo in questo punto.
+- **Python 3.14 nel container**: il server gira e l'agente parte con 5 strumenti, compreso `cerca_linee_guida`. Il punto aperto del §9.4 è chiuso.
+- **Porta 6333**: il compose la pubblica. Seguendo `retrieval/README.md` su una copia pulita, l'ingestion dall'host ha scritto 811 punti e creato la collezione come previsto. Anche questo punto aperto è chiuso.
+- **Dal sistema intero, passando dal backend**:
+  - «Quante porzioni di frutta e verdura al giorno?» ha 3 citazioni verificate (`d2-s7-c2`, `d2-s7-c1`, `d2-s1-c1`), con `direttiva` e `titolo_direttiva` nelle fonti;
+  - nell'esempio della specifica (biscotti e dolci) il modello ha usato da solo il filtro `direttiva: 6`, e le frasi citate sono fedeli al testo.
+
+**Dati per il change sulle soglie** (domande intere, k = 3):
+
+| Domanda | Risposta nel corpus | Punteggio migliore |
+|---|---|---|
+| carne coltivata in laboratorio | no: non compare in nessuno degli 811 chunk | 0,701 (`d5-s4-c14`) |
+| digiuno intermittente | sì: direttiva 11, sezione 6, pp. 192–193 | 0,732 (`d11-s10-c9`) |
+
+- Lo scarto è di 0,03, in linea con il margine di 0,023 del §8.3: una soglia fissa non separa i due casi.
+- Oggi l'agente si astiene comunque: dice che le linee guida non parlano della carne coltivata e cita un passaggio come «correlato». Quando arriverà `affidabilita`, il prompt dell'agente dice già di segnalare i passaggi di affidabilità `media` come da verificare.
+- **Il digiuno non è una domanda senza risposta**: le linee guida ne parlano (direttiva 11, «6. È consigliabile il digiuno prolungato per dimagrire?»). Il caso di prova «senza evidenze» dell'agente ora usa la carne coltivata. Il dataset `domande.json` non usa il digiuno, quindi non cambia.

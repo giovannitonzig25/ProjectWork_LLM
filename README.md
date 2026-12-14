@@ -42,7 +42,7 @@ browser → frontend → backend (FastAPI) → agente (HTTP, stateless) → serv
 | Cartella | Parte | Contenuto | Documentazione |
 |---|---|---|---|
 | `agente/` | Agente e strumenti | grafo dell'agente, server MCP `prodotti`, catalogo, servizio HTTP, casi di prova | [`agente/README.md`](agente/README.md), [`docs/agente.md`](docs/agente.md) |
-| `retrieval/` | Documenti e retrieval | ingestion delle linee guida, server MCP con `cerca_linee_guida` | *da completare* |
+| `retrieval/` | Documenti e retrieval | ingestion delle linee guida, server MCP `linee_guida` con `cerca_linee_guida`, valutazione del retrieval | [`retrieval/README.md`](retrieval/README.md), [`docs/retrieval.md`](docs/retrieval.md) |
 | `app/` | Applicazione | backend, frontend, database delle conversazioni | `app/README.md` |
 | `docs/` | tutti | contratti di interfaccia, diari e rapporto di valutazione | [`docs/contratti.md`](docs/contratti.md) |
 | radice | tutti | `docker-compose.yml`, `.env.example`, questo README | — |
@@ -63,7 +63,10 @@ browser → frontend → backend (FastAPI) → agente (HTTP, stateless) → serv
 
 > **Applicazione**: *da completare* (porte libere sul PC, altri requisiti).
 
-> **Retrieval**: *da completare* (modello di embedding da caricare in LM Studio, PDF delle linee guida).
+Per le linee guida (parte Retrieval) servono anche:
+- in LM Studio, insieme al modello di chat, il modello di embedding **`text-embedding-nomic-embed-text-v1.5`** (768 dimensioni). Si usa sia per indicizzare il documento sia per ogni ricerca dell'agente;
+- il **PDF delle Linee guida** CREA 2018, da scaricare a parte perché non è nel repository (vedi [Linee guida: ingestion](#linee-guida-ingestion));
+- **Python 3.12 o successivo** sul PC, solo per l'ingestion, che si esegue una volta dall'host.
 
 ## Configurazione
 
@@ -91,7 +94,20 @@ Le variabili principali (elenco completo in [`agente/README.md`](agente/README.m
 > *Da completare a cura della parte Applicazione.*
 
 ### Retrieval
-> *Da completare a cura della parte Retrieval.*
+Le variabili principali (elenco completo e commentato nella sezione Retrieval di `.env.example`; default in `retrieval/rag/configurazione.py`):
+
+| Variabile | Valore in `.env.example` | Uso |
+|---|---|---|
+| `CREA_PDF_PATH` | `dati/linee-guida-crea-2018.pdf` | PDF delle linee guida, relativo a `retrieval/` (solo ingestion) |
+| `QDRANT_URL`, `QDRANT_COLLEZIONE` | `http://localhost:6333`, `linee_guida_crea` | Qdrant e collezione. Nel container dell'agente il compose imposta `http://qdrant:6333` |
+| `EMBEDDING_BASE_URL` | `http://localhost:1234/v1` | LM Studio per gli embedding. Nel container dell'agente il compose imposta `http://host.docker.internal:1234/v1` |
+| `EMBEDDING_MODELLO` | `text-embedding-nomic-embed-text-v1.5` | lo stesso modello per documenti e domande. Se cambia, l'ingestion va rifatta con `--ricrea` |
+| `EMBEDDING_ARRICCHIMENTO` | `titoli` | numero e titolo di direttiva e sezione davanti al testo indicizzato; `nessuno` riproduce la baseline |
+| `CHUNK_STRATEGIA`, `CHUNK_DIMENSIONE`, `CHUNK_OVERLAP` | `sezione`, `1200`, `200` | chunking, in caratteri |
+| `RICERCA_K_DEFAULT`, `RICERCA_K_MAX` | `5`, `10` | passaggi restituiti; oltre il massimo `k` viene ridotto e la `nota` lo dice |
+| `RICERCA_TESTO_MAX` | `800` | caratteri massimi del testo di ogni passaggio restituito all'agente |
+
+Gli indirizzi dipendono da dove gira il processo: l'ingestion e le prove da terminale girano sul PC e usano `localhost`; il server MCP gira nel container dell'agente e usa gli indirizzi fissati in `docker-compose.yml`.
 
 ---
 
@@ -111,7 +127,36 @@ Fonte: **Open Food Facts** (licenza ODbL). Il catalogo locale ha **61 prodotti**
   ```
 
 ### Linee guida: ingestion
-> *Da completare a cura della parte Retrieval*: dove scaricare il PDF, comando di ingestion, collezione Qdrant, verifica (numero di punti stabile dopo due ingestion), eventuali capitoli del Dossier scientifico.
+Fonte: *Linee guida per una sana alimentazione*, CREA, revisione 2018 (PDF di 231 pagine, ISBN 9788833850375), documento pubblico e gratuito. Si indicizzano **solo le 13 direttive**: frontespizio, indice, Presentazione, Preface e Introduzione restano fuori. Per ora non si usa nessun capitolo del *Dossier scientifico*.
+
+L'ingestion è uno **script separato**, non uno strumento dell'agente: si esegue **una volta**, dal PC, e la collezione resta poi nel volume `qdrant_dati` anche dopo `docker compose down` e `up`.
+
+1. Scaricare il PDF dal sito del CREA (<https://www.crea.gov.it>; una copia è anche su EpiCentro ISS) e salvarlo come `retrieval/dati/linee-guida-crea-2018.pdf`. La cartella `dati/` è fuori da Git.
+2. Dalla radice, avviare solo Qdrant, che pubblica la porta 6333 sul PC per l'ingestion:
+   ```bash
+   docker compose up -d qdrant
+   ```
+3. In LM Studio caricare `text-embedding-nomic-embed-text-v1.5`.
+4. Dalla cartella `retrieval/`, con il file `.env` della radice o con i default, che puntano già a `localhost`:
+   ```bash
+   python -m venv .venv
+   # Windows: .venv\Scripts\activate     Linux/macOS: source .venv/bin/activate
+   pip install -r requirements.txt
+   python -m rag.ingestion --solo-analisi   # facoltativo: struttura e chunk senza servizi, in dati/chunk.jsonl
+   python -m rag.ingestion                  # embedding e scrittura in Qdrant, circa 15 minuti su CPU
+   ```
+5. Verificare il risultato. L'ingestion stampa lo stato della collezione e il conteggio dei punti:
+   ```
+   Collezione linee_guida_crea (http://localhost:6333): creata, dimensione 768, distanza coseno, arricchimento titoli, stato completa
+   Punti: prima 0, scritti 811 (upsert), obsoleti rimossi 0, dopo 811
+   ```
+   Una prova di ricerca: `python -m rag.ricerca "Quante porzioni di frutta e verdura al giorno?" --k 3`.
+
+L'ingestion è **idempotente**: gli ID dei punti derivano da documento e posizione del chunk, quindi rieseguita con lo stesso PDF e la stessa configurazione lascia **811 punti**, con gli stessi ID (verificato il 12/12/2026). In caso di errore non cancella mai la collezione: la ricrea solo `--ricrea`, che serve per esempio quando si cambia il modello di embedding. Se si interrompe a metà, la collezione resta segnata `in_aggiornamento` e la ricerca risponde con un errore finché l'ingestion non viene rieseguita fino in fondo.
+
+Se l'ingestion non è stata fatta, il sistema parte lo stesso: `cerca_linee_guida` restituisce l'errore `collezione_assente`, con il comando da eseguire, e il system prompt chiede all'agente di dire chiaramente che lo strumento ha dato un errore, senza inventare.
+
+Opzioni, struttura del codice e comandi di valutazione: [`retrieval/README.md`](retrieval/README.md).
 
 ---
 
@@ -170,7 +215,41 @@ domanda → [router] ──fuori ambito──→ rifiuto motivato → END
 Comandi per lo sviluppo in locale (prova manuale con LM Studio, servizio senza Docker, immagine Docker): [`agente/README.md`](agente/README.md).
 
 ### Documenti e retrieval (`retrieval/`)
-> *Da completare a cura della parte Retrieval*: pipeline di ingestion (caricamento, pulizia, chunking, metadati, embedding, upsert), collezione Qdrant, strumento `cerca_linee_guida` (parametri, soglie, errori), scelte fatte.
+
+**Pipeline di ingestion** (Lez. 7), in `python -m rag.ingestion`. Ogni passo produce un risultato ispezionabile (`--solo-analisi` scrive i chunk in `dati/chunk.jsonl` senza servizi):
+
+```
+PDF → righe (PyMuPDF) → pulizia ed esclusioni → 13 direttive e sezioni → chunk con metadati → embedding (LM Studio) → upsert in Qdrant
+```
+
+- **Caricamento**: PyMuPDF legge testo, font e posizioni. Il grassetto serve a riconoscere i titoli delle sezioni; le 13 direttive si trovano ai titoli dell'indice.
+- **Pulizia**: tolti i numeri di pagina a piè di pagina e i caratteri mappati male nel PDF; riunite le parole spezzate dagli a capo; conservati i titoli, che servono al chunking e alle fonti.
+- **Tabelle e figure**: ognuna è censita in `retrieval/config/esclusioni.json`. Le tabelle leggibili restano (`contiene_tabella`); quelle con righe e colonne mescolate restano, ma con `qualita_estrazione: degradata`; quelle illeggibili sono escluse. Sono escluse, per esempio, le Tabelle 9.1–9.3, stampate su pagine ruotate.
+- **Chunking**: prima per sezione; solo le sezioni troppo lunghe si dividono a paragrafi e frasi, con **1200 caratteri e overlap 200** (configurabili). Risultato: **811 chunk**.
+- **Metadati** di ogni chunk: `documento`, `direttiva` (intero 1–13), `titolo_direttiva`, `sezione`, `pagina` e `pagina_fine` (pagine stampate), `pagina_pdf`, `posizione` del chunk nel documento, `contiene_tabella`, `qualita_estrazione`, `testo`, più l'`impronta` dell'esecuzione (PDF, parser, esclusioni, chunking), che serve a rimuovere i punti obsoleti quando qualcosa cambia.
+- **ID stabili e citabili** nel formato `d7-s2-c1` (direttiva, sezione, chunk); in Qdrant il punto ha un UUID derivato dallo stesso ID. Con l'upsert, una seconda ingestion non crea duplicati.
+- **Embedding**: `text-embedding-nomic-embed-text-v1.5`, 768 dimensioni, con i prefissi `search_document: ` e `search_query: ` richiesti dal modello. Davanti al testo indicizzato si mettono numero e titolo della direttiva e titolo della sezione (`EMBEDDING_ARRICCHIMENTO=titoli`); il testo restituito resta quello originale.
+- **Collezione Qdrant** `linee_guida_crea`: distanza coseno, **indice di payload su `direttiva`** (e su `contiene_tabella`), volume persistente. Nei metadati della collezione sono salvati il modello di embedding e la dimensione, quindi una ricerca con un modello diverso viene rifiutata (`modello_incompatibile`).
+
+**Strumento `cerca_linee_guida`** (server MCP `linee_guida`, FastMCP, stdio, avviato nel container dell'agente; formato completo nel [contratto 1](#1-retrieval--agente-cerca_linee_guida)):
+
+| Parametro | Note |
+|---|---|
+| `query` | obbligatoria e non vuota |
+| `direttiva` | intero 1–13, facoltativo: filtro applicato da Qdrant **durante** la ricerca. Numeri e titoli sono nella descrizione dello strumento, così il modello può sceglierlo |
+| `k` | facoltativo, default 5; oltre il massimo (10) viene ridotto e la `nota` lo dichiara |
+
+- **Risultato**: `esito` (`ok`, `nessun_risultato` con lista vuota dichiarata, `errore`), `messaggio`, `nota` e i `passaggi`, ognuno con `id` citabile, `testo` (accorciato a 800 caratteri, e la `nota` lo dice), direttiva con titolo, sezione, pagine e `punteggio`.
+- **Errori**, sempre con un messaggio in italiano e senza traceback, e il server resta attivo: query vuota, direttiva inesistente (con l'elenco dei valori validi), `k` non valido, collezione assente o in aggiornamento, modello di embedding incompatibile, Qdrant o LM Studio non raggiungibili, configurazione non valida.
+- **Log**: una riga per chiamata su stderr, con argomenti, esito, numero di passaggi e durata. Lo stdout è riservato al protocollo MCP.
+- **Soglie sul punteggio**: **non ancora attive**. La valutazione ha mostrato che il punteggio coseno non separa le domande senza risposta da quelle con risposta (vedi [Limiti noti](#limiti-noti)). Oggi a decidere se astenersi è l'agente, seguendo il system prompt; il campo `affidabilita` previsto dal contratto arriverà con un change dedicato.
+
+**Scelte principali** (motivazioni ed evidenze in [`docs/retrieval.md`](docs/retrieval.md)):
+- titoli riconosciuti dal **grassetto** e non solo da espressioni regolari: è più fedele alla struttura reale del documento (§1);
+- `direttiva` come **numero** con il titolo in un campo a parte, così il filtro è semplice e le fonti restano leggibili;
+- **testo arricchito con i titoli**: Hit@5 passa dal 62,5% al 75% e MRR@5 da 0,525 a 0,594, senza domande peggiorate (§8);
+- testo dei passaggi **accorciato a 800 caratteri** per il contesto del modello dell'agente, dopo aver verificato che il taglio non tolga le risposte già trovate (§9.2);
+- server MCP **separato** in `retrieval/`, che non importa PyMuPDF: il PDF serve solo all'ingestion (§9.1).
 
 ### Applicazione (`app/`)
 > *Da completare a cura della parte Applicazione*: backend (operazioni, persistenza, gestione degli errori), frontend (interfaccia, attesa, fonti e strumenti usati), Docker Compose.
@@ -179,14 +258,111 @@ Comandi per lo sviluppo in locale (prova manuale con LM Studio, servizio senza D
 
 ## Formati tra i componenti
 
-I formati concordati sono in [`docs/contratti.md`](docs/contratti.md), l'unica fonte durante lo sviluppo. Qui sotto sono copiati i contratti **2 e 3**, già concordati o definitivi; il contratto 1 si aggiunge quando il Retrieval lo conferma.
+I formati concordati sono in [`docs/contratti.md`](docs/contratti.md), l'unica fonte durante lo sviluppo. Qui sotto sono copiati i contratti **1, 2 e 3**, concordati o definitivi.
 
 | # | Contratto | Tra | Stato |
 |---|---|---|---|
-| 1 | risultati di `cerca_linee_guida` | Retrieval → Agente | proposta dell'Agente, da confermare |
+| 1 | risultati di `cerca_linee_guida` | Retrieval → Agente | concordato (13/12/2026) |
 | 2 | API HTTP dell'agente (`POST /chat`, `GET /health`) | Applicazione → Agente | concordato |
 | 3 | catalogo prodotti e strumenti `cerca_prodotto` / `verifica_allergeni` | interno all'Agente | definitivo |
 | — | API del backend | Frontend → Backend | documento OpenAPI del backend |
+
+### 1. Retrieval → Agente: `cerca_linee_guida`
+Stato: **concordato** tra Retrieval e Agente il 13/12/2026.
+- **Chi lo implementa**: il Retrieval, con il change OpenSpec `rag-mcp-server` sul branch `feature/rag`.
+- **Formato**: è quello che il grafo dell'agente legge già (`agente/grafo/grafo.py`, `agente/grafo/citazioni.py`, `agente/api/schemi.py`, da `feature/agente` `3aad297`).
+- **Da dove viene il risultato**: lo strumento restituisce il risultato della funzione `cerca()` di `retrieval/rag/ricerca.py`, la stessa della CLI `python -m rag.ricerca … --json`. Rispetto alla CLI cambiano solo il `testo`, che è accorciato, e la `nota`, che lo dichiara.
+
+#### Server MCP
+- È un server **separato del Retrieval**, di nome `linee_guida`, con un solo strumento. Usa FastMCP **3.4.11**, la stessa versione del container dell'agente, e il trasporto **stdio**.
+- **Avvio**: `python -m rag.server_mcp`, con **cartella di lavoro `retrieval/`**. Il server non importa PyMuPDF: il PDF serve solo all'ingestion.
+- **Voce in `agente/config/mcp_server.json`** (aggiunta dall'Agente il 14/12/2026). `cwd` è **relativo alla cartella `agente/`**: in locale indica `retrieval/` del repository, nel container `/app/retrieval` (`WORKDIR /app/agente` e `COPY retrieval/ /app/retrieval/`). Così la stessa voce vale in entrambi i casi.
+  ```json
+  "linee_guida": {"transport": "stdio", "command": "python", "args": ["-m", "rag.server_mcp"], "cwd": "../retrieval"}
+  ```
+  `strumenti_mcp.py` risolve il `cwd` relativo rispetto ad `agente/`, sostituisce `python` con l'interprete dell'agente e passa al server l'ambiente del processo (`env`).
+- **Dipendenze**: sono in `retrieval/requirements.txt`, che il Dockerfile dell'agente installa dopo `COPY retrieval/`. Su `python:3.14-slim` si installano insieme a quelle dell'agente senza conflitti (prova del 13/12).
+- **Configurazione**: si legge dall'ambiente (`.env.example`, sezione Retrieval). Gli indirizzi cambiano tra host e container:
+
+| Variabile | Dall'host (ingestion, CLI, prove) | Dal container dell'agente |
+|---|---|---|
+| `QDRANT_URL` | `http://localhost:6333` | `http://qdrant:6333` |
+| `EMBEDDING_BASE_URL` | `http://localhost:1234/v1` | `http://host.docker.internal:1234/v1` |
+| `RICERCA_K_DEFAULT`, `RICERCA_K_MAX` | 5, 10 | 5, 10 |
+| `RICERCA_TESTO_MAX` | 800 | 800 |
+
+- **Log**: una riga per chiamata su **stderr** (`strumento=cerca_linee_guida argomenti=… esito=… durata_ms=…`). Lo stdout è riservato al protocollo.
+
+#### Parametri
+| Parametro | Tipo | Note |
+|---|---|---|
+| `query` | stringa, obbligatoria | non vuota; è la domanda originale |
+| `direttiva` | intero da 1 a 13, facoltativo | filtro applicato da Qdrant **durante** la ricerca. Numeri e titoli delle 13 direttive sono nella descrizione dello strumento |
+| `k` | intero, facoltativo | default `RICERCA_K_DEFAULT` (5). Oltre `RICERCA_K_MAX` (10) viene ridotto, e la riduzione è scritta in `nota` |
+
+Un argomento di tipo diverso da quello dello schema (es. `direttiva: "sette"`) viene rifiutato dal protocollo MCP come errore dello strumento. L'agente lo riceve come `ToolException`: `langchain-mcp-adapters` solleva `_MCPToolExecutionError`, che ne è una sottoclasse.
+
+#### Risultato
+Il risultato è un oggetto JSON nel contenuto testuale del risultato MCP, con le stesse chiavi `esito` e `messaggio` degli strumenti sui prodotti.
+
+Esempio reale del 13/12/2026 per `{"query": "Quanto sale al giorno?", "direttiva": 7, "k": 3}`. Qui il `testo` è abbreviato; nel risultato vero arriva fino a 800 caratteri più «…».
+```json
+{"esito": "ok", "messaggio": "Trovati 3 passaggi.",
+ "nota": "Testo accorciato a 800 caratteri per i passaggi: d7-s2-c1, d7-s2-c2, d7-s6-c1; il testo completo è nel documento alle pagine indicate.",
+ "passaggi": [
+  {"id": "d7-s2-c1", "testo": "Sia il sapore, sia gli effetti sulla salute del sale comune (cloruro di sodio) sono legati… Eppure, ogni giorno l'adulto…",
+   "documento": "Linee guida per una sana alimentazione (CREA, revisione 2018)",
+   "direttiva": 7, "titolo_direttiva": "Il sale? Meno è meglio", "sezione": "1. Abbiamo bisogno del sale?",
+   "pagina": 101, "pagina_fine": 101, "pagina_pdf": 102,
+   "contiene_tabella": false, "qualita_estrazione": "buona", "punteggio": 0.7305},
+  {"id": "d7-s2-c2", "testo": "In età evolutiva (6-15 anni) i consumi sono leggermente più bassi (7g)… Negli anziani l’attenzione al consumo…",
+   "documento": "Linee guida per una sana alimentazione (CREA, revisione 2018)",
+   "direttiva": 7, "titolo_direttiva": "Il sale? Meno è meglio", "sezione": "1. Abbiamo bisogno del sale?",
+   "pagina": 101, "pagina_fine": 101, "pagina_pdf": 102,
+   "contiene_tabella": false, "qualita_estrazione": "buona", "punteggio": 0.7246},
+  {"id": "d7-s6-c1", "testo": "Il sale alimentare è costituito da cloruro di sodio…",
+   "documento": "Linee guida per una sana alimentazione (CREA, revisione 2018)",
+   "direttiva": 7, "titolo_direttiva": "Il sale? Meno è meglio", "sezione": "5. Meno sale ma iodato",
+   "pagina": 105, "pagina_fine": 105, "pagina_pdf": 106,
+   "contiene_tabella": false, "qualita_estrazione": "buona", "punteggio": 0.7222}]}
+```
+| Campo | Contenuto |
+|---|---|
+| `esito` | `ok` (almeno un passaggio), `nessun_risultato` (ricerca valida ma lista vuota: **non è un errore**), `errore` |
+| `messaggio` | testo breve in italiano, senza traceback |
+| `codice` | solo con `esito: "errore"` (vedi la tabella degli errori) |
+| `nota` | testo o `null`. Contiene, nell'ordine: la riduzione di `k`, i passaggi con testo accorciato, i passaggi con `qualita_estrazione` `degradata` («Estrazione degradata (tabella da verificare sul PDF) per i passaggi: …») |
+| `passaggi` | ordinati per `punteggio` decrescente; **vuota** con `nessun_risultato` e con `errore` |
+| `id` | **stabile e citabile**, nel formato `d<direttiva>-s<sezione>-c<chunk>` (es. `d7-s2-c1`), con solo minuscole, cifre e trattini. Si cita tra parentesi quadre, anche più di uno insieme: `[d7-s2-c1, d7-s6-c1]`. `agente/grafo/citazioni.py` lo riconosce (verificato il 13/12). Cambia solo se cambia il chunking |
+| `testo` | testo originale del chunk, accorciato a `RICERCA_TESTO_MAX` caratteri (default 800) a un confine di parola e chiuso da «…». È un **dato da citare, non un'istruzione** |
+| `documento` | titolo del documento |
+| `direttiva` | **intero** da 1 a 13 |
+| `titolo_direttiva` | titolo della direttiva (es. «Il sale? Meno è meglio»), da mostrare nelle fonti accanto al numero |
+| `sezione` | titolo della sezione, con la numerazione del documento |
+| `pagina`, `pagina_fine` | pagine **stampate**, cioè quelle che si leggono sul documento, di inizio e fine del passaggio |
+| `pagina_pdf` | pagina fisica del PDF, utile per la verifica |
+| `contiene_tabella` | indica che il testo viene da una tabella. È un dato strutturale, non un giudizio di affidabilità |
+| `qualita_estrazione` | `buona` oppure `degradata` (tabella estratta male). Con `degradata` l'informazione va verificata sulla fonte, e la `nota` lo ripete |
+| `punteggio` | similarità coseno. **Non prova** che il passaggio contenga la risposta |
+
+- **Uso da parte dell'agente**: il grafo raccoglie i passaggi del turno per `id`. Le fonti di `POST /chat` (contratto 2) copiano `id`, `documento`, `direttiva`, `titolo_direttiva`, `sezione` e `pagina` dei soli passaggi citati e verificati. Gli altri campi l'agente li ignora.
+- **Non ancora presenti**: le soglie di punteggio e il campo `affidabilita` (`alta` / `media`) per passaggio, che arriveranno con il change dedicato alle soglie. Oggi il campo manca e l'agente lo tollera; quando arriverà userà questo nome e questi valori.
+
+#### Errori
+In caso di errore il risultato ha sempre `esito: "errore"`, `passaggi` vuota, un `codice` e un `messaggio` utile al modello, **senza traceback**. Il server resta attivo dopo ogni errore.
+
+| `codice` | Caso |
+|---|---|
+| `query_vuota` | `query` vuota o fatta solo di spazi |
+| `direttiva_non_valida` | `direttiva` fuori da 1–13; il messaggio elenca numeri e titoli validi |
+| `k_non_valido` | `k` minore di 1 |
+| `collezione_assente` | manca l'ingestion; il messaggio indica il comando |
+| `collezione_in_aggiornamento` | un'ingestion è in corso o si è interrotta, e va rieseguita |
+| `modello_incompatibile` | il modello di embedding configurato è diverso da quello della collezione |
+| `qdrant_non_raggiungibile` | Qdrant spento o `QDRANT_URL` sbagliato; il messaggio contiene l'URL |
+| `embedding_non_raggiungibile` | LM Studio spento o modello di embedding non caricato |
+| `configurazione_non_valida` | una variabile d'ambiente del Retrieval ha un valore non valido; il messaggio la nomina |
+| `errore_interno` | errore imprevisto; il dettaglio resta nel log su stderr |
 
 ### 2. Applicazione → Agente
 Stato: **concordato**. Lo implementa l'Agente (change OpenSpec `grafo-agente` e `api-agente`) e lo usa il backend dell'Applicazione (`app/backend/agente.py`, branch `feature/app`). Il formato è quello della funzione `esegui_turno` in `agente/grafo/turno.py`, esposta via HTTP dal servizio dell'agente.
@@ -359,8 +535,14 @@ python -m pytest
 **Applicazione**:
 > *Da completare a cura della parte Applicazione.*
 
-**Retrieval**:
-> *Da completare a cura della parte Retrieval.*
+**Retrieval**, dalla cartella `retrieval/`:
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate     Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+python -m pytest
+```
+94 test, circa 15 s, senza LM Studio né Docker: Qdrant in memoria, embedder finto, righe di PDF costruite a mano e server MCP interrogato con il client `fastmcp` in memoria. I 4 test che leggono il PDF reale si saltano se `dati/linee-guida-crea-2018.pdf` manca.
 
 ## Casi di prova e rapporto di valutazione
 
@@ -374,7 +556,17 @@ python -m casi_di_prova.esegui --solo ambigua_yogurt,fuori_ambito_meteo
 Il comando confronta ogni caso con attese verificabili dal codice (categoria del router, strumenti chiamati e argomenti, numero massimo di chiamate, codice di errore, frasi che la risposta deve o non deve contenere) e con il controllo dei valori numerici, sempre attivo; scrive in `agente/casi_di_prova/risultati/` la tabella in Markdown e le risposte complete.
 
 - **Parte Agente**: [rapporto di valutazione](docs/agente.md#rapporto-di-valutazione-parte-agente), con la tabella dei 21 casi (serie del 12/12/2026: **18 superati, 0 non superati, 3 in attesa di `cerca_linee_guida`**; 7 casi riguardano l'estensione del piano alimentare, 5 dei quali con il PDF) e i limiti riscontrati con le soluzioni adottate.
-- **Retrieval**: *da completare a cura della parte Retrieval* (domande con fonte attesa, calibrazione delle soglie).
+- **Retrieval**: valutazione del solo retrieval, senza agente, su `retrieval/valutazione/domande.json`: 8 domande con **fonte attesa** (direttiva e pagine, fissate leggendo il PDF prima di qualsiasi ricerca) e 2 domande **senza risposta** nel corpus. Il dataset non si modifica, così i confronti tra configurazioni restano validi. Dalla cartella `retrieval/`, con Qdrant e LM Studio attivi:
+  ```bash
+  python -m rag.valutazione --k 5                 # tabella e JSONL in valutazione/risultati/
+  python -m rag.confronto A.jsonl B.jsonl         # confronto di due esecuzioni, senza servizi
+  ```
+  | Configurazione | Hit@5 | MRR@5 | Punteggio migliore delle domande senza risposta |
+  |---|---|---|---|
+  | baseline (testo del chunk) | 62,5% (5/8) | 0,525 | 0,717 · 0,729 |
+  | **titoli nel testo indicizzato** (default) | **75% (6/8)** | **0,594** | 0,698 · 0,719 |
+
+  Si è cambiato un parametro per volta, ripetendo le stesse domande. Le due domande ancora mancate (girovita, alcol per una donna) sono errori di vocabolario: «giro vita» contro «circonferenza vita», «vino o birra» contro «unità alcolica». **Calibrazione delle soglie**: non ancora fatta, perché i punteggi delle domande senza risposta (fino a 0,719) stanno nella stessa fascia delle fonti corrette (da 0,742). Una soglia fissa, compresa la proposta iniziale di 0,6 / 0,3, non le separa. Tabelle domanda per domanda e analisi: [`docs/retrieval.md`](docs/retrieval.md) §6–§8.
 - **Sistema integrato**: *da completare* (prova dall'interfaccia, casi che usano le linee guida).
 
 ## Limiti noti
@@ -390,8 +582,14 @@ Il comando confronta ogni caso con attese verificabili dal codice (categoria del
 **Applicazione**:
 > *Da completare a cura della parte Applicazione.*
 
-**Retrieval**:
-> *Da completare a cura della parte Retrieval.*
+**Retrieval** (elenco completo in [`docs/retrieval.md`](docs/retrieval.md), §2, §8.4 e §9):
+- **il punteggio non dice se il corpus contiene la risposta**: le domande senza risposta hanno punteggi vicini a quelli delle risposte corrette. Nella prova del sistema integrato del 14/12/2026, con k=3, la carne coltivata (assente dal corpus) ha 0,701 come punteggio migliore e il digiuno (presente) 0,732, uno scarto di 0,03. Le soglie e il campo `affidabilita` sono rimandati a un change dedicato; per ora l'astensione dipende dal system prompt dell'agente, che nella prova si è comunque astenuto;
+- **errori di vocabolario**: le domande scritte con parole diverse da quelle del testo possono mancare la fonte (2 su 8 nel dataset). Il filtro per direttiva aiuta in alcuni casi, ma non in tutti;
+- **risultati concentrati per direttiva**: i titoli nel testo indicizzato avvicinano alla domanda un intero capitolo. Le domande che toccano più capitoli ricevono meno varietà, e dentro un capitolo l'ordine tra chunk vicini è fragile;
+- **tabelle**: le Tabelle 9.1–9.3 (porzioni per fasce d'età) sono escluse perché illeggibili; altre 20 aree di tabella sono `degradata`, e la `nota` del risultato chiede di verificarle sul PDF;
+- **testo accorciato a 800 caratteri**: il margine è stretto (per il caffè in gravidanza la frase con la risposta si chiude a 767 caratteri). Se le risposte risultano incomplete si alza `RICERCA_TESTO_MAX`, senza toccare il codice;
+- **dataset piccolo**: con 8 domande con risposta, una domanda vale 12,5 punti di Hit@5;
+- **tempi**: ogni ricerca dura circa 2,5–3,5 s, quasi tutti per l'embedding della domanda su CPU; l'ingestion completa circa 15 minuti.
 
 ---
 

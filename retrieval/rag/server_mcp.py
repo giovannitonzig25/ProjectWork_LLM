@@ -23,22 +23,9 @@ from pydantic import Field
 from rag.configurazione import ConfigurazioneNonValida, carica
 from rag.documento import TITOLI_DIRETTIVE
 from rag.ricerca import cerca
+from rag.testo import accorcia
 
 log = logging.getLogger("rag.server_mcp")
-
-QUOTA_CONFINE = 0.8  # si taglia all'ultimo spazio solo se cade oltre l'80% del massimo
-PUNTEGGIATURA_DI_CODA = " \t\n,;:.–-("
-
-
-def accorcia(testo: str, massimo: int) -> tuple[str, bool]:
-    """Testo entro `massimo` caratteri più «…», tagliato a un confine di parola. Restituisce (testo, accorciato)."""
-    if len(testo) <= massimo:
-        return testo, False
-    taglio = testo[:massimo]
-    spazio = max(taglio.rfind(" "), taglio.rfind("\n"))
-    if spazio > massimo * QUOTA_CONFINE:
-        taglio = taglio[:spazio]
-    return taglio.rstrip(PUNTEGGIATURA_DI_CODA) + "…", True
 
 
 def adatta(risultato: dict, testo_max: int) -> dict:

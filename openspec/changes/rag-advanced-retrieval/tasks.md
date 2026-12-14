@@ -5,7 +5,7 @@ Comandi da `retrieval/` con il venv `retrieval/.venv` e `PYTHONUTF8=1`. Si resta
 ## 1. Preparazione e `accorcia` condivisa (D9)
 
 - [x] 1.1 Creare `retrieval/.venv` su questo PC e installare `requirements.txt` senza aggiungere pacchetti. Verifica: `pip check` è pulito e `pytest` passa con gli stessi 94 test di `f3beec5`.
-- [ ] 1.2 Spostare `accorcia` (con `QUOTA_CONFINE` e `PUNTEGGIATURA_DI_CODA`) in `rag/testo.py`, senza import. `server_mcp.py` la importa da lì. Verifica: `pytest` passa senza modificare i test, e `python -I -c "import sys; sys.path.insert(0,'.'); import rag.testo; assert 'fastmcp' not in sys.modules"` termina senza errori. Commit `refactor(retrieval): accorcia in un modulo senza dipendenze`.
+- [x] 1.2 Spostare `accorcia` (con `QUOTA_CONFINE` e `PUNTEGGIATURA_DI_CODA`) in `rag/testo.py`, senza import. `server_mcp.py` la importa da lì. Verifica: `pytest` passa senza modificare i test, e `python -I -c "import sys; sys.path.insert(0,'.'); import rag.testo; assert 'fastmcp' not in sys.modules"` termina senza errori. Commit `refactor(retrieval): accorcia in un modulo senza dipendenze`.
 
 ## 2. Configurazione delle modalità (D10)
 

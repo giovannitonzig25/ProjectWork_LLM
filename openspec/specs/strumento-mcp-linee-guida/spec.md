@@ -38,7 +38,7 @@ La descrizione SHALL elencare le 13 direttive con numero e titolo, spiegare quan
 - **THEN** la descrizione contiene i numeri da 1 a 13, ciascuno con il titolo della sua direttiva
 
 ### Requirement: Stesso risultato della ricerca
-Lo strumento SHALL restituire il risultato della ricerca esistente con gli stessi argomenti, serializzato in JSON: stesse chiavi (`esito`, `messaggio`, `nota`, `passaggi` e `codice` sugli errori), stessi passaggi nello stesso ordine e con gli stessi campi. Unica eccezione: `testo` e `nota` possono differire per la troncatura. `direttiva` MUST restare un intero e `titolo_direttiva` MUST essere presente.
+Lo strumento SHALL restituire il risultato della ricerca esistente con gli stessi argomenti, serializzato in JSON: stesse chiavi (`esito`, `messaggio`, `nota`, `passaggi`, `codice` sugli errori e quelle della modalità), stessi passaggi nello stesso ordine e con gli stessi campi. Unica eccezione: `testo` e `nota` possono differire per la troncatura. `direttiva` MUST restare un intero e `titolo_direttiva` MUST essere presente.
 
 #### Scenario: Ricerca filtrata
 - **GIVEN** la collezione indicizzata, Qdrant e LM Studio attivi
@@ -48,6 +48,11 @@ Lo strumento SHALL restituire il risultato della ricerca esistente con gli stess
 #### Scenario: Citazioni verificabili dall'agente
 - **WHEN** l'agente legge `passaggi[*].id` dal risultato
 - **THEN** ogni id è composto solo da minuscole, cifre e trattini, e corrisponde a un passaggio presente nello stesso risultato
+
+#### Scenario: Campi della modalità
+- **GIVEN** `RICERCA_MODALITA` uguale a `riscrittura` nell'ambiente del server
+- **WHEN** si chiama lo strumento con una query valida
+- **THEN** il risultato ha `modalita` uguale a `riscrittura`, `query_usate` con la domanda originale per prima e `punteggio_rrf` in ogni passaggio
 
 ### Requirement: Testo accorciato a una lunghezza massima
 Lo strumento SHALL accorciare il `testo` di ogni passaggio più lungo del massimo configurato (`RICERCA_TESTO_MAX`, default 800 caratteri), tagliando a un confine di parola e terminando con «…». Un testo entro il massimo MUST restare identico. Chunk indicizzati, embedding e risultato della ricerca da terminale MUST NOT cambiare.
@@ -133,3 +138,50 @@ Il server SHALL leggere l'indirizzo di Qdrant e quello del servizio di embedding
 - **GIVEN** `QDRANT_URL=http://qdrant:6333` ed `EMBEDDING_BASE_URL=http://host.docker.internal:1234/v1` nell'ambiente del processo che avvia il server
 - **WHEN** il server esegue una ricerca
 - **THEN** interroga quegli indirizzi
+
+### Requirement: Schema identico in tutte le modalità
+Nome, descrizione dei parametri e schema di `cerca_linee_guida` SHALL essere gli stessi in tutte le modalità: `query`, `direttiva` e `k`, senza un parametro per la modalità. Cambiare `RICERCA_MODALITA` MUST NOT richiedere modifiche all'agente.
+
+#### Scenario: Schema con modalità avanzata
+- **GIVEN** un server avviato con `RICERCA_MODALITA` uguale a `entrambe` e uno avviato in `base`
+- **WHEN** un client MCP legge lo schema di `cerca_linee_guida` da entrambi
+- **THEN** i due schemi hanno gli stessi parametri, con gli stessi tipi, e nessuno dei due ha un parametro per la modalità
+
+#### Scenario: Modalità non valida nel server
+- **GIVEN** `RICERCA_MODALITA` uguale a `ibrida` nell'ambiente del server
+- **WHEN** si chiama lo strumento
+- **THEN** `esito` è `errore` con `codice` `configurazione_non_valida`, il messaggio nomina `RICERCA_MODALITA` e il server resta attivo
+
+### Requirement: Ripiego senza errore verso l'agente
+Quando il modello generativo fallisce durante una chiamata dello strumento, il risultato SHALL avere l'esito della ricerca con il ripiego (`ok` o `nessun_risultato`), senza `codice`, e la `nota` MUST dichiarare il ripiego insieme alle altre indicazioni (riduzione di k, testo accorciato, estrazione degradata).
+
+#### Scenario: Riscrittura non riuscita
+- **GIVEN** `RICERCA_MODALITA` uguale a `riscrittura` e il modello generativo che va in timeout
+- **WHEN** si chiama lo strumento con una query valida
+- **THEN** `esito` è `ok`, non c'è `codice`, `query_usate` contiene solo la domanda originale e `nota` dichiara il ripiego della riscrittura
+
+#### Scenario: Ripiego e testo accorciato
+- **GIVEN** un reranking che ripiega e un passaggio più lungo di `RICERCA_TESTO_MAX`
+- **WHEN** lo strumento restituisce il risultato
+- **THEN** `nota` contiene sia il ripiego del reranking sia l'id del passaggio accorciato
+
+### Requirement: Affidabilità e lista vuota per soglia nello strumento
+Lo strumento SHALL restituire `affidabilita` in ogni passaggio e la lista vuota per soglia come `nessun_risultato`, con lo stesso messaggio della ricerca. La parte della `nota` sull'affidabilità MUST precedere quelle sul testo accorciato e sull'estrazione degradata. Lo schema dei parametri MUST NOT cambiare. La descrizione MUST spiegare `affidabilita` e la lista vuota per soglia.
+
+#### Scenario: Passaggio media dallo strumento
+- **GIVEN** la soglia bassa 0.70, la soglia alta 0.74 e una ricerca con un passaggio di punteggio 0.72 il cui testo supera il massimo
+- **WHEN** si chiama lo strumento
+- **THEN** il passaggio ha `affidabilita` `media` e la `nota` riporta prima l'affidabilità media e poi la troncatura
+
+#### Scenario: Lista vuota per soglia dallo strumento
+- **GIVEN** tutti i candidati sotto la soglia bassa
+- **WHEN** si chiama lo strumento
+- **THEN** il risultato ha `esito` `nessun_risultato`, nessun `codice`, `passaggi` vuota e il server resta attivo
+
+#### Scenario: Affidabilità nella descrizione
+- **WHEN** un client MCP legge la descrizione di `cerca_linee_guida`
+- **THEN** la descrizione nomina `affidabilita` con i valori `alta` e `media` e dice che con una lista vuota bisogna dichiarare che l'informazione manca
+
+#### Scenario: Schema invariato
+- **WHEN** un client MCP elenca gli strumenti con soglie a 0 e con soglie calibrate
+- **THEN** lo schema dei parametri di `cerca_linee_guida` è identico nei due casi

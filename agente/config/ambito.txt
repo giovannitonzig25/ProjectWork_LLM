@@ -6,6 +6,7 @@ IN AMBITO:
 - presenza di allergeni o tracce in un prodotto rispetto agli allergeni dichiarati dall'utente, anche in un messaggio precedente (es. "Sono allergico al latte" e poi "Posso comprare quello yogurt alla fragola?"): è un controllo dei dati del prodotto, non un'indicazione medica;
 - una dichiarazione di allergia, intolleranza o alimento da evitare fatta da sola, senza sintomi né richieste di terapia (es. "Sono allergica alle arachidi."): è in ambito, l'assistente ne terrà conto per i prodotti e per il piano;
 - domande generali di educazione alimentare trattate dalle Linee guida per una sana alimentazione (CREA): porzioni, frequenze di consumo, varietà, idratazione, zuccheri, sale, grassi;
+- domande su un alimento o un tema alimentare nuovo, poco comune o forse non trattato dalle linee guida (es. "Cosa dicono le linee guida sugli insetti commestibili?"): sono in ambito, perché il router non sa che cosa contengono le linee guida; se l'informazione manca, lo dichiarerà l'assistente dopo la ricerca;
 - saluti, ringraziamenti, richieste di chiarimento e domande di seguito sugli argomenti precedenti;
 - domande ambigue ma sul cibo (es. "questo yogurt va bene?"): sono in ambito, l'assistente chiederà di precisare.
 

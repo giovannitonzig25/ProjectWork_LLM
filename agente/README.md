@@ -81,7 +81,7 @@ Variabili d'ambiente, descritte in `.env.example` nella root:
 | `HEALTH_TIMEOUT` | `5` | secondi massimi per il controllo del modello in `/health` |
 | `AGENTE_PORTA` | `8000` | porta del servizio nel container |
 | `LLM_REASONING` | vuoto | `reasoning_effort` del modello dell'agente; vuoto = non inviato (ragionamento attivo, configurazione scelta per E4B); `none` lo spegne: più veloce ma peggiore con gli strumenti |
-| `LLM_REASONING_ROUTER` | come `LLM_REASONING` | `reasoning_effort` del solo router |
+| `LLM_REASONING_ROUTER` | come `LLM_REASONING` (consigliato `none`, D34) | `reasoning_effort` del router e dell'estrazione del profilo del piano |
 | `MAX_PASSI` | `5` | esecuzioni massime del nodo strumenti per turno |
 | `MCP_CONFIG`, `AMBITO_PATH` | `config/mcp_server.json`, `config/ambito.txt` | file di configurazione |
 | `NOME_STRUMENTO_RICERCA` | `cerca_linee_guida` | strumento i cui passaggi servono a verificare le citazioni |

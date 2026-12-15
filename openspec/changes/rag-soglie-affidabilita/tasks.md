@@ -33,7 +33,7 @@ Comandi da `retrieval/` con il venv `retrieval/.venv` e `PYTHONUTF8=1`. Si lavor
 - [x] 5.3 `docs/retrieval.md` §11 con: criterio D6, tabella di calibrazione, valori scelti e confronto con la previsione, effetto con e senza soglie (liste vuote, fonti in `media`), prove 5.1–5.2, limiti (poche domande, dipendenza da modello/arricchimento/modalità, domande senza risposta sopra soglia). Verifica: il §11 cita i file dei risultati con il loro nome.
 - [x] 5.4 Contratto 1 in `docs/contratti.md`: campo `affidabilita` nella tabella; tolta la riga «Non ancora presenti»; nuova causa di `nessun_risultato` con il messaggio; parte della nota e suo ordine; variabili. Stessa sezione copiata nel README principale; `retrieval/README.md` con il comando di calibrazione e la nota sulla ricalibrazione. Verifica: `git diff` di `docs/contratti.md` e `README.md` tocca solo il contratto 1 e le sezioni del Retrieval.
 - [x] 5.5 `CLAUDE.md`, solo la sezione Retrieval: Stato (soglie fatte, valori, test), tolto «Non ancora fatto: soglie», Decisioni prese. Verifica: `git diff CLAUDE.md` non tocca altre sezioni; `pytest` passa tutto; `openspec validate rag-soglie-affidabilita` è pulito. Commit `docs(retrieval): soglie, affidabilità e calibrazione`.
-- [ ] 5.6 Testo del messaggio per Alberto (contratto 1 additivo, comportamento atteso, rollback con soglie a 0), da far inviare all'utente. Verifica: il testo è nella risposta finale della sessione, non in un file versionato.
+- [x] 5.6 Testo del messaggio per Alberto (contratto 1 additivo, comportamento atteso, rollback con soglie a 0), da far inviare all'utente. Verifica: il testo è nella risposta finale della sessione, non in un file versionato.
 
 ## Workflow follow-up
 

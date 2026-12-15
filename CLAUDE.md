@@ -277,7 +277,7 @@ Proprietario: *da indicare*. Contenuto: ingestion delle linee guida CREA, collez
 - Si cambia un parametro per volta e si ripetono le stesse domande (Lez. 7).
 
 ### Stato (15/12/2026)
-- **Fatto, ma non ancora su `dev`**: la baseline di ingestion e ricerca è sul branch `feature/rag`. I change OpenSpec sono archiviati in `openspec/changes/archive/2026-12-13-rag-ingestion-baseline/` `openspec/changes/archive/2026-12-13-rag-metadata-enrichment/` e `openspec/changes/archive/2026-12-13-rag-mcp-server/`; le spec correnti sono `openspec/specs/ingestion-linee-guida/`, `openspec/specs/ricerca-linee-guida/` e `openspec/specs/strumento-mcp-linee-guida/`.
+- **Fatto, ma non ancora su `dev`**: il lavoro del Retrieval è sul branch `feature/rag`. I change OpenSpec sono archiviati in `openspec/changes/archive/`: `2026-12-13-rag-ingestion-baseline/`, `2026-12-13-rag-metadata-enrichment/`, `2026-12-13-rag-mcp-server/`, `2026-12-15-rag-advanced-retrieval/` e `2026-12-15-rag-soglie-affidabilita/`. Le spec correnti sono in `openspec/specs/`: `ingestion-linee-guida/`, `ricerca-linee-guida/`, `strumento-mcp-linee-guida/`, `ricerca-avanzata-linee-guida/` e `soglie-affidabilita-linee-guida/`.
 - Codice in `retrieval/rag/`, comandi da `retrieval/` (vedi `retrieval/README.md`):
   - `python -m rag.ingestion [--solo-analisi] [--ricrea] [--solo-indici]`
   - `python -m rag.ricerca "domanda" [--direttiva N] [--tabella si|no] [--k K] [--json]`
@@ -298,13 +298,13 @@ Proprietario: *da indicare*. Contenuto: ingestion delle linee guida CREA, collez
   - 94 test;
   - prova reale con un client stdio e con il client dell'agente (`langchain-mcp-adapters` 0.3.2), entrambe su Python 3.13;
   - esecuzione nel container dell'agente (Python 3.14) verificata dall'Agente il 14/12 (`docs/retrieval.md` §9.5).
-- **Change `rag-advanced-retrieval`** (in corso, da archiviare dopo l'approvazione), risultati e limiti in `docs/retrieval.md` §10:
+- **Change `rag-advanced-retrieval`** (archiviato il 15/12), risultati e limiti in `docs/retrieval.md` §10 e, per il turno dell'agente, in `docs/rag-agente.md`:
   - `RICERCA_MODALITA` = `base` (default) | `riscrittura` | `reranking` | `entrambe`; il modello generativo è `google/gemma-4-e4b` su LM Studio, con output JSON vincolato e ripiego dichiarato nella `nota` se fallisce;
   - contratto 1: solo campi aggiunti (`modalita`, `query_usate`, `punteggio_rrf`), schema dello strumento invariato;
   - domande composte in `retrieval/valutazione/domande_composte.json` (`domande.json` invariato);
   - confronto del 14/12 (k=5): `entrambe` Hit@5 100% e MRR@5 0,917 (base 75% e 0,594), nessuna domanda peggiorata, ma latenza media 44 s per ricerca su CPU (base 2,3 s);
   - limiti: il reranker non si è mai astenuto; `gemma-4-e4b` ragiona anche con `reasoning_effort=none` in 4 domande su 13 (ripiego della riscrittura); 190 test.
-- **Change `rag-soglie-affidabilita`** (branch `feature/rag-soglie`, da archiviare dopo `rag-advanced-retrieval`); risultati, prove reali e limiti in `docs/retrieval.md` §11:
+- **Change `rag-soglie-affidabilita`** (archiviato il 15/12); risultati, prove reali e limiti in `docs/retrieval.md` §11:
   - `RICERCA_SOGLIA_BASSA`=**0.70** e `RICERCA_SOGLIA_ALTA`=**0.76** sulla similarità coseno, applicate in un solo punto (dopo la fusione, prima del reranking) in tutte le modalità; 0 e 0 = comportamento di prima (rollback);
   - sotto la bassa il passaggio si esclude; se non resta nulla, `nessun_risultato` senza `codice` con «Nessun passaggio raggiunge la soglia di pertinenza (0.70)…»; ogni passaggio ha `affidabilita` `alta`/`media`, e la `nota` elenca gli id `media`;
   - contratto 1: solo aggiunte (`affidabilita`, nuova causa di `nessun_risultato`, parte della nota), schema dello strumento invariato;

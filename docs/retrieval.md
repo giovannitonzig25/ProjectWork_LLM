@@ -536,7 +536,7 @@ Alberto ha integrato il server nell'agente (`feature/agente-retrieval`, poi `fea
 
 ## 10. Change `rag-advanced-retrieval`: riscrittura, fusione RRF e reranking (14/12/2026)
 
-Contesto: esercizio 3 della Lez. 8 (p. 25), confrontare riscrittura e scomposizione della domanda e reranking sulle stesse domande. Proposta, design e spec sono in `openspec/changes/rag-advanced-retrieval/`.
+Contesto: esercizio 3 della Lez. 8 (p. 25), confrontare riscrittura e scomposizione della domanda e reranking sulle stesse domande. Proposta, design e spec sono archiviati in `openspec/changes/archive/2026-12-15-rag-advanced-retrieval/`; la spec corrente è `openspec/specs/ricerca-avanzata-linee-guida/`.
 
 ### 10.1 Decisioni
 - **Quattro modalità** scelte dalla configurazione del server con `RICERCA_MODALITA`, non dallo strumento (Lez. 8 p. 19):
@@ -635,6 +635,9 @@ Rispetto a `base`: **riscrittura** migliora sale e alcol, peggiora zuccheri; **r
 **Test automatici**: 190 (erano 94). I nuovi coprono configurazione, client generativo, fasi avanzate (riscrittura, RRF, reranking, nota), integrazione nella ricerca e nel server MCP, e valutazione e confronto per modalità; tutti con modello e servizi finti.
 
 ## 11. Change `rag-soglie-affidabilita`: soglie sullo score e affidabilità (15/12/2026)
+
+Proposta, design e spec sono archiviati in `openspec/changes/archive/2026-12-15-rag-soglie-affidabilita/`; la spec corrente è `openspec/specs/soglie-affidabilita-linee-guida/`.
+
 Obiettivo (Lez. 8, esercizio 4): escludere i passaggi poco simili alla domanda, dichiarare una lista vuota quando non resta nulla e segnare come `media` i passaggi da verificare sulla fonte. Prima di questo change la ricerca restituiva sempre k passaggi, e il reranker non si è mai astenuto (§10.4).
 
 Come funziona (design D1–D5):

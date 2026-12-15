@@ -656,7 +656,7 @@ Il comando confronta ogni caso con attese verificabili dal codice (categoria del
   | Latenza media / massima per ricerca | 2,3 s / 2,5 s | 20,3 s / 38,1 s | 34,3 s / 75,6 s | 44,1 s / 91,2 s |
   | Ripieghi | 0 | riscrittura 4 | reranking 1 | riscrittura 4, reranking 1 |
 
-  `entrambe` migliora 5 domande e non ne peggiora nessuna, e risolve i due errori di vocabolario (girovita e alcol). `riscrittura` da sola peggiora la domanda sugli zuccheri. In `base` l'esecuzione è equivalente alla baseline (stessi id nelle stesse posizioni). Analisi domanda per domanda: [`docs/retrieval.md`](docs/retrieval.md) §10. Questo confronto è stato fatto senza soglie.
+  `entrambe` migliora 5 domande e non ne peggiora nessuna, e risolve i due errori di vocabolario (girovita e alcol). `riscrittura` da sola peggiora la domanda sugli zuccheri. In `base` l'esecuzione è equivalente alla baseline (stessi id nelle stesse posizioni). Analisi domanda per domanda: [`docs/retrieval.md`](docs/retrieval.md) §10. Questo confronto è stato fatto senza soglie. Nel turno completo dell'agente, misurato il 15/12 su 2 domande con una ricerca per turno, `entrambe` aggiunge circa 35 s, cioè +10–15% su turni di 4–5,5 minuti ([`docs/rag-agente.md`](docs/rag-agente.md) §1.4).
 
   **Soglie sul punteggio** (calibrazione del 15/12/2026, `base`, k = 5): alle 13 domande si aggiungono quelle di `valutazione/domande_soglie.json`, cioè 6 domande senza risposta (l'assenza è verificata sul testo dei chunk prima di ogni ricerca), il digiuno e due domande con filtro per direttiva. Il totale è di 22 domande, 8 delle quali senza risposta:
   ```bash
@@ -696,7 +696,7 @@ Il comando confronta ogni caso con attese verificabili dal codice (categoria del
 - **testo accorciato a 800 caratteri**: il margine è stretto (per il caffè in gravidanza la frase con la risposta si chiude a 767 caratteri). Se le risposte risultano incomplete si alza `RICERCA_TESTO_MAX`, senza toccare il codice;
 - **dataset piccolo**: con 8 domande con risposta, una domanda vale 12,5 punti di Hit@5;
 - **tempi**: in `base` ogni ricerca dura circa 2,5–3,5 s, quasi tutti per l'embedding della domanda su CPU; l'ingestion completa circa 15 minuti;
-- **modalità avanzate lente su CPU**: in `entrambe` una ricerca dura in media 44 s e fino a 91 s. L'agente usa lo stesso modello in LM Studio, quindi le chiamate si mettono in coda con le sue e un turno con più ricerche si allunga di minuti. Per questo il default resta `base`;
+- **modalità avanzate lente su CPU**: in `entrambe` una ricerca dura in media 44 s e fino a 91 s. L'agente usa lo stesso modello in LM Studio, quindi le chiamate si mettono in coda con le sue. Con una ricerca il turno si allunga di circa 35 s (`docs/rag-agente.md` §1.4); con più ricerche si allunga di minuti e si avvicina al timeout del turno di 600 s. Per questo il default resta `base`;
 - **il reranker non si astiene**: sulle 2 domande senza risposta non ha mai restituito una lista vuota. Tiene invece passaggi «correlati», quindi non sostituisce le soglie;
 - **ragionamento non sempre disattivato**: in 4 domande su 13 `gemma-4-e4b` ragiona anche con `reasoning_effort=none`, esaurisce i token della riscrittura e la ricerca ripiega sulla sola domanda originale. Il ripiego è dichiarato nella `nota`, e la ricerca non fallisce;
 - **liste corte con il reranking**: 2–3 passaggi in media. In una domanda composta una delle due parti può restare scoperta;

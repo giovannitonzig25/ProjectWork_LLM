@@ -250,11 +250,24 @@ Avvio: `python -m mcp_prodotti.server` dalla cartella `agente/`. Ogni risultato 
 
 ### Server MCP `scheda` (stdio), estensione scheda alimentare
 Avvio: `python -m mcp_scheda.server` dalla cartella `agente/`. Strumenti usati **solo dal ramo `scheda` del grafo** (procedura fissa nel codice, decisione D25), non dal modello dell'assistente; li elenca `GET /health` insieme agli altri. Nel contratto 2 il piano arriva in `risposta` (Markdown) e in `allegato` (PDF); le chiamate compaiono in `strumenti`.
-- **`calcola_fabbisogno(peso_kg, altezza_cm, eta, sesso, attivita, si_allena?, massa_grassa_percentuale?, massa_grassa_kg?, massa_magra_kg?)`**: `sesso` `m`/`f`, `attivita` `sedentaria`/`moderata`/`attiva`; i quattro parametri facoltativi descrivono la composizione corporea (D27).
-  - Esito `ok` con `bmi`, `dispendio_a_riposo` (`energia_kcal` e `formula`: Mifflin-St Jeor, oppure Katch-McArdle con la composizione), `fabbisogno.energia_kcal`, `macronutrienti` (grammi di `proteine`, `grassi`, `carboidrati`), `pasti` (`colazione`, `spuntino`, `pranzo`, `merenda`, `cena` con `energia_kcal`), `avvisi`.
-  - Con la composizione c'è anche `composizione`: `massa_grassa_percentuale`, `massa_magra_kg`, `origine` (`dichiarata`, oppure `stimata` con il default per chi si allena: 17% uomini, 24% donne, e un avviso).
-  - `escluso`, con il rinvio al medico nel messaggio: età sotto 18; BMI sotto 18,5; BMI da 30 senza composizione; massa grassa da 25% (uomini) o da 32% (donne); composizione stimata con BMI da 35.
-  - `errore` per valori non validi, compresa una massa grassa fuori da 3–60%.
+- **`calcola_fabbisogno(peso_kg, altezza_cm, eta, sesso, allenamenti_settimana, obiettivo, lavoro_fisico?)`**: `sesso` `m`/`f`; `allenamenti_settimana` da 0 a 14; `obiettivo` `mantenimento`/`perdere_peso`/`ricomposizione`/`massa`; `lavoro_fisico` vero se il lavoro è fisicamente impegnativo. Il fabbisogno viene dalla **tabella di riferimento** del gruppo (`agente/config/fabbisogno.json`, decisione D33): valore centrale della cella per sesso, peso e altezza, poi le correzioni per età, stile di vita e obiettivo.
+  - Esito `ok` con:
+    - `bmi`;
+    - `calcolo`: `cella`, `intervallo`, `valore_base`, `correzione_eta`;
+    - `livello_attivita` (`id`, `nome`, `correzione_percentuale`) e `obiettivo` (`id`, `nome`, `correzione_percentuale`);
+    - `fabbisogno.energia_kcal`;
+    - `macronutrienti` (grammi di `proteine`, `grassi`, `carboidrati`, secondo l'obiettivo);
+    - `pasti` (`colazione`, `spuntino`, `pranzo`, `merenda`, `cena` con `energia_kcal`);
+    - `avvisi` (fascia più vicina, valore minimo, invito al medico con BMI fuori da 18,5–25);
+    - `fonte`.
+  - `escluso`, con il rinvio nel messaggio, nei casi seguenti:
+    - età sotto 18;
+    - BMI sotto 17 o da 35 in su;
+    - peso e altezza in una cella «—» della tabella;
+    - sottopeso che vuole perdere peso;
+    - massa o ricomposizione senza allenamento;
+    - massa con BMI da 30.
+  - `errore` per valori non validi (peso, altezza o età non plausibili, sesso, allenamenti, obiettivo sconosciuto).
 - **`cerca_alimento(nome?, gruppo?, allergeni_da_escludere?)`**: alimenti generici della tabella `config/alimenti.json` (Tabelle di composizione CREA) con `nome`, `gruppo`, `stato`, `valori_100g` (`energia_kcal`, `proteine`, `carboidrati`, `grassi`, `fibre`), `porzione_g`, `frequenza_settimanale`, `allergeni`, `fonte`. Esiti `ok`, `nessun_risultato` (lista vuota), `errore` (gruppo o allergene sconosciuto, tabella non valida).
 
 Router dell'agente: oltre a `in_ambito` e `fuori_ambito` c'è la categoria `scheda` (richiesta di una scheda o di un piano alimentare personale). La risposta è un **piano a scelta libera** (decisione D27): alternative per pasto, pasto principale per pranzo e cena, settimana tipo e consigli li scrive il codice, il modello solo l'introduzione; lo stesso piano è nel PDF di `allegato`. Le diete per patologie restano `fuori_ambito`. Dettagli in [`agente/README.md`](../agente/README.md#scheda-alimentare-estensione).

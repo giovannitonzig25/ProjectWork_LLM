@@ -222,6 +222,11 @@ Proprietario: *da indicare*. Contenuto: grafo LangGraph, system prompt e control
 - **Modello LLM**: **Gemma 4 E4B** (`google/gemma-4-e4b`, contesto 8192, ragionamento attivo), scelto il 01/12/2026 con una gara su 7 casi di prova (dettagli in `docs/agente.md`). Si cambia solo da `.env`.
 
 - **Server MCP**: server separati, `prodotti` e `scheda` (questa parte) e `linee_guida` del Retrieval con `cerca_linee_guida`. Tutti stdio, avviati nel container dell'agente; il client MCP dell'agente li carica insieme. **Integrato il 14/12** (branch `feature/agente-retrieval`): voce in `agente/config/mcp_server.json` con `cwd` relativo `../retrieval`, `COPY retrieval/` e i suoi requisiti nel Dockerfile; in locale i requisiti di `retrieval/` vanno nel venv dell'agente.
+- **Fabbisogno del piano alimentare (D33, change `fabbisogno-tabella`, 15/12)**:
+  - viene dalla tabella di riferimento del gruppo (`docs/tabella_fabbisogno_calorico_completo.md`, copiata in `agente/config/fabbisogno.json`), con il valore centrale di ogni intervallo e le correzioni per età, stile di vita e obiettivo;
+  - il livello di attività lo decide il codice da allenamenti a settimana e lavoro fisico;
+  - obiettivi: mantenimento, perdere peso, ricomposizione, massa; obiettivo e allenamenti si chiedono se mancano;
+  - la massa grassa non si usa.
 
 ---
 

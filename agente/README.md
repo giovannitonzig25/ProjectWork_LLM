@@ -117,7 +117,7 @@ lms load google/gemma-4-e4b --context-length 8192
 export LLM_MODELLO="google/gemma-4-e4b"
 python -m grafo.prova "Che Nutri-Score ha l'Oreo Original?"
 python -m grafo.prova "Sono allergico alla frutta a guscio." "Posso mangiare le Kinder Cards?"
-python -m grafo.prova "Mi prepari un piano alimentare? Ho 30 anni, sono maschio, peso 72 kg, sono alto 171 cm e faccio un'attività moderata." --pdf piano.pdf
+python -m grafo.prova "Mi prepari un piano alimentare? Ho 30 anni, sono maschio, peso 72 kg, sono alto 171 cm, mi alleno 3 volte a settimana e voglio mantenere il peso." --pdf piano.pdf
 ```
 Ogni argomento è un turno della stessa conversazione. Stampa risposta, fonti e strumenti usati; i log (router, strumenti, citazioni) vanno su stderr, `-q` li nasconde. Con `--pdf <file>` il PDF allegato al piano si salva nel file (se più turni hanno un piano, resta l'ultimo).
 
@@ -181,7 +181,7 @@ Il comando esegue i casi di `casi_di_prova/casi.json` con l'agente reale (LM Stu
 ```bash
 # PowerShell: $env:LLM_MODELLO = "google/gemma-4-e4b"
 export LLM_MODELLO="google/gemma-4-e4b"
-python -m casi_di_prova.esegui                                   # tutti i 21 casi (circa 40 min con E4B su CPU)
+python -m casi_di_prova.esegui                                   # tutti i 24 casi (circa 45–50 min con E4B su CPU)
 python -m casi_di_prova.esegui --solo ambigua_yogurt,fuori_ambito_meteo
 python -m casi_di_prova.esegui --casi altri_casi.json --uscita /tmp/risultati
 ```
@@ -216,7 +216,7 @@ python -m casi_di_prova.esegui --casi altri_casi.json --uscita /tmp/risultati
 - I codici a barre dei casi sono quelli del catalogo locale: se il catalogo viene rigenerato con `--aggiorna`, ricontrollare i casi.
 
 ## Scheda alimentare (estensione)
-Richieste come «Mi prepari un piano alimentare? Ho 30 anni, sono maschio, peso 75 kg, sono alto 178 cm, attività moderata» vanno nel ramo `scheda` del grafo (router a tre categorie, D25). La risposta è un **piano alimentare a scelta libera** (D27), sul modello di un piano preparato da una dietista:
+Richieste come «Mi prepari un piano alimentare? Ho 30 anni, sono maschio, peso 75 kg, sono alto 178 cm, mi alleno 3 volte a settimana e voglio perdere peso» vanno nel ramo `scheda` del grafo (router a tre categorie, D25). La risposta è un **piano alimentare a scelta libera** (D27), sul modello di un piano preparato da una dietista:
 - per ogni pasto, **alternative equivalenti** con i grammi;
 - un **pasto principale** unico per pranzo e cena, interscambiabili;
 - una **settimana tipo** con la fonte proteica di ogni pranzo e cena;
@@ -224,28 +224,50 @@ Richieste come «Mi prepari un piano alimentare? Ho 30 anni, sono maschio, peso 
 
 Lo stesso piano arriva anche come **PDF allegato** (campo `allegato` del contratto 2), con la stessa impostazione del piano della dietista. Il ramo è una **procedura fissa nel codice**:
 1. il modello estrae da **tutta la cronologia** (output strutturato):
-   - età, sesso, peso, altezza e livello di attività;
-   - se l'utente si allena e, se la dichiara, la massa grassa o magra;
+   - età, sesso, peso e altezza;
+   - quante volte a settimana si allena (0 se non si allena) e se il lavoro è fisicamente impegnativo;
+   - l'obiettivo: mantenimento, perdere peso, ricomposizione o massa (vale l'ultimo dichiarato);
    - allergie o alimenti da evitare, anche se detti prima della richiesta del piano;
    - eventuali patologie;
-2. il codice chiede i dati mancanti (testo fisso; il turno dopo torna nel ramo senza router) oppure **rinvia al medico**: patologie dichiarate, gravidanza o allattamento, età sotto i 18 anni, BMI o massa grassa fuori dai limiti (vedi sotto);
+2. il codice chiede i dati mancanti, compresi allenamenti e obiettivo, con un testo fisso (il turno dopo torna nel ramo senza router), oppure **rinvia al medico**: patologie dichiarate, gravidanza o allattamento, età sotto i 18 anni, BMI estremo, peso e altezza fuori dalla tabella oppure un obiettivo non adatto (vedi sotto);
 3. il codice chiama `calcola_fabbisogno`, poi `cerca_alimento`, `cerca_prodotto` e `verifica_allergeni` in ordine fisso e compone il piano;
 4. il modello scrive **solo l'introduzione**, in paragrafi semplici, da un riepilogo; titolo, pasti, settimana tipo e consigli **li scrive il codice**. Il controllo finale verifica citazioni e valori sull'intera risposta e aggiunge l'avvertenza;
 5. il nodo `allega_pdf` crea il PDF dallo stesso piano (`grafo/piano_pdf.py`). Se il PDF non riesce, il piano resta in chat e `allegato` è `null`.
 
-Solo **adulti sani** e **mantenimento del peso**: le diete per patologie restano fuori ambito (Spec §4.5).
+Solo **adulti sani**: le diete per patologie restano fuori ambito (Spec §4.5). Il dimagrimento rapido e l'aumento di peso rapido non sono offerti.
 
-**Calcoli** (`config/ripartizione.json`, con le fonti nel campo `fonti`):
-- dispendio a riposo con Mifflin-St Jeor (1990); con la composizione corporea, Katch-McArdle (370 + 21,6 × massa magra in kg);
-- livelli di attività LARN 2014 (1,45 / 1,60 / 1,75). Chi si allena regolarmente non è «sedentario»: il prompt del profilo spiega i tre livelli;
-- proteine al 15% dell'energia e mai sotto 0,9 g/kg (minimo LARN), grassi al 30%, carboidrati per differenza con controllo 45–60%;
-- cinque pasti al 20/5/40/5/30%. Pranzo e cena sono interscambiabili, quindi il pasto principale ha la loro media, il 35%.
+**Fabbisogno** (D33, `config/fabbisogno.json`, copiata dalla tabella di riferimento del gruppo `docs/tabella_fabbisogno_calorico_completo.md`). Ogni intervallo della tabella vale il suo centro, e il risultato si arrotonda con la metà per eccesso:
+1. **cella** per sesso, fascia di peso e fascia di altezza (es. uomo 86–95 kg × 171–180 cm: 2400–2600 → 2500 kcal), più la **correzione per età** (15–24 anni +125, 51–64 −175, oltre 64 −350);
+2. **stile di vita**: il livello lo decide il codice da allenamenti a settimana e lavoro fisico.
 
-**Composizione corporea (chi si allena)**: con il solo BMI una persona muscolosa può risultare obesa. Per questo:
-- se l'utente dichiara la massa grassa (in %, in kg o come massa magra), il fabbisogno usa Katch-McArdle e l'esclusione guarda la **massa grassa**: obesità da 25% negli uomini e da 32% nelle donne (fasce dell'American Council on Exercise);
-- se non la dichiara ma **si allena**, si usa un **default**: 17% per gli uomini, 24% per le donne (limite alto della fascia «fitness» ACE). Il piano lo segnala con un avviso, che invita a misurarla con bioimpedenza o plicometria. Con il default vale un **tetto: BMI ≥ 35 → rinvio al medico**;
-- senza allenamento né composizione dichiarata, tutto come prima: Mifflin-St Jeor e BMI tra 18,5 e 30;
-- una percentuale fuori da 3–60% è un errore leggibile, come gli altri dati non plausibili.
+   | Allenamenti a settimana | senza lavoro fisico | con lavoro fisico |
+   |---|---|---|
+   | 0 | sedentario (−17,5%) | moderatamente attivo (0%) |
+   | 1–2 | leggermente attivo (−7,5%) | moderatamente attivo (0%) |
+   | 3–4 | moderatamente attivo (0%) | molto attivo (+17,5%) |
+   | 5–6 | molto attivo (+17,5%) | estremamente attivo (+27,5%) |
+   | 7 o più | estremamente attivo (+27,5%) | estremamente attivo (+27,5%) |
+3. **obiettivo**:
+
+   | Obiettivo | Correzione | Proteine | Grassi |
+   |---|---|---|---|
+   | mantenimento | 0% | 22,5% dell'energia | 27,5% |
+   | perdere peso | −12,5% | 2,0 g/kg | 20% |
+   | ricomposizione | −2,5% | 2,0 g/kg | 25% |
+   | massa | +12,5% | 1,8 g/kg | 25% |
+
+   I carboidrati si calcolano per differenza, con l'avviso se escono da 45–60% (LARN). Le proteine non scendono mai sotto 0,9 g/kg.
+
+Esempio: uomo di 30 anni, 95 kg, 176 cm, 4 allenamenti a settimana, quindi «moderatamente attivo». Mantenimento: 2500 kcal; perdere peso: 2188; ricomposizione: 2438. La massa è esclusa per BMI 30,7.
+
+**Rinvii e avvisi**:
+- rinvio al medico con BMI sotto 17 o da 35 in su e con le celle «—» della tabella;
+- rinvio per un obiettivo non adatto: sottopeso che vuole perdere peso; massa o ricomposizione senza allenamento; massa con BMI da 30;
+- con BMI fuori da 18,5–25 il piano contiene l'invito a sentire un medico; con la massa e BMI 25–30, il consiglio di perdere peso prima;
+- per peso o altezza sotto la prima fascia si usa la fascia più vicina, e per le righe «oltre» il valore minimo: un avviso lo dice;
+- la **massa grassa non si usa** (estensione futura).
+
+I **pasti** restano al 20/5/40/5/30%. Pranzo e cena sono interscambiabili, quindi il pasto principale ha la loro media, il 35%.
 
 **Pasti** (`piano` in `ripartizione.json`):
 - **colazione**: 6 alternative (es. fette biscottate + marmellata + frutta, yogurt + fiocchi d'avena + frutta), ognuna con 2–3 componenti e una quota delle kcal. Restano solo le alternative compatibili con le esclusioni, entro il 15% delle kcal del pasto; sotto le 3 alternative un avviso lo dice;

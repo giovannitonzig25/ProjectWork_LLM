@@ -237,3 +237,53 @@ def test_modalita_tutte(tmp_path, collezione):
     assert confronto.name.startswith("confronto_modalita_")
     assert "| Metrica | base | riscrittura | reranking | entrambe |" in testo
     assert "| Chiamate al modello | 0 | 10 | 10 | 20 |" in testo
+
+
+# --- rag-soglie-affidabilita, task 4.2: filtro per domanda, soglie e affidabilità (D8, D9) ---
+
+def _file_domande(tmp_path, domande):
+    percorso = tmp_path / "domande_prova.json"
+    percorso.write_text(json.dumps({"nota": "prova", "domande": domande}, ensure_ascii=False), encoding="utf-8")
+    return percorso
+
+
+def test_filtro_per_direttiva_della_domanda(tmp_path, collezione):
+    from rag.valutazione import esegui
+    from tests.finti import EmbedderFinto
+    config, client = collezione
+    domande = [{**DOMANDA, "id": "senza_filtro"}, {**DOMANDA, "id": "filtro_7", "direttiva_filtro": 7},
+               {**DOMANDA, "id": "filtro_6", "direttiva_filtro": 6}]
+    righe, md = esegui(config, 5, _file_domande(tmp_path, domande), cartella=tmp_path, embed=EmbedderFinto(),
+                       client=client)
+    per_id = {r["id"]: r for r in righe}
+    assert [per_id[i]["direttiva_filtro"] for i in ("senza_filtro", "filtro_7", "filtro_6")] == [None, 7, 6]
+    assert per_id["filtro_7"]["esito_ricerca"] == "ok" and per_id["filtro_7"]["risultati"]
+    assert per_id["filtro_6"]["esito_ricerca"] == "nessun_risultato"     # la collezione ha solo la direttiva 7
+    assert "filtro per direttiva per domanda" in md.read_text(encoding="utf-8")
+
+
+def test_soglie_nel_jsonl_e_nel_nome(tmp_path, collezione):
+    from rag.valutazione import esegui
+    from tests.finti import EmbedderFinto
+    config, client = collezione
+    adesso = datetime(2026, 12, 15, 10, 0)
+    domande = _file_domande(tmp_path, [DOMANDA])
+    _, md_zero = esegui(config, 5, domande, cartella=tmp_path, adesso=adesso, embed=EmbedderFinto(), client=client)
+    assert md_zero.name.endswith("_mod-base_k5.md") and "_soglie-" not in md_zero.name
+    assert "soglie sullo score: nessuna (0 e 0)" in md_zero.read_text(encoding="utf-8")
+    con_soglie = dataclasses.replace(config, soglia_bassa=0.0, soglia_alta=0.99)
+    righe, md = esegui(con_soglie, 5, domande, cartella=tmp_path, adesso=adesso, embed=EmbedderFinto(),
+                       client=client)
+    assert md.name.endswith("_mod-base_soglie-0.00-0.99_k5.md")
+    assert "soglie sullo score: bassa 0.00 · alta 0.99" in md.read_text(encoding="utf-8")
+    riga = json.loads(md.with_suffix(".jsonl").read_text(encoding="utf-8").splitlines()[0])
+    assert (riga["soglia_bassa"], riga["soglia_alta"], riga["direttiva_filtro"]) == (0.0, 0.99, None)
+    assert riga["risultati"] and all(r["affidabilita"] == "media" for r in riga["risultati"])
+    assert len(list(tmp_path.glob("*.jsonl"))) == 2                       # con e senza soglie non si sovrascrivono
+
+
+def test_file_vecchio_letto_come_soglie_zero():
+    vecchio = CARTELLA_RISULTATI / "2026-12-14_1436_text-embedding-nomic-embed-text-v1.5_sezione-1200-200_arr-titoli_mod-base_k5.jsonl"
+    righe = leggi(vecchio)
+    assert all((r["soglia_bassa"], r["soglia_alta"], r["direttiva_filtro"]) == (0.0, 0.0, None)
+               for r in righe.values())

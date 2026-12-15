@@ -1,12 +1,14 @@
-"""Valutazione riproducibile del retrieval (Lez. 7, design D15; modalità: rag-advanced-retrieval D11).
+"""Valutazione riproducibile del retrieval (Lez. 7, design D15; modalità: rag-advanced-retrieval D11; soglie e
+filtro per domanda: rag-soglie-affidabilita D8, D9).
 
     python -m rag.valutazione --k 5 [--modalita base|riscrittura|reranking|entrambe|tutte] [--domande FILE ...]
 
 Per ogni domanda registra posizione e punteggio del primo passaggio pertinente (stessa direttiva e pagine
 sovrapposte a quelle attese), il punteggio migliore e se la fonte è nei primi k; per le domande composte
 la copertura (quante fonti attese compaiono nei primi k). Dalla traccia della ricerca registra modalità,
-query usate, chiamate al modello, durata e ripieghi. Scrive una tabella Markdown e un JSONL per modalità in
-valutazione/risultati/; con `tutte` anche il confronto delle quattro modalità.
+query usate, chiamate al modello, durata e ripieghi, più le soglie sullo score, l'affidabilità di ogni
+passaggio e il filtro per direttiva della domanda (`direttiva_filtro`, facoltativo). Scrive una tabella
+Markdown e un JSONL per modalità in valutazione/risultati/; con `tutte` anche il confronto delle quattro modalità.
 Le osservazioni si aggiungono a mano nella tabella dopo l'esecuzione.
 """
 
@@ -17,7 +19,8 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from rag.configurazione import CARTELLA_RETRIEVAL, MODALITA, Configurazione, ConfigurazioneNonValida, carica
+from rag.configurazione import (CARTELLA_RETRIEVAL, MODALITA, Configurazione, ConfigurazioneNonValida, carica,
+                                formatta_soglia)
 from rag.confronto import confronta_molti, leggi, markdown_molti
 from rag.indice import QdrantNonRaggiungibile, arricchimento_registrato, crea_client, leggi_metadati
 from rag.ricerca import cerca_con_traccia
@@ -71,13 +74,17 @@ def valuta_domanda(domanda: dict, risultato: dict, k: int, traccia: dict | None 
         "nei_primi_k": posizione is not None,
         "k": k,
         "risultati": [{"posizione": i, "id": p["id"], "direttiva": p["direttiva"], "pagina": p["pagina"],
-                       "pagina_fine": p["pagina_fine"], "sezione": p["sezione"], "punteggio": p["punteggio"]}
+                       "pagina_fine": p["pagina_fine"], "sezione": p["sezione"], "punteggio": p["punteggio"],
+                       "affidabilita": p.get("affidabilita")}
                       for i, p in enumerate(passaggi, start=1)],
         "modalita": traccia.get("modalita", risultato.get("modalita", "base")),
         "query_usate": traccia.get("query_usate", risultato.get("query_usate", [domanda["domanda"]])),
         "chiamate": traccia.get("chiamate", []),
         "durata_ms": traccia.get("durata_ms"),
         "ripieghi": traccia.get("ripieghi", []),
+        "soglia_bassa": traccia.get("soglia_bassa", 0.0),
+        "soglia_alta": traccia.get("soglia_alta", 0.0),
+        "direttiva_filtro": domanda.get("direttiva_filtro"),
     }
     if tipo == "composta":
         riga["copertura"] = {"trovate": sum(any(pertinente(p, f) for p in passaggi) for f in fonti),
@@ -92,6 +99,8 @@ def tabella_markdown(righe: list[dict], config: Configurazione, k: int, quando: 
     trovate = sum(r["nei_primi_k"] for r in semplici)
     vuota = lambda r: r["esito_ricerca"] == "nessun_risultato"
     fmt = lambda x: "—" if x is None else f"{x:.3f}"
+    filtro = ("filtro per direttiva per domanda" if any(r.get("direttiva_filtro") is not None for r in righe)
+              else "nessun filtro per direttiva")
     testa = [
         f"# Valutazione del retrieval — {quando}",
         "",
@@ -101,7 +110,7 @@ def tabella_markdown(righe: list[dict], config: Configurazione, k: int, quando: 
         f"- Chunking: `{config.chunk_strategia}`, {config.chunk_dimensione} caratteri, overlap {config.chunk_overlap}",
         f"- Arricchimento del testo indicizzato: `{config.embedding_arricchimento}` (uguale a quello registrato "
         "nella collezione)",
-        f"- Collezione: `{config.qdrant_collezione}` · top-k = {k} · nessun filtro per direttiva · nessuna soglia",
+        f"- Collezione: `{config.qdrant_collezione}` · top-k = {k} · {filtro} · {_testo_soglie(config)}",
         f"- **Fonte attesa trovata nei primi {k} in {trovate} casi su {len(semplici)}**",
     ]
     if composte:
@@ -126,6 +135,17 @@ def tabella_markdown(righe: list[dict], config: Configurazione, k: int, quando: 
                      f"| {fmt(r['punteggio_pertinente'])} | {fmt(r['punteggio_migliore'])} "
                      f"| {nei_k} | {primi} | {query} | {durata} | {', '.join(r.get('ripieghi', [])) or '—'} | |")
     return "\n".join(testa + corpo) + "\n"
+
+
+def _soglie_attive(config: Configurazione) -> bool:
+    return bool(config.soglia_bassa or config.soglia_alta)
+
+
+def _testo_soglie(config: Configurazione) -> str:
+    if not _soglie_attive(config):
+        return "soglie sullo score: nessuna (0 e 0)"
+    return (f"soglie sullo score: bassa {formatta_soglia(config.soglia_bassa)} · "
+            f"alta {formatta_soglia(config.soglia_alta)}")
 
 
 def verifica_arricchimento(config: Configurazione, client) -> None:
@@ -155,13 +175,17 @@ def leggi_domande(percorsi: list[Path]) -> list[dict]:
 def _nome(config: Configurazione, k: int, adesso: datetime) -> str:
     return (f"{adesso:%Y-%m-%d_%H%M}_{config.embedding_modello.replace('/', '-')}_"
             f"{config.chunk_strategia}-{config.chunk_dimensione}-{config.chunk_overlap}_"
-            f"arr-{config.embedding_arricchimento}_mod-{config.modalita}_k{k}")
+            f"arr-{config.embedding_arricchimento}_mod-{config.modalita}"
+            + (f"_soglie-{formatta_soglia(config.soglia_bassa)}-{formatta_soglia(config.soglia_alta)}"
+               if _soglie_attive(config) else "")
+            + f"_k{k}")
 
 
 def esegui(config: Configurazione, k: int, domande_path: Path | list[Path] | None = None,
            cartella: Path = CARTELLA_RISULTATI, adesso: datetime | None = None,
            **dipendenze) -> tuple[list[dict], Path]:
-    """Valuta le domande nella modalità della configurazione e scrive `<nome>_mod-<m>_k<k>.md` e `.jsonl`.
+    """Valuta le domande nella modalità della configurazione e scrive `<nome>_mod-<m>_k<k>.md` e `.jsonl`
+    (`<nome>_mod-<m>_soglie-<bassa>-<alta>_k<k>` quando le soglie non sono entrambe 0).
     Di default le domande sono quelle di domande.json più le composte."""
     dipendenze["client"] = dipendenze.get("client") or crea_client(config)
     verifica_arricchimento(config, dipendenze["client"])
@@ -169,7 +193,8 @@ def esegui(config: Configurazione, k: int, domande_path: Path | list[Path] | Non
                 else [domande_path] if isinstance(domande_path, (str, Path)) else list(domande_path))
     righe = []
     for d in leggi_domande(percorsi):
-        risultato, traccia = cerca_con_traccia(d["domanda"], k=k, config=config, **dipendenze)
+        risultato, traccia = cerca_con_traccia(d["domanda"], d.get("direttiva_filtro"), k=k, config=config,
+                                               **dipendenze)
         if risultato["esito"] == "errore":
             raise RuntimeError(f"Ricerca fallita per «{d['domanda']}»: {risultato['messaggio']}")
         righe.append(valuta_domanda(d, risultato, k, traccia))

@@ -25,7 +25,8 @@ class ConfrontoNonValido(Exception):
 
 
 def _completa(riga: dict) -> dict:
-    """Default per le righe scritte prima delle modalità (rag-advanced-retrieval D11)."""
+    """Default per le righe scritte prima delle modalità (rag-advanced-retrieval D11) e delle soglie (soglie 0,
+    nessun filtro per direttiva)."""
     riga.setdefault("tipo", "semplice" if riga["con_risposta"] else "senza_risposta")
     riga.setdefault("modalita", "base")
     riga.setdefault("query_usate", [riga["domanda"]])
@@ -33,6 +34,9 @@ def _completa(riga: dict) -> dict:
     riga.setdefault("durata_ms", None)
     riga.setdefault("ripieghi", [])
     riga.setdefault("esito_ricerca", "ok" if riga["risultati"] else "nessun_risultato")
+    riga.setdefault("soglia_bassa", 0.0)                         # prima delle soglie (rag-soglie-affidabilita D9)
+    riga.setdefault("soglia_alta", 0.0)
+    riga.setdefault("direttiva_filtro", None)
     return riga
 
 

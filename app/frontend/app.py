@@ -25,7 +25,7 @@ BENVENUTO = ("Scrivi una domanda per iniziare una nuova conversazione, oppure sc
              "nella barra a sinistra.")
 
 # logo della barra laterale e della scheda del browser: per cambiarlo basta sostituire il file
-LOGO = Path(__file__).with_name("static") / "logo.svg"
+LOGO = Path(__file__).with_name("static") / "logo.png"
 
 st.set_page_config(page_title="Assistente spesa e alimentazione", page_icon=str(LOGO), layout="wide")
 st.html(Path(__file__).with_name("stile.css"))  # disposizione della chat (colori e font: config.toml)

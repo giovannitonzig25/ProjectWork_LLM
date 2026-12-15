@@ -61,7 +61,7 @@ browser → frontend → backend (FastAPI) → agente (HTTP, stateless) → serv
   - se i container non raggiungono LM Studio, attivare in LM Studio l'opzione per servire sulla rete locale.
 - **Rete** al primo avvio: il container dell'agente scarica il catalogo da Open Food Facts (vedi [Catalogo prodotti](#catalogo-prodotti)).
 
-> **Applicazione**: *da completare* (porte libere sul PC, altri requisiti).
+Per l'Applicazione servono tre **porte libere** sul PC: **8501** (interfaccia), **8080** (documentazione del backend) e **6333** (Qdrant). PostgreSQL non pubblica porte, quindi non va in conflitto con uno già installato. Python sul PC non serve: backend e frontend girano nei container.
 
 Per le linee guida (parte Retrieval) servono anche:
 - in LM Studio, insieme al modello di chat, il modello di embedding **`text-embedding-nomic-embed-text-v1.5`** (768 dimensioni). Si usa sia per indicizzare il documento sia per ogni ricerca dell'agente;
@@ -92,7 +92,18 @@ Le variabili principali (elenco completo in [`agente/README.md`](agente/README.m
 | `CATALOGO_MAX_RISULTATI` | `5` | oltre questo numero `cerca_prodotto` chiede di precisare |
 
 ### Applicazione
-> *Da completare a cura della parte Applicazione.*
+Con Docker Compose i valori di `.env.example` funzionano senza modifiche:
+
+| Variabile | Valore in `.env.example` | Uso |
+|---|---|---|
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | `chat`, `chat`, `chat` | credenziali e nome del database delle conversazioni. Vanno scelti **prima del primo avvio**: PostgreSQL li applica solo quando crea il volume |
+| `DATABASE_URL` | `postgresql://chat:chat@localhost:5432/chat` | connessione del backend a PostgreSQL (**obbligatoria**). Il compose la costruisce dalle `POSTGRES_*`; il valore del `.env` serve solo in locale |
+| `AGENTE_URL` | `http://agente:8000` | indirizzo dell'agente per il backend |
+| `AGENTE_TIMEOUT` | `620` | secondi di attesa del backend per una risposta dell'agente: più dei 600 di `TURNO_TIMEOUT` |
+| `BACKEND_URL` | `http://backend:8000` | indirizzo del backend per il frontend |
+| `BACKEND_TIMEOUT` | `640` | secondi di attesa del frontend per una risposta del backend: più dei 620 di `AGENTE_TIMEOUT` |
+
+I tre tempi sono in ordine crescente (600, 620, 640): chi aspetta ha sempre più tempo di chi risponde, quindi l'errore arriva da chi conosce la causa. Se se ne cambia uno, va mantenuto l'ordine.
 
 ### Retrieval
 Le variabili principali (elenco completo e commentato nella sezione Retrieval di `.env.example`; default in `retrieval/rag/configurazione.py`):
@@ -165,7 +176,36 @@ Opzioni, struttura del codice e comandi di valutazione: [`retrieval/README.md`](
 
 ## Avvio
 
-> *Da completare a cura della parte Applicazione*: `docker compose up --build`, indirizzi (interfaccia, documentazione del backend, Qdrant), servizi e porte, primo avvio, stato e log, arresto e volumi.
+Prima del primo avvio:
+1. creare il file `.env` (vedi [Configurazione](#configurazione));
+2. in LM Studio avviare il server e caricare il modello di chat e quello di embedding (vedi [Prerequisiti](#prerequisiti));
+3. eseguire una volta l'[ingestion delle linee guida](#linee-guida-ingestion). Si può fare anche dopo: senza, il sistema parte lo stesso, ma l'agente non può rispondere sulle linee guida.
+
+Poi, dalla radice del repository:
+```bash
+docker compose up --build        # con -d resta in background
+```
+
+| Indirizzo | Cosa |
+|---|---|
+| <http://localhost:8501> | **l'interfaccia della chat** |
+| <http://localhost:8080/docs> | documentazione OpenAPI del backend |
+| <http://localhost:6333/dashboard> | pannello di Qdrant |
+
+| Servizio | Immagine | Porta sul PC | Dati persistenti (volume) |
+|---|---|---|---|
+| `frontend` | `app/frontend/Dockerfile` | 8501 | — |
+| `backend` | `app/backend/Dockerfile` | 8080 | — |
+| `agente` | `agente/Dockerfile` | nessuna | catalogo prodotti (`catalogo_agente`) |
+| `postgres` | `postgres:17` | nessuna | conversazioni (`chat_postgres`) |
+| `qdrant` | `qdrant/qdrant:v1.20.3` | 6333 | linee guida indicizzate (`qdrant_dati`) |
+
+- **Primo avvio**: oltre a costruire le immagini, il container dell'agente scarica il catalogo, e servono alcuni minuti. L'interfaccia si apre prima, ma finché l'agente non è pronto le domande ricevono nella chat l'errore «L'agente non è raggiungibile». Si segue con `docker compose logs -f agente`.
+- **Stato e log**: `docker compose ps` e `docker compose logs -f backend` (oppure `frontend`, `agente`).
+- **Arresto**: `docker compose down`. Conversazioni, catalogo e linee guida restano nei volumi e si ritrovano al prossimo `docker compose up`.
+- **Cancellare tutto**: `docker compose down -v` elimina anche i volumi. Le conversazioni si perdono, e catalogo e ingestion vanno rifatti.
+
+Per avviare backend e frontend senza Docker, durante lo sviluppo: [`app/README.md`](app/README.md#avvio-locale).
 
 ## Verifica dell'avvio (Spec §6.3)
 
@@ -272,7 +312,47 @@ PDF → righe (PyMuPDF) → pulizia ed esclusioni → 13 direttive e sezioni →
 - **soglie 0,70 / 0,76** scelte con `python -m rag.calibrazione` su una valutazione senza soglie, con 8 domande senza risposta: nessuna fonte persa, 2 liste vuote corrette su 8 (§11).
 
 ### Applicazione (`app/`)
-> *Da completare a cura della parte Applicazione*: backend (operazioni, persistenza, gestione degli errori), frontend (interfaccia, attesa, fonti e strumenti usati), Docker Compose.
+**Percorso di una domanda**:
+
+```
+frontend → backend: 1. salva la domanda in PostgreSQL
+                    2. invia all'agente la cronologia della conversazione e aspetta
+                    3. salva la risposta (o l'errore) e la restituisce → frontend
+```
+
+**Backend** (FastAPI, `app/backend/`): è l'unico punto di contatto del frontend.
+
+| Operazione | Endpoint | Risposta |
+|---|---|---|
+| creare una conversazione | `POST /conversazioni` | 201 |
+| elencare le conversazioni, dalla più recente | `GET /conversazioni` | 200 |
+| leggere una conversazione con i messaggi | `GET /conversazioni/{id}` | 200 |
+| inviare un messaggio | `POST /conversazioni/{id}/messaggi` | 201 con `domanda` e `risposta` |
+| eliminare una conversazione | `DELETE /conversazioni/{id}` | 204 |
+
+- **Persistenza**: due tabelle PostgreSQL, `conversazioni` e `messaggi`. Fonti, strumenti usati e PDF del piano si salvano con la risposta (colonne `jsonb`), così ricompaiono riaprendo la conversazione. Eliminando una conversazione si eliminano anche i suoi messaggi. Il titolo è l'inizio del primo messaggio dell'utente.
+- **Cronologia**: all'agente va solo quella della conversazione selezionata, con i messaggi dell'utente e dell'agente. Errori e PDF restano nel database.
+- **Errori dell'agente o del modello**: diventano un messaggio di ruolo `errore`, salvato nella conversazione con un testo in italiano. L'invio risponde comunque 201, quindi il frontend ha un solo caso da gestire. Ai codici del [contratto 2](#2-applicazione--agente) il backend aggiunge `agente_non_raggiungibile` e `risposta_agente_non_valida`.
+- **Errori del backend**: 404 se la conversazione non esiste, 422 se il messaggio è vuoto, 503 se il database non risponde.
+
+**Frontend** (Streamlit, `app/frontend/`): una pagina con l'elenco delle conversazioni a sinistra e quella aperta a destra.
+- **Elenco**: pulsante «Nuova conversazione», conversazioni dalla più recente con quella aperta evidenziata, icona per eliminarle. Se nessuna è aperta, il primo messaggio ne crea una.
+- **Messaggi**: utente e agente hanno lati e colori diversi; le risposte sono in Markdown. Sotto la risposta ci sono le **fonti** (documento, direttiva con il titolo, sezione, pagina), il riquadro espandibile **«Strumenti usati»** (argomenti, esito, durata) e, con un piano alimentare, il pulsante per **scaricare il PDF**.
+- **Attesa**: la domanda resta visibile con un indicatore, e tutti i comandi sono disattivati fino alla risposta.
+- **Errori**: compaiono in arancione, nella conversazione se vengono dall'agente o in cima alla pagina se il backend non risponde. La pagina resta utilizzabile.
+
+**Docker Compose** (`docker-compose.yml`): cinque servizi avviati con un solo comando.
+- Il backend parte quando PostgreSQL accetta connessioni (`healthcheck`).
+- L'agente non pubblica porte: lo raggiunge solo il backend, nella rete interna.
+- Gli indirizzi tra i servizi sono nel compose; le credenziali sono nel `.env`, escluso da Git.
+
+**Scelte principali**:
+- **invio sincrono**: una sola richiesta, aperta per tutto il turno. È più semplice da capire e da provare di una coda con polling; il costo sono i timeout lunghi;
+- **nessuna connessione al database aperta durante l'attesa**: le scritture sono due transazioni brevi, prima e dopo la chiamata all'agente;
+- **SQL diretto con `psycopg`**, senza ORM: le query sono poche e stanno tutte in `db.py`;
+- **Streamlit**: interfaccia in Python come il resto del progetto. La chiamata lunga al backend la fa il server di Streamlit, quindi non dipende dai timeout del browser.
+
+Struttura del codice e dettagli dell'API: [`app/README.md`](app/README.md).
 
 ---
 
@@ -609,8 +689,15 @@ python -m pytest
 ```
 358 test, circa 45 s, senza rete, LM Studio o Docker: catalogo di prova, Open Food Facts simulato, modello finto con risposte programmate, server MCP reale via stdio e `TestClient` di FastAPI.
 
-**Applicazione**:
-> *Da completare a cura della parte Applicazione.*
+**Applicazione**, dalla cartella `app/backend/` e poi da `app/frontend/`, ognuna con il suo ambiente:
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate     Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
+python -m pytest
+```
+- **Backend**: 77 test in pochi secondi, con archivio in memoria, agente simulato (`httpx.MockTransport`) e `TestClient` di FastAPI. Senza servizi ne girano 63; gli altri 14 ripetono le prove dell'archivio su un PostgreSQL reale e si saltano se manca `TEST_DATABASE_URL`. **Questi test cancellano le tabelle**: serve un database usa e getta (comando in [`app/README.md`](app/README.md#test)).
+- **Frontend**: 39 test in pochi secondi, senza browser e senza backend, con un backend finto e `AppTest` di Streamlit.
 
 **Retrieval**, dalla cartella `retrieval/`:
 ```bash
@@ -693,7 +780,13 @@ Il comando confronta ogni caso con attese verificabili dal codice (categoria del
 - senza evidenze nei documenti l'agente dichiara che l'informazione manca, ma può citare un passaggio vicino presentandolo come «correlato»; il piano alimentare consulta le linee guida, ma i suoi consigli citano la pagina scritta nella configurazione e non i passaggi trovati.
 
 **Applicazione**:
-> *Da completare a cura della parte Applicazione.*
+- **la risposta arriva tutta insieme**: non c'è lo streaming, quindi per alcuni minuti si vede solo l'indicatore di attesa, e un turno avviato non si può annullare;
+- **pagina ricaricata durante l'attesa**: il turno continua e la risposta viene salvata, ma la pagina non la riceve. Compare riaprendo la conversazione a turno concluso;
+- **due schede sulla stessa conversazione**: il blocco dell'invio vale per la singola pagina, e il backend non impedisce due invii contemporanei;
+- **conversazioni lunghe**: all'agente va l'intera cronologia, senza tagli né riassunti. Con un contesto di 8192 token una conversazione molto lunga può superare il limite del modello: conviene aprirne una nuova;
+- **nessuna autenticazione**, fuori perimetro: chi raggiunge le porte 8501, 8080 e 6333 del PC vede e può eliminare i dati. Il sistema va usato su una rete fidata;
+- **fonti senza collegamento** al documento: si mostrano direttiva, sezione e pagina, da cercare nel PDF;
+- le conversazioni si possono eliminare ma non rinominare.
 
 **Retrieval** (elenco completo in [`docs/retrieval.md`](docs/retrieval.md), §2, §8.4, §9, §10.5 e §11.7):
 - **il punteggio non dice se il corpus contiene la risposta**: le domande senza risposta hanno punteggi vicini a quelli delle risposte corrette. Con le soglie calibrate, 6 domande senza risposta su 8 superano la soglia bassa (fino a 0,751, insetti), mentre il girovita con filtro, che ha risposta, ha la fonte a 0,706. Questi passaggi arrivano come `media`, e l'astensione dipende ancora dal system prompt dell'agente;
@@ -724,5 +817,5 @@ Il comando confronta ogni caso con attese verificabili dal codice (categoria del
 |---|---|---|
 | Agente e strumenti | `agente/` | *da indicare* |
 | Documenti e retrieval | `retrieval/` | *da indicare* |
-| Applicazione | `app/` | *da indicare* |
+| Applicazione | `app/` | Brandon |
 | Jolly ed estensioni | tutte | *da indicare* |

@@ -10,8 +10,13 @@ futuro strumento MCP. Descrive la struttura del chunk, non la sua affidabilità.
 
 La modalità si legge da RICERCA_MODALITA (change rag-advanced-retrieval, design D1): `base` è la sola ricerca
 vettoriale, senza modello generativo; `riscrittura`, `reranking` ed `entrambe` aggiungono le fasi di
-rag/avanzata.py prima e dopo la stessa ricerca vettoriale. Nessuna soglia: il punteggio è la similarità coseno
-di Qdrant e non dimostra che il passaggio contenga la risposta.
+rag/avanzata.py prima e dopo la stessa ricerca vettoriale.
+
+Soglie sullo score (change rag-soglie-affidabilita, D1–D4), in un solo punto e uguali in tutte le modalità: dopo la
+fusione e prima del reranking si escludono i candidati con punteggio sotto RICERCA_SOGLIA_BASSA (se non resta nulla,
+lista vuota dichiarata); ogni passaggio finale ha `affidabilita` "alta" o "media" rispetto a RICERCA_SOGLIA_ALTA.
+Il punteggio è la similarità coseno di Qdrant e non dimostra che il passaggio contenga la risposta, nemmeno quando
+l'affidabilità è "alta": le soglie tolgono solo i casi netti e segnalano quelli incerti.
 """
 
 import argparse
@@ -23,7 +28,7 @@ import time
 from qdrant_client import QdrantClient, models
 from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
 
-from rag.configurazione import Configurazione, ConfigurazioneNonValida, carica
+from rag.configurazione import Configurazione, ConfigurazioneNonValida, carica, formatta_soglia
 from rag.documento import TITOLI_DIRETTIVE
 from rag.avanzata import MESSAGGIO_ASTENSIONE, componi_nota, fondi, rerank, riscrivi
 from rag.embedding import EmbeddingNonDisponibile, FunzioneEmbedding, client_lm_studio
@@ -76,12 +81,14 @@ def cerca(query, direttiva=None, k=None, *, contiene_tabella: bool | None = None
                                            embed=embed, client=client, genera=genera)
     compatto = {"separators": (",", ":"), "ensure_ascii": False}
     log.info("strumento=cerca_linee_guida argomenti=%s esito=%s codice=%s passaggi=%d durata_ms=%d "
-             "modalita=%s query_generate=%s query_usate=%s candidati=%d id=%s chiamate=%s ripieghi=%s",
+             "modalita=%s query_generate=%s query_usate=%s candidati=%d esclusi_soglia=%d soglia_bassa=%s "
+             "soglia_alta=%s id=%s chiamate=%s ripieghi=%s",
              json.dumps({"query": query, "direttiva": direttiva, "k": k, "contiene_tabella": contiene_tabella},
                         ensure_ascii=False),
              risultato["esito"], risultato.get("codice", "-"), len(risultato["passaggi"]), traccia["durata_ms"],
              traccia["modalita"], json.dumps(traccia["query_generate"], **compatto),
-             json.dumps(traccia["query_usate"], **compatto), traccia["candidati"],
+             json.dumps(traccia["query_usate"], **compatto), traccia["candidati"], traccia["esclusi_soglia"],
+             formatta_soglia(traccia["soglia_bassa"]), formatta_soglia(traccia["soglia_alta"]),
              json.dumps(traccia["id_finali"], **compatto), json.dumps(traccia["chiamate"], **compatto),
              json.dumps(traccia["ripieghi"], **compatto))
     return risultato
@@ -99,6 +106,7 @@ def cerca_con_traccia(query, direttiva=None, k=None, *, contiene_tabella: bool |
     inizio = time.perf_counter()
     config = config or carica()
     traccia = {"modalita": config.modalita, "query_generate": [], "query_usate": [], "candidati": 0,
+               "esclusi_soglia": 0, "soglia_bassa": config.soglia_bassa, "soglia_alta": config.soglia_alta,
                "id_finali": [], "chiamate": [], "ripieghi": [], "durata_ms": 0}
 
     def fine(risultato: dict) -> tuple[dict, dict]:
@@ -149,6 +157,11 @@ def cerca_con_traccia(query, direttiva=None, k=None, *, contiene_tabella: bool |
         liste.append([_passaggio(p) for p in punti])
     candidati = fondi(liste) if config.modalita in ("riscrittura", "entrambe") else liste[0]
     traccia["candidati"] = len(candidati)
+    # soglia bassa (D2): un solo punto, dopo la fusione e prima del reranking, sul punteggio coseno restituito
+    ammessi = [p for p in candidati if p["punteggio"] >= config.soglia_bassa]
+    traccia["esclusi_soglia"] = len(candidati) - len(ammessi)
+    sotto_soglia = bool(candidati) and not ammessi                # c'erano candidati, ma nessuno è abbastanza simile
+    candidati = ammessi
 
     astensione = False
     if config.modalita in ("reranking", "entrambe") and candidati:
@@ -158,7 +171,9 @@ def cerca_con_traccia(query, direttiva=None, k=None, *, contiene_tabella: bool |
         astensione = not passaggi                               # lista vuota del modello: nessuno pertinente
     else:
         passaggi = candidati[:k]
-    nota = componi_nota(nota, traccia["chiamate"])
+    passaggi = [_con_affidabilita(p, config.soglia_alta) for p in passaggi]          # D3, ordine invariato
+    media = [p["id"] for p in passaggi if p["affidabilita"] == "media"]
+    nota = componi_nota(nota, traccia["chiamate"], media, config.soglia_alta)
 
     if astensione:
         return fine({"esito": "nessun_risultato", "messaggio": MESSAGGIO_ASTENSIONE, "passaggi": [], "nota": nota})
@@ -166,8 +181,10 @@ def cerca_con_traccia(query, direttiva=None, k=None, *, contiene_tabella: bool |
         filtro_txt = "".join([f" nella direttiva {filtri['direttiva']}" if "direttiva" in filtri else "",
                               {True: " tra i chunk con tabella", False: " tra i chunk senza tabella"}
                               .get(filtri.get("contiene_tabella"), "")])
-        return fine({"esito": "nessun_risultato", "messaggio": f"Nessun passaggio trovato{filtro_txt}.",
-                     "passaggi": [], "nota": nota})
+        messaggio = (f"Nessun passaggio{filtro_txt} raggiunge la soglia di pertinenza "
+                     f"({formatta_soglia(config.soglia_bassa)}): le linee guida non offrono evidenze sufficienti "
+                     "per questa domanda." if sotto_soglia else f"Nessun passaggio trovato{filtro_txt}.")
+        return fine({"esito": "nessun_risultato", "messaggio": messaggio, "passaggi": [], "nota": nota})
     return fine({"esito": "ok", "messaggio": f"Trovati {len(passaggi)} passaggi.", "passaggi": passaggi,
                  "nota": nota})
 
@@ -216,6 +233,16 @@ def _cerca_vettore(vettore: list[float], filtri: dict, limite: int, config: Conf
 
 def _passaggio(punto) -> dict:
     return {**{campo: punto.payload.get(campo) for campo in CAMPI_PASSAGGIO}, "punteggio": round(punto.score, 4)}
+
+
+def _con_affidabilita(passaggio: dict, soglia_alta: float) -> dict:
+    """Copia del passaggio con `affidabilita` subito dopo `punteggio` (D3)."""
+    nuovo = {}
+    for campo, valore in passaggio.items():
+        nuovo[campo] = valore
+        if campo == "punteggio":
+            nuovo["affidabilita"] = "alta" if valore >= soglia_alta else "media"
+    return nuovo
 
 
 def stampa_leggibile(risultato: dict, estratto: int = 220) -> str:

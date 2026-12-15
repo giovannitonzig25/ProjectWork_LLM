@@ -84,7 +84,8 @@ def test_valutazione_rifiuta_arricchimento_diverso_dalla_collezione(tmp_path):
     from rag.struttura import Direttiva, Documento, Sezione
     from rag.valutazione import esegui
     from tests.finti import EmbedderFinto
-    base = {"QDRANT_COLLEZIONE": "prova", "EMBEDDING_MODELLO": "modello-finto", "EMBEDDING_ARRICCHIMENTO": "nessuno"}
+    base = {"QDRANT_COLLEZIONE": "prova", "EMBEDDING_MODELLO": "modello-finto", "EMBEDDING_ARRICCHIMENTO": "nessuno",
+            "RICERCA_SOGLIA_BASSA": "0", "RICERCA_SOGLIA_ALTA": "0"}
     client = QdrantClient(":memory:")
     documento = Documento([Direttiva(7, "Il sale? Meno è meglio", 102, 110,
                                      [Sezione(7, 1, "COME COMPORTARSI", "Meno sale.", [(0, 102)])])], [])
@@ -193,7 +194,8 @@ def collezione():
     from rag.ingestion import indicizza
     from rag.struttura import Direttiva, Documento, Sezione
     from tests.finti import EmbedderFinto
-    base = {"QDRANT_COLLEZIONE": "prova", "EMBEDDING_MODELLO": "modello-finto", "EMBEDDING_ARRICCHIMENTO": "nessuno"}
+    base = {"QDRANT_COLLEZIONE": "prova", "EMBEDDING_MODELLO": "modello-finto", "EMBEDDING_ARRICCHIMENTO": "nessuno",
+            "RICERCA_SOGLIA_BASSA": "0", "RICERCA_SOGLIA_ALTA": "0"}
     client = QdrantClient(":memory:")
     documento = Documento([Direttiva(7, "Il sale? Meno è meglio", 102, 110,
                                      [Sezione(7, 1, "COME COMPORTARSI", "Meno sale.", [(0, 102)])])], [])

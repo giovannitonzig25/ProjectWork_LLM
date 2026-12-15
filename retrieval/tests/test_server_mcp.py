@@ -24,7 +24,9 @@ from rag.server_mcp import accorcia, adatta, esegui
 from rag.struttura import Direttiva, Documento, Sezione
 from tests.finti import EmbedderFinto
 
-AMBIENTE = {"QDRANT_COLLEZIONE": "prova", "EMBEDDING_MODELLO": "modello-finto"}
+# soglie a 0: i test scritti prima delle soglie restano sul comportamento di prima (requisito «Soglie disattivabili»)
+AMBIENTE = {"QDRANT_COLLEZIONE": "prova", "EMBEDDING_MODELLO": "modello-finto",
+            "RICERCA_SOGLIA_BASSA": "0", "RICERCA_SOGLIA_ALTA": "0"}
 FRASE = "Il sale va ridotto a meno di 5 grammi al giorno, leggendo bene le etichette dei prodotti. "
 
 

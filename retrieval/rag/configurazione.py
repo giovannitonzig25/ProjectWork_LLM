@@ -98,6 +98,11 @@ def _soglia(ambiente: dict, nome: str, default: float) -> float:
     return valore
 
 
+def formatta_soglia(valore: float) -> str:
+    """Soglia leggibile nei messaggi e nei nomi dei file: due decimali (0.70), di più solo se servono (0.705)."""
+    return f"{valore:.2f}" if round(valore, 2) == valore else f"{valore:g}"
+
+
 def carica(ambiente: dict | None = None) -> Configurazione:
     """Legge la configurazione da `ambiente` (default: os.environ) e la valida."""
     amb = os.environ if ambiente is None else ambiente

@@ -170,3 +170,18 @@ def test_nota_ordine_dei_ripieghi():
 def test_nota_nulla_senza_ripieghi():
     assert componi_nota(None, [_c("riscrittura"), _c("reranking")]) is None
     assert componi_nota(None, []) is None
+
+
+def test_nota_con_affidabilita_media_dopo_k_e_ripieghi():
+    nota = componi_nota("k ridotto da 50 a 10, il massimo consentito.", [_c("reranking", "timeout")],
+                        ["d5-s4-c5", "d5-s4-c7"], 0.74)
+    assert nota == ("k ridotto da 50 a 10, il massimo consentito. "
+                    "Reranking non riuscito (timeout): mantenuto l'ordine della ricerca. "
+                    "Affidabilità media (punteggio sotto 0.74, da verificare sulla fonte) per i passaggi: "
+                    "d5-s4-c5, d5-s4-c7.")
+    assert componi_nota(None, [], ["d1-s1-c1"], 0.7) == (
+        "Affidabilità media (punteggio sotto 0.70, da verificare sulla fonte) per i passaggi: d1-s1-c1.")
+
+
+def test_nota_nulla_con_solo_passaggi_alta():
+    assert componi_nota(None, [_c("reranking")], [], 0.74) is None

@@ -12,7 +12,7 @@ voce `chiamata` (fase, esito, motivo, durata_ms, token_prompt) che finisce nella
 import re
 import time
 
-from rag.configurazione import Configurazione
+from rag.configurazione import Configurazione, formatta_soglia
 from rag.documento import TITOLI_DIRETTIVE
 from rag.generativo import MAX_TOKEN_RERANKING, MAX_TOKEN_RISCRITTURA, FunzioneGenerativa, GenerazioneNonRiuscita
 from rag.testo import accorcia
@@ -165,10 +165,15 @@ RIPIEGHI = {
 }
 
 
-def componi_nota(nota_k: str | None, chiamate: list[dict]) -> str | None:
-    """Nota della ricerca: riduzione di k, poi i ripieghi nell'ordine delle fasi. None se non c'è nulla da dire."""
+def componi_nota(nota_k: str | None, chiamate: list[dict], media: list[str] = (),
+                 soglia_alta: float = 0.0) -> str | None:
+    """Nota della ricerca: riduzione di k, poi i ripieghi nell'ordine delle fasi, poi gli id dei passaggi con
+    affidabilità media (change rag-soglie-affidabilita, D4). None se non c'è nulla da dire."""
     parti = [nota_k] if nota_k else []
     for fase in ("riscrittura", "reranking"):
         parti += [RIPIEGHI[fase].format(motivo=c["motivo"]) for c in chiamate
                   if c["fase"] == fase and c["esito"] == "ripiego"]
+    if media:
+        parti.append(f"Affidabilità media (punteggio sotto {formatta_soglia(soglia_alta)}, da verificare sulla "
+                     f"fonte) per i passaggi: {', '.join(media)}.")
     return " ".join(parti) or None

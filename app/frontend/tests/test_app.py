@@ -294,3 +294,87 @@ def test_nessun_traceback_nella_pagina(backend):
     at.chat_input[0].set_value("Ciao").run()
     assert not at.exception
     assert all("Traceback" not in e.value for e in at.error)
+
+
+# --- aspetto: logo e stile (design 2026-12-15-frontend-estetica) ---------------------------
+
+def test_logo_trovato_da_qualsiasi_cartella():
+    logo = Path(PAGINA).parent / "static" / "logo.svg"
+    testo = logo.read_text(encoding="utf-8")
+    assert testo.lstrip().startswith("<svg") and "</svg>" in testo
+
+
+def test_logo_e_titolo_nella_pagina(backend):
+    at = pagina(backend)
+    assert not at.exception
+    assert at.title[0].value == "Assistente per la spesa e l'alimentazione"
+
+
+def test_stile_chat_centrata_senza_bolla_e_senza_avatar():
+    css = (Path(PAGINA).parent / "stile.css").read_text(encoding="utf-8")
+    assert "48rem" in css                          # colonna centrata
+    assert "stChatMessageAvatarAssistant" in css   # avatar nascosto
+    assert "stChatInput" in css                    # campo di scrittura arrotondato
+
+
+def test_stile_senza_parentesi_angolari():
+    """Il browser ripulisce l'HTML di st.html e scarta un <style> che contiene '<' seguito da una
+    lettera (anche in un commento): tutto lo stile sparirebbe senza errori."""
+    css = (Path(PAGINA).parent / "stile.css").read_text(encoding="utf-8")
+    assert "<" not in css
+
+
+# --- menu della conversazione: rinomina ed elimina (Spec §5.3) ----------------------------
+
+def campo_nome(at, cid):
+    return [t for t in at.sidebar.text_input if t.key == f"nome-{cid}"]
+
+
+def apri_rinomina(backend, titolo="Frutta"):
+    c = backend.aggiungi(titolo)
+    at = pagina(backend)
+    pulsante(at, f"rinomina-{c}").click().run()
+    return at, c
+
+
+def test_menu_con_solo_rinomina_ed_elimina(backend):
+    c = backend.aggiungi("Frutta")
+    at = pagina(backend)
+    assert pulsante(at, f"rinomina-{c}").label == "Rinomina"
+    assert pulsante(at, f"elimina-{c}").label == "Elimina"
+    assert campo_nome(at, c) == []                         # il campo compare solo dopo «Rinomina»
+    assert not [b for b in at.sidebar.button if b.key == f"salva-{c}"]
+
+
+def test_rinomina_mostra_campo_e_salva(backend):
+    at, c = apri_rinomina(backend)
+    assert campo_nome(at, c)[0].value == "Frutta"
+    assert pulsante(at, f"salva-{c}").label == "Salva"
+
+
+def test_rinomina_conversazione(backend):
+    at, c = apri_rinomina(backend)
+    campo_nome(at, c)[0].set_value("Spesa della settimana")
+    pulsante(at, f"salva-{c}").click().run()
+    assert backend.conversazioni[0]["titolo"] == "Spesa della settimana"
+    assert [p.label for p in pulsanti_chat(at)] == ["Spesa della settimana"]
+    assert campo_nome(at, c) == []                         # dopo il salvataggio il campo sparisce
+    assert not at.exception
+
+
+def test_rinomina_con_nome_vuoto_non_chiama_il_backend(backend):
+    at, c = apri_rinomina(backend)
+    campo_nome(at, c)[0].set_value("   ")
+    pulsante(at, f"salva-{c}").click().run()
+    assert backend.conversazioni[0]["titolo"] == "Frutta"
+    assert not any(ch[0] == "rinomina" for ch in backend.chiamate)
+    assert any("vuoto" in e.value for e in at.error)
+
+
+def test_rinomina_con_backend_spento(backend):
+    at, c = apri_rinomina(backend)
+    campo_nome(at, c)[0].set_value("Nuovo")
+    backend.spento = True
+    pulsante(at, f"salva-{c}").click().run()
+    assert any(NON_RAGGIUNGIBILE in e.value for e in at.error)
+    assert not at.exception

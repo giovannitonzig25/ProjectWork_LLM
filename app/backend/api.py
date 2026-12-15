@@ -19,7 +19,7 @@ import configurazione
 from agente import ClienteAgente, cronologia_da
 from db import Archivio, DatabaseNonRaggiungibile
 from schemi import (Conversazione, ConversazioneConMessaggi, Dettaglio, EsitoInvio, NuovoMessaggio,
-                    RiepilogoConversazione)
+                    NuovoTitolo, RiepilogoConversazione)
 
 log = logging.getLogger("backend.api")
 
@@ -87,6 +87,17 @@ def crea_app(*, archivio=None, agente=None) -> FastAPI:
     def leggi_conversazione(conversazione_id: int):
         prepara_schema()
         conversazione = archivio.leggi_conversazione(conversazione_id)
+        if conversazione is None:
+            raise HTTPException(404, NON_TROVATA)
+        return conversazione
+
+    @app.patch("/conversazioni/{conversazione_id}", response_model=Conversazione,
+               responses={**ERRORE_404, **ERRORE_503}, summary="Rinomina una conversazione")
+    def rinomina_conversazione(conversazione_id: int, richiesta: NuovoTitolo):
+        """Cambia il titolo; l'ordine dell'elenco non cambia. Dopo una ridenominazione il primo
+        messaggio non sovrascrive più il titolo."""
+        prepara_schema()
+        conversazione = archivio.rinomina_conversazione(conversazione_id, richiesta.titolo)
         if conversazione is None:
             raise HTTPException(404, NON_TROVATA)
         return conversazione

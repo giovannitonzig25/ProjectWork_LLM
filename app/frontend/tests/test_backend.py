@@ -61,6 +61,12 @@ def test_elimina():
     assert richiesta(finto) == ("DELETE", "http://backend:8000/conversazioni/7", None)
 
 
+def test_rinomina():
+    finto = BackendHTTPFinto(corpo={**CONVERSAZIONE, "titolo": "Spesa"})
+    assert finto.cliente().rinomina(7, "Spesa")["titolo"] == "Spesa"
+    assert richiesta(finto) == ("PATCH", "http://backend:8000/conversazioni/7", {"titolo": "Spesa"})
+
+
 def test_invia():
     esito = {"domanda": {"ruolo": "utente"}, "risposta": {"ruolo": "assistente"}}
     finto = BackendHTTPFinto(stato=201, corpo=esito)

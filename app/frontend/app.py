@@ -24,8 +24,12 @@ ATTESA = "L'agente sta rispondendo: può richiedere alcuni minuti..."
 BENVENUTO = ("Scrivi una domanda per iniziare una nuova conversazione, oppure scegline una "
              "nella barra a sinistra.")
 
-st.set_page_config(page_title="Assistente spesa e alimentazione", page_icon="🛒", layout="wide")
-st.html(Path(__file__).with_name("stile.css"))  # bolle, avatar e numeri (colori e font: config.toml)
+# logo della barra laterale e della scheda del browser: per cambiarlo basta sostituire il file
+LOGO = Path(__file__).with_name("static") / "logo.svg"
+
+st.set_page_config(page_title="Assistente spesa e alimentazione", page_icon=str(LOGO), layout="wide")
+st.html(Path(__file__).with_name("stile.css"))  # disposizione della chat (colori e font: config.toml)
+st.logo(str(LOGO), size="large")
 
 stato = st.session_state
 if "cliente" not in stato:  # nei test c'è già un backend finto
@@ -34,6 +38,7 @@ if "cliente" not in stato:  # nei test c'è già un backend finto
 stato.setdefault("chat_aperta", None)
 stato.setdefault("domanda_in_attesa", None)
 stato.setdefault("avviso", None)
+stato.setdefault("da_rinominare", None)  # id della chat con il campo del nome aperto nel menu
 
 backend = stato.cliente
 bloccato = stato.domanda_in_attesa is not None  # durante l'attesa tutti i comandi sono disattivati
@@ -60,6 +65,25 @@ def elimina(conversazione_id: int):
         return
     if stato.chat_aperta == conversazione_id:
         stato.chat_aperta = None
+
+
+def chiedi_nome(conversazione_id: int):
+    """«Rinomina» nel menu: mostra sotto il campo del nome con il pulsante «Salva»."""
+    stato.da_rinominare = conversazione_id
+
+
+def rinomina(conversazione_id: int):
+    """«Salva»: manda il nuovo nome al backend e chiude il campo."""
+    titolo = stato.get(f"nome-{conversazione_id}", "")
+    if not titolo.strip():
+        stato.avviso = "Il nome della conversazione non può essere vuoto."
+        return
+    try:
+        backend.rinomina(conversazione_id, titolo)
+    except ErroreBackend as errore:
+        stato.avviso = errore.messaggio
+        return
+    stato.da_rinominare = None
 
 
 def invia():
@@ -141,13 +165,22 @@ with st.sidebar:
         st.error(errore.messaggio)
     for conversazione in conversazioni:
         cid = conversazione["id"]
-        colonna_titolo, colonna_elimina = st.columns([5, 1])
+        colonna_titolo, colonna_menu = st.columns([5, 1], vertical_alignment="center")
         colonna_titolo.button(conversazione["titolo"], key=f"apri-{cid}", on_click=apri, args=(cid,),
                               type="primary" if cid == stato.chat_aperta else "secondary",
                               disabled=bloccato, width="stretch")
-        colonna_elimina.button("", icon=":material/delete:", type="tertiary", key=f"elimina-{cid}",
-                               on_click=elimina, args=(cid,), help="Elimina la conversazione",
-                               disabled=bloccato)
+        # menu «⋮»: «Rinomina» (matita) apre il campo del nome con «Salva»; «Elimina» (cestino)
+        with colonna_menu.popover("", icon=":material/more_vert:", type="tertiary",
+                                  help="Rinomina o elimina", disabled=bloccato):
+            st.button("Rinomina", icon=":material/edit:", key=f"rinomina-{cid}", on_click=chiedi_nome,
+                      args=(cid,), width="stretch", disabled=bloccato)
+            st.button("Elimina", icon=":material/delete:", key=f"elimina-{cid}", on_click=elimina,
+                      args=(cid,), width="stretch", disabled=bloccato)
+            if stato.da_rinominare == cid:
+                st.text_input("Nuovo nome", value=conversazione["titolo"], key=f"nome-{cid}",
+                              max_chars=50, disabled=bloccato)
+                st.button("Salva", icon=":material/check:", key=f"salva-{cid}", type="primary",
+                          on_click=rinomina, args=(cid,), width="stretch", disabled=bloccato)
 
 # --- conversazione aperta -------------------------------------------------------------------
 

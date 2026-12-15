@@ -190,3 +190,32 @@ def test_database_non_raggiungibile(monkeypatch):
     monkeypatch.setattr(psycopg, "connect", connessione_rifiutata)
     with pytest.raises(DatabaseNonRaggiungibile):
         Archivio("postgresql://chat:chat@localhost:5432/chat").elenca_conversazioni()
+
+
+# --- ridenominazione (Spec §5.3) ----------------------------------------------------------
+
+def test_rinomina_conversazione(archivio):
+    c = archivio.crea_conversazione()
+    archivio.aggiungi_domanda(c["id"], "Quante porzioni di frutta?")
+    prima = archivio.elenca_conversazioni()[0]["aggiornata_il"]
+    rinominata = archivio.rinomina_conversazione(c["id"], "  Frutta   e verdura ")
+    assert rinominata["titolo"] == "Frutta e verdura"
+    assert archivio.leggi_conversazione(c["id"])["titolo"] == "Frutta e verdura"
+    assert archivio.elenca_conversazioni()[0]["aggiornata_il"] == prima  # l'ordine non cambia
+
+
+def test_rinomina_titolo_troppo_lungo(archivio):
+    c = archivio.crea_conversazione()
+    titolo = archivio.rinomina_conversazione(c["id"], "x" * 80)["titolo"]
+    assert titolo == "x" * 50 + "…"
+
+
+def test_rinomina_inesistente(archivio):
+    assert archivio.rinomina_conversazione(999999, "Nuovo nome") is None
+
+
+def test_nome_scelto_non_sovrascritto_dal_primo_messaggio(archivio):
+    c = archivio.crea_conversazione()
+    archivio.rinomina_conversazione(c["id"], "La mia spesa")
+    archivio.aggiungi_domanda(c["id"], "Che Nutri-Score hanno i Baiocchi?")
+    assert archivio.leggi_conversazione(c["id"])["titolo"] == "La mia spesa"

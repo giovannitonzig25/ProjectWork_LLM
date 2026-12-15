@@ -110,8 +110,19 @@ class Archivio:
             cursore = conn.execute("DELETE FROM conversazioni WHERE id = %s", (conversazione_id,))
             return cursore.rowcount == 1
 
+    def rinomina_conversazione(self, conversazione_id: int, titolo: str) -> dict | None:
+        """Cambia il titolo (spazi ridotti, al massimo 50 caratteri). L'ordine dell'elenco non
+        cambia: aggiornata_il resta la data dell'ultimo messaggio. None se la chat non esiste."""
+        with self._transazione() as conn:
+            return conn.execute(
+                "UPDATE conversazioni SET titolo = %s WHERE id = %s "
+                "RETURNING id, titolo, creata_il, aggiornata_il",
+                (titolo_da(titolo), conversazione_id),
+            ).fetchone()
+
     def aggiungi_domanda(self, conversazione_id: int, contenuto: str) -> dict | None:
-        """Salva la domanda dell'utente; alla prima imposta il titolo. None se la chat non esiste."""
+        """Salva la domanda dell'utente; alla prima imposta il titolo, se l'utente non ne ha
+        già scelto uno. None se la chat non esiste."""
         with self._transazione() as conn:
             if not _esiste(conn, conversazione_id):
                 return None
@@ -125,9 +136,9 @@ class Archivio:
                 f"RETURNING {COLONNE_MESSAGGIO}",
                 (conversazione_id, contenuto),
             ).fetchone()
-            if prima:
-                conn.execute("UPDATE conversazioni SET titolo = %s WHERE id = %s",
-                             (titolo_da(contenuto), conversazione_id))
+            if prima:  # solo se l'utente non ha già scelto un nome
+                conn.execute("UPDATE conversazioni SET titolo = %s WHERE id = %s AND titolo = %s",
+                             (titolo_da(contenuto), conversazione_id, TITOLO_INIZIALE))
             _aggiorna_data(conn, conversazione_id)
             return messaggio
 

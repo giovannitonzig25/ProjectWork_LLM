@@ -66,6 +66,48 @@ def test_reasoning_vuoto_non_inviato():
     assert carica({"RICERCA_LLM_REASONING": " low "}).llm_reasoning == "low"
 
 
+
+def test_default_delle_soglie():
+    c = carica({})
+    assert (c.soglia_bassa, c.soglia_alta) == (0.70, 0.72)  # previsione di D6, da confermare con la calibrazione
+    assert c.soglia_bassa <= c.soglia_alta
+    assert (carica({"RICERCA_SOGLIA_BASSA": " ", "RICERCA_SOGLIA_ALTA": ""}).soglia_bassa) == 0.70  # vuote = default
+
+
+def test_soglie_dall_ambiente():
+    c = carica({"RICERCA_SOGLIA_BASSA": "0.65", "RICERCA_SOGLIA_ALTA": " 0.74 "})
+    assert (c.soglia_bassa, c.soglia_alta) == (0.65, 0.74)
+    assert carica({"RICERCA_SOGLIA_BASSA": "1", "RICERCA_SOGLIA_ALTA": "1"}).soglia_alta == 1.0  # estremi ammessi
+
+
+def test_soglie_a_zero_disattivate():
+    c = carica({"RICERCA_SOGLIA_BASSA": "0", "RICERCA_SOGLIA_ALTA": "0"})
+    assert (c.soglia_bassa, c.soglia_alta) == (0.0, 0.0)
+
+
+@pytest.mark.parametrize("ambiente, nome", [
+    ({"RICERCA_SOGLIA_BASSA": "alta"}, "RICERCA_SOGLIA_BASSA"),
+    ({"RICERCA_SOGLIA_ALTA": "nan"}, "RICERCA_SOGLIA_ALTA"),
+    ({"RICERCA_SOGLIA_BASSA": "-0.1"}, "RICERCA_SOGLIA_BASSA"),
+    ({"RICERCA_SOGLIA_ALTA": "1.5"}, "RICERCA_SOGLIA_ALTA"),
+])
+def test_soglia_non_valida_nomina_la_variabile(ambiente, nome):
+    with pytest.raises(ConfigurazioneNonValida, match=nome):
+        carica(ambiente)
+
+
+def test_soglia_con_virgola_chiede_il_punto():
+    with pytest.raises(ConfigurazioneNonValida) as errore:
+        carica({"RICERCA_SOGLIA_ALTA": "0,74"})
+    assert "RICERCA_SOGLIA_ALTA" in str(errore.value)
+    assert "punto" in str(errore.value)
+
+
+def test_soglie_invertite_nominano_le_due_variabili():
+    with pytest.raises(ConfigurazioneNonValida) as errore:
+        carica({"RICERCA_SOGLIA_BASSA": "0.8", "RICERCA_SOGLIA_ALTA": "0.7"})
+    assert "RICERCA_SOGLIA_BASSA" in str(errore.value) and "RICERCA_SOGLIA_ALTA" in str(errore.value)
+
 def _leggi_env_example() -> dict:
     """Variabili di .env.example come le leggerebbe docker compose: KEY=VALUE, virgolette tolte."""
     ambiente = {}
@@ -82,10 +124,12 @@ def _leggi_env_example() -> dict:
 def test_env_example_accettato_con_le_modalita():
     ambiente = _leggi_env_example()
     for nome in ("RICERCA_MODALITA", "RICERCA_CANDIDATI", "RISCRITTURA_MAX_QUERY", "RERANK_MAX_CANDIDATI",
-                 "RERANK_TESTO_MAX", "RICERCA_LLM_MODELLO", "RICERCA_LLM_TIMEOUT", "RICERCA_LLM_REASONING"):
+                 "RERANK_TESTO_MAX", "RICERCA_LLM_MODELLO", "RICERCA_LLM_TIMEOUT", "RICERCA_LLM_REASONING",
+                 "RICERCA_SOGLIA_BASSA", "RICERCA_SOGLIA_ALTA"):
         assert nome in ambiente
     c = carica(ambiente)
     assert c.modalita == "base" and c.prefisso_domanda == "search_query: "
+    assert (c.soglia_bassa, c.soglia_alta) == (carica({}).soglia_bassa, carica({}).soglia_alta)  # uguali ai default
 
 
 @pytest.mark.parametrize("ambiente, nome", [

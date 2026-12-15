@@ -4,8 +4,8 @@ Comandi da `retrieval/` con il venv `retrieval/.venv` e `PYTHONUTF8=1`. Si lavor
 
 ## 1. Configurazione delle soglie (D5)
 
-- [ ] 1.1 Aggiungere `soglia_bassa` e `soglia_alta` a `Configurazione` con un lettore di decimali in `carica()`. Regole: valore tra 0 e 1; virgola decimale → messaggio che chiede il punto; `bassa > alta` → errore che nomina le due variabili. Default provvisori 0.70 e 0.72 (previsione di D6), con un commento che li dichiara da confermare nel gruppo 4. Test in `tests/test_configurazione.py`: default, non numerico, fuori intervallo, virgola, invertite, entrambe 0. Verifica: `pytest tests/test_configurazione.py`.
-- [ ] 1.2 Aggiungere le due variabili alla sezione Retrieval di `.env.example`, con un commento: «0 e 0 = nessuna soglia; valori calibrati per nomic-embed v1.5 con arricchimento `titoli`». Verifica: il test che legge `.env.example` passa e `git diff .env.example` tocca solo la sezione Retrieval. Commit `feat(retrieval): configurazione delle soglie sullo score`.
+- [x] 1.1 Aggiungere `soglia_bassa` e `soglia_alta` a `Configurazione` con un lettore di decimali in `carica()`. Regole: valore tra 0 e 1; virgola decimale → messaggio che chiede il punto; `bassa > alta` → errore che nomina le due variabili. Default provvisori 0.70 e 0.72 (previsione di D6), con un commento che li dichiara da confermare nel gruppo 4. Test in `tests/test_configurazione.py`: default, non numerico, fuori intervallo, virgola, invertite, entrambe 0. Verifica: `pytest tests/test_configurazione.py`.
+- [x] 1.2 Aggiungere le due variabili alla sezione Retrieval di `.env.example`, con un commento: «0 e 0 = nessuna soglia; valori calibrati per nomic-embed v1.5 con arricchimento `titoli`». Verifica: il test che legge `.env.example` passa e `git diff .env.example` tocca solo la sezione Retrieval. Commit `feat(retrieval): configurazione delle soglie sullo score`.
 
 ## 2. Soglie e affidabilità nella ricerca (D2, D3, D4)
 

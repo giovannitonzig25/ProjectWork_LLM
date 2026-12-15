@@ -18,6 +18,11 @@ ARRICCHIMENTI = ("nessuno", "titoli")
 # modello generativo; le altre aggiungono riscrittura della domanda, reranking listwise o entrambi.
 MODALITA = ("base", "riscrittura", "reranking", "entrambe")
 MODELLO_GENERATIVO_DEFAULT = "google/gemma-4-e4b"  # lo stesso dell'agente
+# Soglie sulla similarità coseno (change rag-soglie-affidabilita, D5). Valori PROVVISORI: sono la previsione
+# del criterio D6 e vanno confermati dalla calibrazione (task 4.5, docs/retrieval.md §11). Valgono per
+# nomic-embed v1.5 con arricchimento "titoli": chi cambia modello, prefissi o arricchimento li ricalibra.
+SOGLIA_BASSA_DEFAULT = 0.70
+SOGLIA_ALTA_DEFAULT = 0.72
 
 
 class ConfigurazioneNonValida(Exception):
@@ -54,6 +59,9 @@ class Configurazione:
     llm_modello: str
     llm_timeout: int             # secondi
     llm_reasoning: str | None    # None = parametro reasoning_effort non inviato
+    # soglie sul punteggio (D5): sotto la bassa il passaggio è escluso, sotto la alta è "media"; 0 e 0 = nessuna soglia
+    soglia_bassa: float
+    soglia_alta: float
 
 
 def _percorso(valore: str) -> Path:
@@ -69,6 +77,24 @@ def _intero(ambiente: dict, nome: str, default: int, minimo: int) -> int:
         raise ConfigurazioneNonValida(f"{nome} deve essere un numero intero, trovato {grezzo!r}.") from None
     if valore < minimo:
         raise ConfigurazioneNonValida(f"{nome} deve essere almeno {minimo}, trovato {valore}.")
+    return valore
+
+
+def _soglia(ambiente: dict, nome: str, default: float) -> float:
+    """Decimale tra 0 e 1, con il punto come separatore (la virgola ha un messaggio dedicato)."""
+    grezzo = ambiente.get(nome, "").strip()
+    if not grezzo:
+        return default
+    if "," in grezzo:
+        raise ConfigurazioneNonValida(
+            f"{nome} usa la virgola ({grezzo!r}): scrivi il decimale con il punto, ad esempio 0.70."
+        )
+    try:
+        valore = float(grezzo)
+    except ValueError:
+        raise ConfigurazioneNonValida(f"{nome} deve essere un numero decimale tra 0 e 1, trovato {grezzo!r}.") from None
+    if not 0 <= valore <= 1:  # falso anche per nan
+        raise ConfigurazioneNonValida(f"{nome} deve essere tra 0 e 1, trovato {grezzo!r}.")
     return valore
 
 
@@ -99,6 +125,12 @@ def carica(ambiente: dict | None = None) -> Configurazione:
     if modalita not in MODALITA:
         raise ConfigurazioneNonValida(
             f"RICERCA_MODALITA deve essere uno tra {', '.join(MODALITA)}, trovato {modalita!r}."
+        )
+    soglia_bassa = _soglia(amb, "RICERCA_SOGLIA_BASSA", SOGLIA_BASSA_DEFAULT)
+    soglia_alta = _soglia(amb, "RICERCA_SOGLIA_ALTA", SOGLIA_ALTA_DEFAULT)
+    if soglia_bassa > soglia_alta:
+        raise ConfigurazioneNonValida(
+            f"RICERCA_SOGLIA_BASSA ({soglia_bassa}) deve essere minore o uguale a RICERCA_SOGLIA_ALTA ({soglia_alta})."
         )
     embedding_base_url = amb.get("EMBEDDING_BASE_URL", "").strip() or "http://localhost:1234/v1"
     # come LLM_REASONING dell'agente: assente -> "none", presente ma vuota -> parametro non inviato
@@ -135,4 +167,6 @@ def carica(ambiente: dict | None = None) -> Configurazione:
                      or MODELLO_GENERATIVO_DEFAULT),
         llm_timeout=_intero(amb, "RICERCA_LLM_TIMEOUT", 120, 1),
         llm_reasoning=reasoning,
+        soglia_bassa=soglia_bassa,
+        soglia_alta=soglia_alta,
     )

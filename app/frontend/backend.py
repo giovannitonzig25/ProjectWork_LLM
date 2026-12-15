@@ -1,4 +1,4 @@
-"""Client del backend: le cinque chiamate HTTP usate dalla pagina (design D4).
+"""Client del backend: le sei chiamate HTTP usate dalla pagina (design D4).
 
 Ogni metodo restituisce i dati del backend oppure solleva ErroreBackend con un messaggio in
 italiano da mostrare all'utente: nessun dettaglio tecnico o traceback arriva alla pagina.
@@ -33,6 +33,9 @@ class ClienteBackend:
 
     def elimina(self, conversazione_id: int) -> None:
         self._richiesta("DELETE", f"/conversazioni/{conversazione_id}")
+
+    def rinomina(self, conversazione_id: int, titolo: str) -> dict:
+        return self._richiesta("PATCH", f"/conversazioni/{conversazione_id}", {"titolo": titolo})
 
     def invia(self, conversazione_id: int, testo: str) -> dict:
         """Può durare minuti: il backend aspetta il turno dell'agente."""

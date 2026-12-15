@@ -380,8 +380,9 @@ Una pagina con due aree: **a sinistra l'elenco delle conversazioni, a destra la 
 - **Backend tutto sincrono** (endpoint `def`, psycopg e httpx sincroni), codice in `app/backend/`. L'invio di un messaggio è una sola richiesta che dura quanto il turno dell'agente (fino a ~10 min); timeout verso l'agente `AGENTE_TIMEOUT` = 620 s.
 - **Schema**: tabelle `conversazioni` e `messaggi`; fonti e strumenti in colonne `jsonb`, salvati come arrivano dall'agente; eliminazione a cascata.
 - **Errori dell'agente salvati come messaggi** con ruolo `errore` (invio sempre HTTP 201); esclusi dalla cronologia inviata all'agente.
-- **Titolo**: i primi 50 caratteri del primo messaggio dell'utente, senza modello.
-- Endpoint: `POST/GET /conversazioni`, `GET/DELETE /conversazioni/{id}`, `POST /conversazioni/{id}/messaggi` (vedi `app/README.md` e `/docs`).
+- **Titolo**: i primi 50 caratteri del primo messaggio dell'utente, senza modello; si può rinominare (Spec §5.3), e il nome scelto non viene più sovrascritto.
+- Endpoint: `POST/GET /conversazioni`, `GET/PATCH/DELETE /conversazioni/{id}`, `POST /conversazioni/{id}/messaggi` (vedi `app/README.md` e `/docs`).
+- **Frontend**: tema scuro con il terracotta, disposizione ispirata a Claude web, menu «⋮» per rinominare o eliminare una chat; logo in `app/frontend/static/logo.svg`.
 
 ### Ancora da decidere
 - Tecnologia del frontend.

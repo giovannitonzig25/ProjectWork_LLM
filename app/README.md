@@ -22,7 +22,8 @@ Formati: `docs/contratti.md`, contratto 2 (backend → agente). Il contratto ver
 | `frontend/configurazione.py` | lettura delle variabili d'ambiente |
 | `frontend/tests/` | test senza browser e senza backend (`finti.py`: backend finto; pagina con `AppTest`) |
 | `frontend/.streamlit/config.toml` | configurazione di Streamlit: tema (colori, font, angoli), niente email al primo avvio, niente statistiche d'uso |
-| `frontend/stile.css` | stile che il tema non copre: bolle della chat, avatar, numeri, pulsanti |
+| `frontend/stile.css` | stile che il tema non copre: colonna centrata, messaggi, campo di scrittura, barra laterale, numeri |
+| `frontend/static/logo.svg` | logo della barra laterale e della scheda del browser (temporaneo: si sostituisce il file) |
 | `backend/Dockerfile`, `frontend/Dockerfile` | immagini dei due servizi (contesto di build: la loro cartella; esclusioni in `.dockerignore`) |
 | `../docker-compose.yml` | i cinque servizi del sistema: frontend, backend, agente, postgres, qdrant |
 
@@ -33,6 +34,7 @@ Formati: `docs/contratti.md`, contratto 2 (backend → agente). Il contratto ver
 | Elencare le conversazioni | `GET /conversazioni` | 200, dalla più recente (`id`, `titolo`, `aggiornata_il`) |
 | Leggere una conversazione | `GET /conversazioni/{id}` | 200 con i messaggi in ordine; 404 se non esiste |
 | Inviare un messaggio | `POST /conversazioni/{id}/messaggi` con `{"contenuto": "..."}` | 201 con `domanda` e `risposta`; 404 chat inesistente; 422 testo vuoto |
+| Rinominare una conversazione | `PATCH /conversazioni/{id}` con `{"titolo": "..."}` | 200 con la conversazione (titolo con spazi ridotti, al massimo 50 caratteri); 404 se non esiste; 422 titolo vuoto. L'ordine dell'elenco non cambia e il primo messaggio non sovrascrive più il nome scelto |
 | Eliminare una conversazione | `DELETE /conversazioni/{id}` | 204; 404 se non esiste |
 
 - Ogni messaggio ha `ruolo` (`utente`, `assistente`, `errore`), `contenuto`, `fonti`, `strumenti`, `allegato`, `codice_errore`, `creato_il`.
@@ -44,13 +46,13 @@ Formati: `docs/contratti.md`, contratto 2 (backend → agente). Il contratto ver
 - Il titolo diventa l'inizio del primo messaggio dell'utente (al massimo 50 caratteri, poi "…").
 
 ## Frontend
-- **Barra laterale**: pulsante "Nuova conversazione", elenco dalla più recente con la conversazione aperta evidenziata, icona del cestino per eliminarne una.
+- **Barra laterale**: pulsante "Nuova conversazione", elenco dalla più recente con la conversazione aperta evidenziata, menu «⋮» per ogni conversazione con «Rinomina» (matita) ed «Elimina» (cestino); «Rinomina» apre sotto il campo del nuovo nome con «Salva» (Spec §5.3).
 - **Conversazione**: messaggi dell'agente in bolle verde salvia a sinistra, dell'utente in bolle blu ardesia a destra; risposte in Markdown (l'HTML non viene eseguito); fonti sotto la risposta, con il titolo della direttiva se c'è («direttiva 7 · Il sale? Meno è meglio»); riquadro espandibile "Strumenti usati"; messaggi di errore in arancione.
 - **Piano alimentare**: sotto la risposta che lo contiene c'è il pulsante "Scarica piano-alimentare.pdf". Il PDF arriva in base64 dal backend e la pagina lo decodifica; se non è valido compare un avviso al posto del pulsante.
 - **Invio** con il tasto Invio. Se nessuna conversazione è aperta, il primo messaggio ne crea una.
 - **Attesa**: fino alla risposta (anche minuti) la domanda resta visibile con uno spinner e **tutti i comandi sono disattivati**.
 - **Backend o database spenti**: avviso arancione con il messaggio in italiano; la pagina resta utilizzabile.
-- **Stile**: colori, font (Plus Jakarta Sans; numeri in DM Sans con cifre allineate) e angoli nel tema di `.streamlit/config.toml`; bolle, avatar e pulsanti in `stile.css`, caricato da `app.py` con `st.html` (solo CSS). Le modifiche al tema richiedono il riavvio di `streamlit run`.
+- **Stile** (design `docs/superpowers/specs/2026-12-15-frontend-estetica-design.md`): disposizione ispirata a Claude web, tema scuro con il terracotta come colore principale. Colori, font (Plus Jakarta Sans; numeri in DM Sans con cifre allineate) e angoli nel tema di `.streamlit/config.toml`; colonna della chat centrata, risposte senza bolla né avatar, domande in una bolla a destra e barra laterale in `stile.css`, caricato da `app.py` con `st.html` (solo CSS). **In `stile.css` non vanno parentesi angolari, nemmeno nei commenti**: il browser scarterebbe tutto lo stile (c'è un test). Le modifiche al tema richiedono il riavvio di `streamlit run`.
 - Streamlit riesegue `app.py` dall'inizio a ogni clic: lo stato (conversazione aperta, domanda in attesa) sta in `st.session_state`. La chiamata lunga al backend la fa il server Streamlit, non il browser, quindi non ci sono timeout del browser.
 
 ## Avvio con Docker Compose (intero sistema)

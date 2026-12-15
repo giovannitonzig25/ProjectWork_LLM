@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Logo TEMPORANEO: per usare il proprio basta sostituire questo file (stesso nome). -->
+  <circle cx="32" cy="32" r="30" fill="#C96442"/>
+  <path d="M20 44 C20 28 30 18 46 18 C46 34 36 44 20 44 Z" fill="#FFFFFF"/>
+  <path d="M22 42 L40 24" stroke="#C96442" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+</svg>

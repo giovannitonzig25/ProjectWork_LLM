@@ -1,70 +1,158 @@
-/* Stile della chat: ciò che il tema di .streamlit/config.toml non copre.
-   Caricato da app.py con st.html (solo CSS: nessun JavaScript, nessun contenuto degli utenti). */
+/* Aspetto della chat: ciò che il tema di .streamlit/config.toml non copre.
+   Disposizione ispirata a Claude web (design 2026-12-15-frontend-estetica): chat centrata,
+   risposte senza bolla e senza avatar, barra laterale con voci semplici.
+   Caricato da app.py con st.html (solo CSS: nessun JavaScript, nessun contenuto degli utenti).
+   I selettori sono i data-testid e le classi st-key-CHIAVE di Streamlit 1.68.
+   Niente parentesi angolari in questo file: il browser scarterebbe tutto lo stile. */
 
 @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;700&display=swap");
 
 :root {
-  --sfondo: #F8F9FA;
-  --bolla-bot: #EBF3EE;        /* verde salvia tenue */
-  --bolla-utente: #E3ECF5;     /* blu ardesia tenue */
-  --cta: #2D6A4F;
-  --cta-hover: #23533D;
-  --accento: #3A6EA5;
-  --testo: #1E242B;
-  --testo-secondario: #5A6572;
-  --avviso: #D97736;
-  --bordo: #DCE3E8;
+  --sfondo: #262624;           /* grafite caldo */
+  --superficie: #3A3935;       /* bolla dell'utente */
+  --barra-hover: #2C2B29;
+  --chat-aperta: #3D2D26;      /* terracotta scuro per la conversazione aperta */
+  --cta: #D97757;
+  --cta-hover: #E38B6E;
+  --testo: #ECEAE3;
+  --testo-secondario: #A8A59C;
+  --avviso: #E06C5A;
+  --bordo: #3E3D39;
+  --colonna: 48rem;            /* larghezza della colonna della chat */
 }
 
-/* --- bolle della chat ------------------------------------------------------------------- */
+/* --- colonna centrata ---------------------------------------------------------------------- */
+
+[data-testid="stMainBlockContainer"],
+[data-testid="stBottomBlockContainer"] {
+  max-width: calc(var(--colonna) + 3rem);  /* colonna più il margine interno */
+  padding-left: 1.5rem;
+  padding-right: 1.5rem;
+  margin-left: auto;
+  margin-right: auto;
+}
+[data-testid="stMainBlockContainer"] {
+  padding-top: 2.5rem;
+}
+
+/* titolo della pagina: piccolo e centrato */
+[data-testid="stMainBlockContainer"] h1 {
+  font-size: 1.25rem;
+  font-weight: 500;
+  text-align: center;
+  padding-bottom: 1.5rem;
+}
+
+/* --- messaggi -------------------------------------------------------------------------------- */
 
 [data-testid="stChatMessage"] {
   background: transparent;
-  padding: 0.25rem 0;
-  gap: 0.6rem;
-  align-items: flex-start;
+  padding: 0.4rem 0;
+  gap: 0;
 }
 
+/* nessun avatar: né per l'assistente né per l'utente */
+[data-testid="stChatMessageAvatarAssistant"],
+[data-testid="stChatMessageAvatarUser"] {
+  display: none;
+}
+
+/* assistente: testo semplice sullo sfondo, a tutta larghezza */
 [data-testid="stChatMessageContent"] {
-  flex: 0 1 auto;
-  width: fit-content;
-  max-width: 65ch;
-  padding: 0.7rem 1rem;
-  border-radius: 18px;
   color: var(--testo);
+  line-height: 1.6;
 }
 
-/* assistente: a sinistra, angolo acuto in alto a sinistra (dal lato dell'avatar) */
-[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarAssistant"]) [data-testid="stChatMessageContent"] {
-  background: var(--bolla-bot);
-  border-top-left-radius: 4px;
-}
-
-/* utente: a destra, angolo acuto in alto a destra */
+/* utente: bolla chiara a destra */
 [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
   flex-direction: row-reverse;
 }
 [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
-  background: var(--bolla-utente);
-  border-top-right-radius: 4px;
+  flex: 0 1 auto;
+  width: fit-content;
+  max-width: 80%;
+  margin-left: auto;   /* spinta a destra */
+  margin-right: 0;
+  padding: 0.6rem 1rem;
+  background: var(--superficie);
+  border-radius: 18px;
 }
 
-/* --- avatar -------------------------------------------------------------------------------- */
+/* tabelle larghe (il piano settimanale): scorrono dentro la colonna invece di uscirne */
+[data-testid="stMarkdownContainer"] table {
+  display: block;
+  overflow-x: auto;
+}
 
-/* assistente: cerchio astratto con gradiente morbido, senza icona */
-[data-testid="stChatMessageAvatarAssistant"] {
-  background: linear-gradient(135deg, var(--bolla-bot), var(--bolla-utente));
+/* --- campo di scrittura ---------------------------------------------------------------------- */
+
+[data-testid="stBottom"] > div {
+  background: var(--sfondo);
+}
+/* il riquadro visibile è il primo figlio di stChatInput */
+[data-testid="stChatInput"] > div {
   border: 1px solid var(--bordo);
-  border-radius: 50%;
+  border-radius: 24px;
+  background: #30302E;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+  min-height: 3.5rem;
+  padding: 0.35rem 0.5rem;
 }
-[data-testid="stChatMessageAvatarAssistant"] > * {
-  display: none;  /* l'icona predefinita (carattere del font delle icone) */
+[data-testid="stChatInput"] > div:focus-within {
+  border-color: var(--cta);
 }
 
-/* utente: cerchio con l'accento secondario */
-[data-testid="stChatMessageAvatarUser"] {
-  background: var(--accento);
-  border-radius: 50%;
+/* --- barra laterale -------------------------------------------------------------------------- */
+
+/* «Nuova conversazione»: terracotta pieno, più scuro al passaggio del mouse */
+[data-testid="stBaseButton-primary"]:hover {
+  background-color: var(--cta-hover);
+  border-color: var(--cta-hover);
+}
+
+/* conversazioni: voci semplici, senza bordo, testo a sinistra */
+[data-testid="stSidebar"] [class*="st-key-apri-"] button {
+  justify-content: flex-start;
+  text-align: left;
+  border: none;
+  background: transparent;
+  color: var(--testo);
+  font-weight: 400;
+  box-shadow: none;
+}
+[data-testid="stSidebar"] [class*="st-key-apri-"] button > div {
+  justify-content: flex-start;  /* anche i titoli corti partono da sinistra */
+}
+[data-testid="stSidebar"] [class*="st-key-apri-"] button p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-testid="stSidebar"] [class*="st-key-apri-"] button:hover {
+  background: var(--barra-hover);
+  color: var(--testo);
+}
+/* la conversazione aperta (pulsante primary) resta evidenziata */
+[data-testid="stSidebar"] [class*="st-key-apri-"] [data-testid="stBaseButton-primary"],
+[data-testid="stSidebar"] [class*="st-key-apri-"] [data-testid="stBaseButton-primary"]:hover {
+  background: var(--chat-aperta);
+  color: var(--cta);
+  font-weight: 600;
+}
+
+/* menu «⋮» della conversazione: solo l'icona, grigia; più chiara al passaggio del mouse */
+[data-testid="stSidebar"] [data-testid="stPopover"] button {
+  color: var(--testo-secondario);
+  border: none;
+  background: transparent;
+}
+[data-testid="stSidebar"] [data-testid="stPopover"] button:hover {
+  color: var(--testo);
+}
+/* nel menu, «Elimina» in rosso al passaggio del mouse */
+[class*="st-key-elimina-"] button:hover {
+  color: var(--avviso);
+  border-color: var(--avviso);
 }
 
 /* --- testo secondario e numeri ----------------------------------------------------------- */
@@ -89,32 +177,17 @@
   font-weight: 500;
 }
 
-/* --- pulsanti ------------------------------------------------------------------------------- */
-
-/* principali: verde, più scuro al passaggio del mouse */
-[data-testid="stBaseButton-primary"]:hover {
-  background-color: var(--cta-hover);
-  border-color: var(--cta-hover);
+/* argomenti JSON: icone in terracotta invece del viola predefinito */
+[data-testid="stJson"] svg,
+[data-testid="stJson"] .icon-container {
+  color: var(--cta) !important;
+  fill: var(--cta) !important;
 }
 
-/* secondari (elenco delle chat, eliminazione): pillola con bordo sottile, salvia al passaggio */
-[data-testid="stBaseButton-secondary"] {
-  border: 1px solid var(--bordo);
-  background: #FFFFFF;
-  color: var(--testo);
-}
-[data-testid="stBaseButton-secondary"]:hover {
-  background: var(--bolla-bot);
+/* pannello degli strumenti: discreto, senza sfondo */
+[data-testid="stExpander"] details {
   border-color: var(--bordo);
-  color: var(--cta);
-}
-
-/* eliminazione: solo l'icona, grigia; arancione (avviso) al passaggio del mouse */
-[data-testid="stBaseButton-tertiary"] {
-  color: var(--testo-secondario);
-}
-[data-testid="stBaseButton-tertiary"]:hover {
-  color: var(--avviso);
+  background: transparent;
 }
 
 /* icone Material (outline arrotondate) con tratto più leggero */

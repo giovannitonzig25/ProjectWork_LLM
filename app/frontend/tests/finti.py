@@ -82,6 +82,12 @@ class BackendFinto:
         self._controlla("elimina", conversazione_id)
         self.conversazioni.remove(self._trova(conversazione_id))
 
+    def rinomina(self, conversazione_id: int, titolo: str) -> dict:
+        self._controlla("rinomina", conversazione_id, titolo)
+        conversazione = self._trova(conversazione_id)
+        conversazione["titolo"] = " ".join(titolo.split())[:50]
+        return {k: v for k, v in conversazione.items() if k != "messaggi"}
+
     def invia(self, conversazione_id: int, testo: str) -> dict:
         self._controlla("invia", conversazione_id, testo)
         conversazione = self._trova(conversazione_id)

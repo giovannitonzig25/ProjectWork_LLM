@@ -13,29 +13,41 @@ gatherUsageStats = false
 # barra in alto senza il pulsante "Deploy" e il menu per sviluppatori
 toolbarMode = "minimal"
 
-# Tema per un assistente sulla routine alimentare. Le regole che il tema non copre
-# (bolle della chat, avatar, numeri) sono in stile.css.
+# Tema scuro e caldo, con il terracotta come colore principale (design 2026-12-15-frontend-estetica).
+# Le regole che il tema non copre (disposizione della chat, barra laterale, numeri) sono in stile.css.
 [theme]
-base = "light"
-primaryColor = "#2D6A4F"             # pulsanti principali, spinner, elementi attivi
-backgroundColor = "#F8F9FA"          # sfondo dell'app
-secondaryBackgroundColor = "#FFFFFF" # campo di testo e superfici secondarie
-textColor = "#1E242B"                # testo principale
-borderColor = "#DCE3E8"              # bordi sottili
-linkColor = "#3A6EA5"
-blueColor = "#3A6EA5"                # accenti secondari
-greenColor = "#2D6A4F"
-# avvisi in arancione invece del rosso puro (st.error e st.warning)
-redColor = "#D97736"
-redBackgroundColor = "#FBEFE6"
-redTextColor = "#8A4517"
-yellowColor = "#D97736"
-yellowBackgroundColor = "#FBEFE6"
-yellowTextColor = "#8A4517"
+base = "dark"
+primaryColor = "#D97757"             # pulsanti principali, spinner, elementi attivi
+backgroundColor = "#262624"          # sfondo grafite caldo
+secondaryBackgroundColor = "#30302E" # superfici secondarie (bolla dell'utente, blocchi di codice)
+textColor = "#ECEAE3"                # testo avorio
+borderColor = "#3E3D39"              # bordi sottili
+linkColor = "#E8957A"
+# solo toni arancio e terracotta, come in Claude: niente blu, verde o viola (riquadri st.info,
+# st.success, badge). Errori in corallo e avvisi in ambra restano caldi ma distinguibili.
+blueColor = "#D97757"                # st.info (es. il benvenuto) in terracotta
+blueBackgroundColor = "#3A2A23"
+blueTextColor = "#F0B59E"
+greenColor = "#E8A87C"
+greenBackgroundColor = "#3A2C22"
+greenTextColor = "#F2C4A2"
+violetColor = "#C9856B"
+violetBackgroundColor = "#36271F"
+violetTextColor = "#E8B9A5"
+orangeColor = "#D97757"
+orangeBackgroundColor = "#3A2A23"
+orangeTextColor = "#F0B59E"
+# errori in rosso mattone e avvisi in ambra: distinti dal terracotta dei pulsanti
+redColor = "#E06C5A"
+redBackgroundColor = "#3B2522"
+redTextColor = "#F2B8AD"
+yellowColor = "#E0B04A"
+yellowBackgroundColor = "#3A3120"
+yellowTextColor = "#F0D59A"
 font = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
 headingFont = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
 baseRadius = "12px"
-buttonRadius = "20px"                # pulsanti a pillola
+buttonRadius = "10px"
 
 [theme.sidebar]
-backgroundColor = "#FFFFFF"
+backgroundColor = "#1F1E1D"

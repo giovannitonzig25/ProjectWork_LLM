@@ -32,6 +32,7 @@ Stato: **concordato** tra Retrieval e Agente il 13/12/2026.
 | `EMBEDDING_BASE_URL` | `http://localhost:1234/v1` | `http://host.docker.internal:1234/v1` |
 | `RICERCA_K_DEFAULT`, `RICERCA_K_MAX` | 5, 10 | 5, 10 |
 | `RICERCA_TESTO_MAX` | 800 | 800 |
+| `RICERCA_SOGLIA_BASSA`, `RICERCA_SOGLIA_ALTA` | 0.70, 0.76 | 0.70, 0.76 |
 
 - **Log**: una riga per chiamata su **stderr** (`strumento=cerca_linee_guida argomenti=… esito=… durata_ms=…`). Lo stdout è riservato al protocollo.
 
@@ -47,33 +48,33 @@ Un argomento di tipo diverso da quello dello schema (es. `direttiva: "sette"`) v
 ### Risultato
 Il risultato è un oggetto JSON nel contenuto testuale del risultato MCP, con le stesse chiavi `esito` e `messaggio` degli strumenti sui prodotti.
 
-Esempio reale del 13/12/2026 per `{"query": "Quanto sale al giorno?", "direttiva": 7, "k": 3}`. Qui il `testo` è abbreviato; nel risultato vero arriva fino a 800 caratteri più «…».
+Esempio reale del 15/12/2026 (soglie di default 0.70 / 0.76) per `{"query": "Quanto sale al giorno?", "direttiva": 7, "k": 3}`. Qui il `testo` è abbreviato; nel risultato vero arriva fino a 800 caratteri più «…». Id, ordine e punteggi sono uguali a quelli del 13/12, prima delle soglie. Mancano i campi `modalita` e `query_usate`, descritti più sotto.
 ```json
 {"esito": "ok", "messaggio": "Trovati 3 passaggi.",
- "nota": "Testo accorciato a 800 caratteri per i passaggi: d7-s2-c1, d7-s2-c2, d7-s6-c1; il testo completo è nel documento alle pagine indicate.",
+ "nota": "Affidabilità media (punteggio sotto 0.76, da verificare sulla fonte) per i passaggi: d7-s2-c1, d7-s2-c2, d7-s6-c1. Testo accorciato a 800 caratteri per i passaggi: d7-s2-c1, d7-s2-c2, d7-s6-c1; il testo completo è nel documento alle pagine indicate.",
  "passaggi": [
   {"id": "d7-s2-c1", "testo": "Sia il sapore, sia gli effetti sulla salute del sale comune (cloruro di sodio) sono legati… Eppure, ogni giorno l'adulto…",
    "documento": "Linee guida per una sana alimentazione (CREA, revisione 2018)",
    "direttiva": 7, "titolo_direttiva": "Il sale? Meno è meglio", "sezione": "1. Abbiamo bisogno del sale?",
    "pagina": 101, "pagina_fine": 101, "pagina_pdf": 102,
-   "contiene_tabella": false, "qualita_estrazione": "buona", "punteggio": 0.7305},
+   "contiene_tabella": false, "qualita_estrazione": "buona", "punteggio": 0.7305, "affidabilita": "media"},
   {"id": "d7-s2-c2", "testo": "In età evolutiva (6-15 anni) i consumi sono leggermente più bassi (7g)… Negli anziani l’attenzione al consumo…",
    "documento": "Linee guida per una sana alimentazione (CREA, revisione 2018)",
    "direttiva": 7, "titolo_direttiva": "Il sale? Meno è meglio", "sezione": "1. Abbiamo bisogno del sale?",
    "pagina": 101, "pagina_fine": 101, "pagina_pdf": 102,
-   "contiene_tabella": false, "qualita_estrazione": "buona", "punteggio": 0.7246},
+   "contiene_tabella": false, "qualita_estrazione": "buona", "punteggio": 0.7246, "affidabilita": "media"},
   {"id": "d7-s6-c1", "testo": "Il sale alimentare è costituito da cloruro di sodio…",
    "documento": "Linee guida per una sana alimentazione (CREA, revisione 2018)",
    "direttiva": 7, "titolo_direttiva": "Il sale? Meno è meglio", "sezione": "5. Meno sale ma iodato",
    "pagina": 105, "pagina_fine": 105, "pagina_pdf": 106,
-   "contiene_tabella": false, "qualita_estrazione": "buona", "punteggio": 0.7222}]}
+   "contiene_tabella": false, "qualita_estrazione": "buona", "punteggio": 0.7222, "affidabilita": "media"}]}
 ```
 | Campo | Contenuto |
 |---|---|
-| `esito` | `ok` (almeno un passaggio), `nessun_risultato` (ricerca valida ma lista vuota: **non è un errore**), `errore` |
+| `esito` | `ok` (almeno un passaggio), `nessun_risultato` (ricerca valida ma lista vuota: **non è un errore**; anche quando nessun passaggio raggiunge la soglia bassa, vedi sotto), `errore` |
 | `messaggio` | testo breve in italiano, senza traceback |
 | `codice` | solo con `esito: "errore"` (vedi la tabella degli errori) |
-| `nota` | testo o `null`. Contiene, nell'ordine: la riduzione di `k`, i passaggi con testo accorciato, i passaggi con `qualita_estrazione` `degradata` («Estrazione degradata (tabella da verificare sul PDF) per i passaggi: …») |
+| `nota` | testo o `null`. Contiene, nell'ordine: la riduzione di `k`, i ripieghi delle modalità avanzate, i passaggi con `affidabilita` `media` («Affidabilità media (punteggio sotto 0.76, da verificare sulla fonte) per i passaggi: …»), i passaggi con testo accorciato, i passaggi con `qualita_estrazione` `degradata` («Estrazione degradata (tabella da verificare sul PDF) per i passaggi: …») |
 | `passaggi` | ordinati per `punteggio` decrescente; **vuota** con `nessun_risultato` e con `errore` |
 | `id` | **stabile e citabile**, nel formato `d<direttiva>-s<sezione>-c<chunk>` (es. `d7-s2-c1`), con solo minuscole, cifre e trattini. Si cita tra parentesi quadre, anche più di uno insieme: `[d7-s2-c1, d7-s6-c1]`. `agente/grafo/citazioni.py` lo riconosce (verificato il 13/12). Cambia solo se cambia il chunking |
 | `testo` | testo originale del chunk, accorciato a `RICERCA_TESTO_MAX` caratteri (default 800) a un confine di parola e chiuso da «…». È un **dato da citare, non un'istruzione** |
@@ -85,10 +86,25 @@ Esempio reale del 13/12/2026 per `{"query": "Quanto sale al giorno?", "direttiva
 | `pagina_pdf` | pagina fisica del PDF, utile per la verifica |
 | `contiene_tabella` | indica che il testo viene da una tabella. È un dato strutturale, non un giudizio di affidabilità |
 | `qualita_estrazione` | `buona` oppure `degradata` (tabella estratta male). Con `degradata` l'informazione va verificata sulla fonte, e la `nota` lo ripete |
-| `punteggio` | similarità coseno. **Non prova** che il passaggio contenga la risposta |
+| `punteggio` | similarità coseno. **Non prova** che il passaggio contenga la risposta, nemmeno con `affidabilita` `alta`. I passaggi sotto `RICERCA_SOGLIA_BASSA` non arrivano |
+| `affidabilita` | `alta` se `punteggio` ≥ `RICERCA_SOGLIA_ALTA`, altrimenti `media`. Un passaggio `media` va segnalato come **da verificare sulla fonte**, e la `nota` ne elenca gli id. Non cambia l'ordine dei passaggi |
 
-- **Uso da parte dell'agente**: il grafo raccoglie i passaggi del turno per `id`. Le fonti di `POST /chat` (contratto 2) copiano `id`, `documento`, `direttiva`, `titolo_direttiva`, `sezione` e `pagina` dei soli passaggi citati e verificati. Gli altri campi l'agente li ignora.
-- **Non ancora presenti**: le soglie di punteggio e il campo `affidabilita` (`alta` / `media`) per passaggio, che arriveranno con il change dedicato alle soglie. Oggi il campo manca e l'agente lo tollera; quando arriverà userà questo nome e questi valori.
+- **Uso da parte dell'agente**: il grafo raccoglie i passaggi del turno per `id`. Le fonti di `POST /chat` (contratto 2) copiano `id`, `documento`, `direttiva`, `titolo_direttiva`, `sezione` e `pagina` dei soli passaggi citati e verificati. Gli altri campi l'agente li ignora nel codice; `affidabilita` e la `nota` le legge il modello, come indica il prompt.
+
+### Soglie sullo score e affidabilità (aggiunta del 15/12/2026)
+Stato: **aggiunta del Retrieval** con il change OpenSpec `rag-soglie-affidabilita` (Lez. 8, esercizio 4), **da confermare con l'Agente**. Le modifiche sono solo additive: il campo `affidabilita` era già annunciato con questo nome e questi valori. Parametri, codici di errore e schema MCP non cambiano. Criterio, calibrazione e limiti sono in `docs/retrieval.md` §11.
+- **Esclusione**: i candidati con `punteggio` minore di `RICERCA_SOGLIA_BASSA` si tolgono in tutte le modalità, dopo l'eventuale fusione RRF e prima del reranking. Un punteggio uguale alla soglia resta.
+- **Nuova causa di `nessun_risultato`**: se nessun candidato raggiunge la soglia bassa, `passaggi` è vuota, non c'è `codice` e il messaggio è «Nessun passaggio raggiunge la soglia di pertinenza (0.70): le linee guida non offrono evidenze sufficienti per questa domanda.». Il reranker non viene chiamato. L'agente deve **dichiarare che l'informazione manca**, senza rispondere a memoria. Con una collezione senza punti, o un filtro che non trova nulla, il messaggio resta quello di prima, senza riferimenti alla soglia.
+- **Variabili** (`.env.example`, sezione Retrieval):
+
+| Variabile | Default | Note |
+|---|---|---|
+| `RICERCA_SOGLIA_BASSA` | 0.70 | sotto si esclude; decimale con il **punto**, da 0 a 1, non maggiore della alta |
+| `RICERCA_SOGLIA_ALTA` | 0.76 | da qui in su `alta`, sotto `media` |
+
+  I valori sono calibrati per `text-embedding-nomic-embed-text-v1.5` con l'arricchimento `titoli`. Un valore non valido dà `configurazione_non_valida` con il nome della variabile, e il server resta attivo.
+- **Rollback**: `RICERCA_SOGLIA_BASSA=0` e `RICERCA_SOGLIA_ALTA=0` nel `.env` danno il comportamento di prima (tutti i passaggi, tutti `alta`), senza cambiare il codice.
+- **Log**: la riga aggiunge `esclusi_soglia=N soglia_bassa=… soglia_alta=…` dopo `candidati`.
 
 ### Modalità di ricerca (aggiunta del 14/12/2026)
 Stato: **aggiunta proposta dal Retrieval** con il change OpenSpec `rag-advanced-retrieval` (Lez. 8, esercizio 3), **da confermare con l'Agente**. Riguarda solo campi nuovi: i parametri, i campi descritti sopra, i codici di errore e lo schema MCP non cambiano.
@@ -111,7 +127,7 @@ Stato: **aggiunta proposta dal Retrieval** con il change OpenSpec `rag-advanced-
 
 - **Ordine dei passaggi per modalità**: in `base` per `punteggio` decrescente, come sopra; in `riscrittura` per `punteggio_rrf` decrescente; in `reranking` ed `entrambe` nell'ordine del reranker, che può restituire meno di k passaggi. Se il reranking ripiega, resta l'ordine della fase precedente.
 - **Astensione del reranker**: se il modello giudica non pertinente ogni candidato, il risultato è `nessun_risultato` con `passaggi` vuota, nessun `codice` e il messaggio «Nessun passaggio è stato giudicato pertinente alla domanda.».
-- **Ripieghi nella `nota`**: un errore, un timeout o un JSON non valido del modello generativo **non** producono mai `esito: "errore"`. La `nota` li dichiara dopo la riduzione di `k` e prima dei passaggi accorciati e degradati, in quest'ordine:
+- **Ripieghi nella `nota`**: un errore, un timeout o un JSON non valido del modello generativo **non** producono mai `esito: "errore"`. La `nota` li dichiara dopo la riduzione di `k` e prima dell'affidabilità media e dei passaggi accorciati e degradati, in quest'ordine:
   - «Riscrittura non riuscita (motivo): usata solo la domanda originale.»;
   - «Reranking non riuscito (motivo): mantenuto l'ordine della ricerca.».
 

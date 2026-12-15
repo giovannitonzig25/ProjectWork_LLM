@@ -276,13 +276,14 @@ Proprietario: *da indicare*. Contenuto: ingestion delle linee guida CREA, collez
 - Si registrano posizione e score della fonte attesa. La calibrazione delle soglie va documentata.
 - Si cambia un parametro per volta e si ripetono le stesse domande (Lez. 7).
 
-### Stato (14/12/2026)
+### Stato (15/12/2026)
 - **Fatto, ma non ancora su `dev`**: la baseline di ingestion e ricerca è sul branch `feature/rag`. I change OpenSpec sono archiviati in `openspec/changes/archive/2026-12-13-rag-ingestion-baseline/` `openspec/changes/archive/2026-12-13-rag-metadata-enrichment/` e `openspec/changes/archive/2026-12-13-rag-mcp-server/`; le spec correnti sono `openspec/specs/ingestion-linee-guida/`, `openspec/specs/ricerca-linee-guida/` e `openspec/specs/strumento-mcp-linee-guida/`.
 - Codice in `retrieval/rag/`, comandi da `retrieval/` (vedi `retrieval/README.md`):
   - `python -m rag.ingestion [--solo-analisi] [--ricrea] [--solo-indici]`
   - `python -m rag.ricerca "domanda" [--direttiva N] [--tabella si|no] [--k K] [--json]`
   - `python -m rag.valutazione --k 5 [--modalita base|riscrittura|reranking|entrambe|tutte] [--domande FILE ...]`
   - `python -m rag.confronto A.jsonl B.jsonl [C.jsonl ...]`, per confrontare due o più valutazioni
+  - `python -m rag.calibrazione A.jsonl [B.jsonl ...] [--uscita FILE.md]`, per calcolare le soglie da una valutazione senza soglie (senza servizi)
   - `python -m rag.server_mcp`, il server MCP stdio, che lo avvia l'agente
   - `pytest`
 - Diario, scelte, limiti e **baseline ufficiale** in `docs/retrieval.md`, §7: 811 chunk, 65 test, Hit@5 62,5%, MRR@5 0,525. Il dataset `retrieval/valutazione/domande.json` **non si modifica**, perché serve ai confronti.
@@ -303,7 +304,12 @@ Proprietario: *da indicare*. Contenuto: ingestion delle linee guida CREA, collez
   - domande composte in `retrieval/valutazione/domande_composte.json` (`domande.json` invariato);
   - confronto del 14/12 (k=5): `entrambe` Hit@5 100% e MRR@5 0,917 (base 75% e 0,594), nessuna domanda peggiorata, ma latenza media 44 s per ricerca su CPU (base 2,3 s);
   - limiti: il reranker non si è mai astenuto; `gemma-4-e4b` ragiona anche con `reasoning_effort=none` in 4 domande su 13 (ripiego della riscrittura); 190 test.
-- **Non ancora fatto**: soglie sullo score con `affidabilita` (change dedicato).
+- **Change `rag-soglie-affidabilita`** (branch `feature/rag-soglie`, da archiviare dopo `rag-advanced-retrieval`); risultati, prove reali e limiti in `docs/retrieval.md` §11:
+  - `RICERCA_SOGLIA_BASSA`=**0.70** e `RICERCA_SOGLIA_ALTA`=**0.76** sulla similarità coseno, applicate in un solo punto (dopo la fusione, prima del reranking) in tutte le modalità; 0 e 0 = comportamento di prima (rollback);
+  - sotto la bassa il passaggio si esclude; se non resta nulla, `nessun_risultato` senza `codice` con «Nessun passaggio raggiunge la soglia di pertinenza (0.70)…»; ogni passaggio ha `affidabilita` `alta`/`media`, e la `nota` elenca gli id `media`;
+  - contratto 1: solo aggiunte (`affidabilita`, nuova causa di `nessun_risultato`, parte della nota), schema dello strumento invariato;
+  - calibrazione del 15/12 con `rag/calibrazione.py` sulle 22 domande di `domande.json`, `domande_composte.json` e del nuovo `domande_soglie.json` (8 senza risposta): nessuna fonte persa, 2 liste vuote corrette su 8, 7 fonti trovate su 10 in `media` (la alta è vincolata dagli insetti, 0,751; la previsione era 0,72);
+  - 230 test.
 - **Integrazione nell'agente: fatta** il 14/12 dall'Agente su `feature/integrazione`, candidato per `dev`. Comprende la voce `linee_guida` con `"cwd": "../retrieval"` in `agente/config/mcp_server.json`, `COPY retrieval/` nel Dockerfile, le variabili del compose e la porta 6333 pubblicata. Esiti in `docs/retrieval.md` §9.5.
 - **README principale**: le sezioni del Retrieval sono compilate, comprese le modalità di ricerca e il contratto 1 copiato da `docs/contratti.md` (branch `feature/rag-readme`, che contiene anche `feature/rag`).
 
@@ -315,6 +321,7 @@ Proprietario: *da indicare*. Contenuto: ingestion delle linee guida CREA, collez
 - **ID citabili** nel formato `d7-s3-c2`, compatibili con `agente/grafo/citazioni.py`; nel database si usa un UUIDv5 derivato.
 - **Server MCP**: separato, in `retrieval/`, avviato nel container dell'agente (contratto 1, concordato con l'Agente il 13/12). Il risultato è quello di `cerca()` con il testo accorciato. Gli errori sono nel risultato; un argomento di tipo sbagliato lo rifiuta il protocollo.
 - **Fonti nell'interfaccia**: l'agente riporta `direttiva` (numero) e `titolo_direttiva`, gestiti da `feature/agente` `a74643b`.
+- **Soglie**: sulla similarità coseno, non su RRF né sul giudizio del reranker. Sono calibrate con un criterio a vincoli scritto prima dei dati: la bassa è la più alta che non perde fonti trovate; la alta è la più bassa sopra il punteggio migliore di ogni domanda senza risposta. Valgono per nomic-embed v1.5 con arricchimento `titoli` e modalità `base`: chi cambia uno di questi le ricalcola.
 
 ### Ancora da decidere
 - Con il gruppo: aggiungere PyMuPDF (Retrieval) e fpdf2 (Agente) allo stack.

@@ -64,6 +64,7 @@ python -m rag.server_mcp                 # server MCP stdio (lo avvia il client 
 
 python -m rag.valutazione --k 5          # tabella e JSONL in valutazione/risultati/
 python -m rag.confronto A.jsonl B.jsonl [--uscita confronto.md]      # confronto di due valutazioni, senza servizi
+python -m rag.calibrazione A.jsonl [B.jsonl ...] [--uscita FILE.md]  # soglie dai risultati di una valutazione senza soglie, senza servizi
 
 pytest                                    # test senza servizi (quelli sul PDF reale si saltano se manca)
 ```
@@ -102,6 +103,22 @@ Change OpenSpec `rag-advanced-retrieval` (Lez. 8, esercizio 3). La modalità si 
 RICERCA_MODALITA=entrambe python -m rag.ricerca "Quanto sale al giorno?" --json   # Git Bash / Linux / macOS
 ```
 
+## Soglie sullo score e affidabilità
+Change OpenSpec `rag-soglie-affidabilita` (Lez. 8, esercizio 4). Criterio, tabella di calibrazione, prove e limiti sono in `docs/retrieval.md` §11.
+- **Due soglie sulla similarità coseno**: `RICERCA_SOGLIA_BASSA` (default 0.70) e `RICERCA_SOGLIA_ALTA` (default 0.76). Sono decimali **con il punto**, tra 0 e 1, con la bassa non maggiore della alta. Valgono per la CLI, il server MCP e la valutazione, in tutte le modalità.
+- **Sotto la bassa** il passaggio si esclude, dopo l'eventuale fusione e prima del reranking. Se non resta nulla, l'esito è `nessun_risultato` con un messaggio che nomina la soglia.
+- **Sotto la alta** il passaggio ha `affidabilita` `media` e la `nota` lo elenca come da verificare sulla fonte. Gli altri passaggi sono `alta`.
+- **Rollback**: `RICERCA_SOGLIA_BASSA=0` e `RICERCA_SOGLIA_ALTA=0` riproducono i risultati di prima, con tutti i passaggi `alta`.
+- **Ricalibrazione**: le soglie valgono per `text-embedding-nomic-embed-text-v1.5`, con i prefissi e l'arricchimento `titoli`. Chi cambia uno di questi, o le domande di valutazione, le ricalcola così:
+
+```bash
+RICERCA_SOGLIA_BASSA=0 RICERCA_SOGLIA_ALTA=0 python -m rag.valutazione --k 5 --modalita base \
+    --domande valutazione/domande.json valutazione/domande_composte.json valutazione/domande_soglie.json
+python -m rag.calibrazione valutazione/risultati/<file appena scritto>.jsonl \
+    --uscita valutazione/risultati/calibrazione_<data>.md
+```
+  Il comando rifiuta i file scritti con le soglie attive o in una modalità diversa da `base`. I valori scelti vanno messi come default in `rag/configurazione.py` e in `.env.example`.
+
 ## Prima installazione su una macchina nuova: popolare Qdrant
 La collezione va creata **una volta**. Resta poi nel volume di Qdrant anche dopo `docker compose down` e `up`.
 1. Dalla radice: `docker compose up -d qdrant`.
@@ -130,7 +147,9 @@ Il passo 4 funziona perché il servizio `qdrant` del `docker-compose.yml` pubbli
 | `rag/server_mcp.py` | server MCP `linee_guida` con lo strumento `cerca_linee_guida`: testo accorciato, nota, errori nel risultato |
 | `rag/valutazione.py` | valutazione con fonte attesa |
 | `rag/confronto.py` | confronto tra due valutazioni: Hit@k, MRR@k, domande migliorate e peggiorate |
+| `rag/calibrazione.py` | calibrazione delle soglie sullo score dai JSONL di una valutazione senza soglie |
 | `config/esclusioni.json` | aree tabellari e figure censite (tabella / degradata / escludi) |
 | `valutazione/domande.json` | domande con fonte attesa e senza risposta |
+| `valutazione/domande_soglie.json` | domande per la calibrazione delle soglie: senza risposta (assenza verificata sui chunk), digiuno, due con filtro per direttiva |
 | `valutazione/risultati/` | tabelle delle valutazioni (versionate) |
 | `tests/` | test senza servizi (`finti.py`: righe costruite a mano, embedder finto, modello generativo finto) |

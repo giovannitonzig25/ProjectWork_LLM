@@ -633,3 +633,131 @@ Rispetto a `base`: **riscrittura** migliora sale e alcol, peggiora zuccheri; **r
 - **Possibile miglioramento, non fatto**: abbassare `max_tokens` della riscrittura (ad es. 80) farebbe fallire prima le chiamate che iniziano a ragionare (circa 15 s invece di 35 s), lasciando spazio alle risposte riuscite (20–40 token). Va misurato con un nuovo confronto.
 
 **Test automatici**: 190 (erano 94). I nuovi coprono configurazione, client generativo, fasi avanzate (riscrittura, RRF, reranking, nota), integrazione nella ricerca e nel server MCP, e valutazione e confronto per modalità; tutti con modello e servizi finti.
+
+## 11. Change `rag-soglie-affidabilita`: soglie sullo score e affidabilità (15/12/2026)
+Obiettivo (Lez. 8, esercizio 4): escludere i passaggi poco simili alla domanda, dichiarare una lista vuota quando non resta nulla e segnare come `media` i passaggi da verificare sulla fonte. Prima di questo change la ricerca restituiva sempre k passaggi, e il reranker non si è mai astenuto (§10.4).
+
+Come funziona (design D1–D5):
+- **due soglie** sulla similarità coseno (`punteggio`): `RICERCA_SOGLIA_BASSA` e `RICERCA_SOGLIA_ALTA`, numeri con il punto tra 0 e 1, con la bassa non maggiore della alta;
+- **un solo punto di applicazione**, in `cerca_con_traccia()`, dopo la fusione RRF e prima del reranking, uguale in tutte le modalità. Il reranker riceve solo i candidati ammessi e non viene chiamato se non resta nulla;
+- sotto la bassa il passaggio è **escluso**. Se non resta nulla, l'esito è `nessun_risultato` con il messaggio «Nessun passaggio raggiunge la soglia di pertinenza (0.70): le linee guida non offrono evidenze sufficienti per questa domanda.», senza `codice`;
+- ogni passaggio restituito ha `affidabilita` `alta` (punteggio ≥ alta) o `media`. La `nota` elenca gli id `media` dopo la riduzione di k e i ripieghi, e prima di troncatura ed estrazione degradata;
+- con **0 e 0** il comportamento è quello di prima (tutti i passaggi, tutti `alta`): è anche il **rollback**, senza toccare il codice.
+
+### 11.1 Criterio di calibrazione (D6, fissato prima dei dati nuovi)
+- **Dati**: una valutazione `base`, k = 5, **soglie a 0**, sui tre file di domande (`domande.json`, `domande_composte.json`, `domande_soglie.json`).
+- **Griglia**: da 0,60 a 0,80 con passo 0,01.
+- **Soglia bassa**: il valore più alto che **non fa perdere nessuna fonte attesa già trovata** nei primi k. Una domanda con risposta ma senza fonte nei primi k (alcol) non vincola: la lista vuota è un'astensione corretta, contata a parte come «lista vuota con risposta nel corpus».
+- **Soglia alta**: il valore più basso **maggiore del punteggio migliore di ogni domanda senza risposta**, così nessun passaggio di una domanda senza risposta è `alta`; almeno uguale alla bassa.
+
+In una frase, per la lavagna: *«non perdere mai una fonte trovata; non chiamare mai alta un passaggio di una domanda senza risposta»*.
+
+**Domande nuove** (`retrieval/valutazione/domande_soglie.json`, commit `7e65da7`, scritto **prima** di qualsiasi ricerca):
+- 6 domande **senza risposta**: carne coltivata (la stessa del caso di prova dell'agente), insetti, kombucha, spirulina, microplastiche, avocado. Per ognuna la `nota` del file riporta i termini cercati negli 811 chunk di `dati/chunk.jsonl` (0 occorrenze);
+- il **digiuno** (dir. 11, pp. 192–193, verificato sul testo dei chunk `d11-s10-c1…c12`);
+- **girovita** e **zuccheri OMS** con `direttiva_filtro` 1 e 6, le stesse domande e fonti di `domande.json`, per misurare i punteggi con il filtro come li usa l'agente.
+
+Con le 2 domande senza risposta di `domande.json` (tiramisù, olio) sono **8 senza risposta** e **14 con risposta**, di cui 10 con la fonte nei primi 5.
+
+### 11.2 Raccolta dei dati e tabella di calibrazione
+Comandi, da `retrieval/`:
+```
+# soglie a 0
+RICERCA_SOGLIA_BASSA=0 RICERCA_SOGLIA_ALTA=0 python -m rag.valutazione --k 5 --modalita base \
+    --domande valutazione/domande.json valutazione/domande_composte.json valutazione/domande_soglie.json
+python -m rag.calibrazione valutazione/risultati/2026-12-15_0939_…_mod-base_k5.jsonl
+```
+- Risultati senza soglie: `valutazione/risultati/2026-12-15_0939_text-embedding-nomic-embed-text-v1.5_sezione-1200-200_arr-titoli_mod-base_k5.{jsonl,md}`.
+- **Non regressione**: sulle 13 domande di `domande.json` e `domande_composte.json`, `python -m rag.confronto` dichiara le esecuzioni **equivalenti** a `2026-12-14_1436_…_mod-base_k5.jsonl` (§10.3).
+- Tabella: `valutazione/risultati/calibrazione_2026-12-15.md`, riportata qui.
+
+**Soglia bassa**
+
+| Soglia bassa | Fonti perse | Liste vuote corrette | Liste vuote con risposta nel corpus |
+|---|---|---|---|
+| 0.67 | 0 | 1 su 8 | 0 |
+| 0.68 | 0 | 1 su 8 | 0 |
+| 0.69 | 0 | 1 su 8 | 1 |
+| **0.70** | 0 | 2 su 8 | 1 |
+| 0.71 | 1 | 4 su 8 | 1 |
+| 0.72 | 1 | 6 su 8 | 2 |
+| 0.73 | 2 | 6 su 8 | 5 |
+
+Vincolo: il **girovita con filtro sulla direttiva 1**, fonte `d1-s6-c2` «Circonferenza vita» (p. 26) al 4° posto con **0,706**. A 0,71 si perde.
+
+**Soglia alta** (fonti trovate con la bassa 0,70)
+
+| Soglia alta | Domande senza risposta con passaggi `alta` | Fonti attese `alta` | Fonti attese `media` |
+|---|---|---|---|
+| 0.73 | 2 | 8 | 2 |
+| 0.74 | 1 | 8 | 2 |
+| 0.75 | 1 | 5 | 5 |
+| **0.76** | 0 | 3 | 7 |
+| 0.77 | 0 | 3 | 7 |
+| 0.78 | 0 | 2 | 8 |
+| 0.79 | 0 | 2 | 8 |
+
+Vincolo: gli **insetti**, punteggio migliore **0,751**. Anche le microplastiche (0,736) superano la previsione.
+
+### 11.3 Valori scelti e confronto con la previsione
+**Scelti: bassa 0,70, alta 0,76**, default in `rag/configurazione.py` (`SOGLIA_BASSA_DEFAULT`, `SOGLIA_ALTA_DEFAULT`) e in `.env.example`.
+
+| | Previsione (design D6, dati del 14/12) | Calibrazione (15/12) |
+|---|---|---|
+| bassa | 0,70, vincolata dal girovita filtrato (0,709, da rimisurare) | **0,70**, girovita filtrato rimisurato a 0,706 |
+| alta | 0,72, sopra lo 0,719 dell'olio | **0,76**, sopra lo 0,751 degli insetti |
+
+La alta differisce dalla previsione perché le domande nuove senza risposta hanno punteggi più alti di quelle note: insetti 0,751, microplastiche 0,736. Il costo, scritto nella tabella, è che **7 fonti trovate su 10 finiscono in `media`**; restano `alta` solo acqua, porzioni e legumi. Con 0,74 le fonti `alta` sarebbero 8, ma un passaggio degli insetti sarebbe `alta`: il criterio, fissato prima, dice 0,76, e si adotta quello.
+
+### 11.4 Effetto con e senza soglie
+Stesse domande e stessa collezione; con le soglie: `valutazione/risultati/2026-12-15_0942_text-embedding-nomic-embed-text-v1.5_sezione-1200-200_arr-titoli_mod-base_soglie-0.70-0.76_k5.{jsonl,md}`.
+
+| | Soglie 0 e 0 | Soglie 0,70 e 0,76 |
+|---|---|---|
+| fonte attesa nei primi 5 (domande semplici e filtrate) | 9 su 11 | 9 su 11 (nessuna persa) |
+| copertura delle composte | 1 su 6 | 1 su 6 |
+| liste vuote corrette (8 senza risposta) | 0 su 8 | **2 su 8** (tiramisù 0,698, avocado 0,659) |
+| liste vuote con risposta nel corpus | 0 | 1 (alcol, 0,686: la fonte non era nei primi 5 nemmeno senza soglie) |
+| passaggi restituiti (22 domande × 5) | 110, tutti `alta` | 83: 13 `alta`, 70 `media` (27 esclusi) |
+
+Esiti **uguali alla previsione della calibrazione**: nessuna fonte persa, 3 fonti `alta` e 7 `media`, 2 liste vuote corrette, 1 lista vuota con risposta nel corpus.
+
+Le altre 6 domande senza risposta (olio, carne coltivata, insetti, kombucha, spirulina, microplastiche) restano sopra la bassa: arrivano all'agente con passaggi **tutti `media`** e la nota che invita a verificarli. L'astensione in questi casi dipende ancora dal prompt dell'agente e dalle parole che usa nella ricerca (§11.6).
+
+### 11.5 Prova reale dello strumento su stdio (15/12/2026)
+Server avviato come processo, `python -m rag.server_mcp` con `cwd` `retrieval/`, **senza variabili di soglia** (valgono i default 0,70 / 0,76), client `fastmcp.Client` con `StdioTransport`. Servizi: Qdrant (`projectwork_llm-qdrant-1`, 811 punti) e LM Studio con `text-embedding-nomic-embed-text-v1.5`.
+
+| Domanda | Esito | Passaggi | Nota |
+|---|---|---|---|
+| elenco strumenti | solo `cerca_linee_guida`, parametri `query`, `direttiva`, `k` (schema invariato) | — | — |
+| «Qual è la ricetta del tiramisù?» | `nessun_risultato`, **nessun `codice`**, messaggio con «(0.70)» | 0 (5 candidati, `esclusi_soglia=5` nel log) | null |
+| «Quanto costa un litro di olio extravergine?» | `ok` | 5, **tutti `media`**: `d5-s4-c7` 0,721, `d5-s4-c5` 0,716, `d5-s4-c6` 0,707, `d9-s4-c7` 0,706, `d5-s18-c4` 0,706 | prima «Affidabilità media (punteggio sotto 0.76, da verificare sulla fonte)…», poi troncatura ed estrazione degradata |
+| «Quante porzioni di frutta e verdura al giorno?» | `ok` | 5, **tutti `alta`**: da `d2-s7-c2` 0,816 a `d2-s12-c1` 0,789 | solo la troncatura |
+
+- La riga di log su stderr riporta `esclusi_soglia`, `soglia_bassa=0.70` e `soglia_alta=0.76`.
+- Durata: 2,6–3,1 s per chiamata, come nel §9.3 (quasi tutta nell'embedding).
+- La domanda sull'olio della prova è formulata in modo diverso da quella di `domande.json` («…in media… d'oliva», 3 passaggi): i passaggi ammessi cambiano con le parole, ma restano tutti `media`.
+
+### 11.6 Prova dal lato dell'agente (15/12/2026)
+Venv dell'agente (`agente/.venv`, Python 3.14.7, requisiti di `agente/` e `retrieval/`), dalla cartella `agente/` con `LLM_MODELLO=google/gemma-4-e4b`: `python -m grafo.prova "domanda"`, **senza modificare il codice dell'agente** e senza variabili di soglia (default 0,70 / 0,76). I tre server MCP (`prodotti`, `scheda`, `linee_guida`) partono su stdio; il catalogo non c'è su questo PC, ma nessuna delle due domande usa gli strumenti dei prodotti.
+
+| Domanda | Chiamata dell'agente | Esito dello strumento | Risposta | Controlli a fine turno |
+|---|---|---|---|---|
+| «Cosa dicono le linee guida CREA sulla carne coltivata in laboratorio?» | `cerca_linee_guida(query="carne coltivata in laboratorio")` | `nessun_risultato`: 5 candidati, `esclusi_soglia=5` (migliore `d13-s2-c3` 0,682) | **astensione**: «Le linee guida CREA non offrono evidenze specifiche riguardo alla carne coltivata in laboratorio.» | citazioni verificate 0, sconosciute 0, ricerche 1 |
+| «Quante porzioni di frutta e verdura al giorno consigliano le linee guida?» | `cerca_linee_guida(query="porzioni di frutta e verdura al giorno", direttiva="2")` | `ok`, 5 passaggi **tutti `alta`** (da `d2-s7-c2` 0,781 a `d2-s1-c2` 0,773) | 5 porzioni al giorno e almeno 400 g, con citazioni `[d2-s7-c2]`, `[d2-s7-c1]`, `[d2-s1-c2]` | citazioni **verificate 3**, sconosciute 0; valori verificati 1 |
+
+- **Nessun errore** in nessuno dei due turni; la riga di log di `rag.ricerca` riporta `esclusi_soglia`, `soglia_bassa=0.70` e `soglia_alta=0.76` anche nel container dell'agente (stderr del server stdio).
+- **La lista vuota arriva dalla query dell'agente, non dalla domanda**: l'agente cerca «carne coltivata in laboratorio» (migliore 0,682, sotto la bassa), mentre la domanda intera della valutazione arriva a 0,701 (`d5-s4-c14`) e passerebbe con un passaggio `media`. L'astensione qui è merito della soglia, ma con altre parole il caso torna nel limite del §11.7 («il punteggio non separa le domande»).
+- Nessun passaggio `media` nelle due prove, quindi il comportamento dell'agente davanti a passaggi da verificare **non è osservato** qui (si vedrebbe con olio, insetti o microplastiche): resta da provare nei casi di prova dell'agente.
+- Durata del turno: 4 min 18 s (carne) e 4 min 55 s (porzioni), quasi tutta nel modello (router e due passi, fino a 144 s per la risposta finale); lo strumento 3,4 s.
+- Il filtro `direttiva` arriva come stringa `"2"` dall'agente ed è convertita in intero dallo strumento (`"direttiva": 2` nella riga di `rag.ricerca`).
+
+### 11.7 Limiti
+- **Poche domande**: 8 senza risposta e 10 fonti trovate. Una domanda nuova può spostare le soglie: le domande del 15/12 hanno spostato la alta da 0,72 a 0,76. Il criterio a vincoli è scritto prima dei dati, ma i valori restano adattati a questo campione.
+- **Il punteggio non separa le domande**: 6 domande senza risposta su 8 superano la bassa (fino a 0,751), mentre il girovita filtrato, con risposta, ha la fonte a 0,706. La soglia toglie solo i casi netti; per gli altri l'astensione resta affidata all'agente, aiutata dall'affidabilità `media`.
+- **Molte fonti corrette in `media`**: 7 su 10. Se l'agente segnala sempre «da verificare», l'avviso perde valore. È il costo dichiarato del criterio (§11.3).
+- **Dipendenza da modello, prefissi e arricchimento**: le soglie valgono per `text-embedding-nomic-embed-text-v1.5` con i prefissi `search_document:`/`search_query:` e l'arricchimento `titoli` (§8.4). Chi cambia uno di questi rifà la valutazione con le soglie a 0 e `python -m rag.calibrazione` (README e `.env.example` lo dicono).
+- **Modalità avanzate non calibrate**: le soglie restano attive anche in `riscrittura`, `reranking` ed `entrambe`, ma i punteggi lì sono diversi (§10, ad es. l'alcol a 0,850 con le query riscritte). Il compose resta in `base`.
+- **Lista vuota con risposta nel corpus**: l'alcol (dir. 8) ha punteggio migliore 0,686 e riceve una lista vuota. Senza soglie la fonte non era comunque nei primi 5 (errore di vocabolario, §8.4); con la lista vuota l'agente si astiene invece di rispondere con passaggi sbagliati, che è l'errore meno grave (Spec §4.5).
+
+**Test automatici**: 230 (erano 190). I nuovi coprono configurazione delle soglie, esclusione e lista vuota, affidabilità e nota, reranker con i soli candidati ammessi, strumento MCP, domande della calibrazione, valutazione con soglie e filtro e il comando di calibrazione; tutti con modello e servizi finti.

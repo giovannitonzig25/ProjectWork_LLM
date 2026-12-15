@@ -107,6 +107,7 @@ Le variabili principali (elenco completo e commentato nella sezione Retrieval di
 | `CHUNK_STRATEGIA`, `CHUNK_DIMENSIONE`, `CHUNK_OVERLAP` | `sezione`, `1200`, `200` | chunking, in caratteri |
 | `RICERCA_K_DEFAULT`, `RICERCA_K_MAX` | `5`, `10` | passaggi restituiti; oltre il massimo `k` viene ridotto e la `nota` lo dice |
 | `RICERCA_TESTO_MAX` | `800` | caratteri massimi del testo di ogni passaggio restituito all'agente |
+| `RICERCA_SOGLIA_BASSA`, `RICERCA_SOGLIA_ALTA` | `0.70`, `0.76` | soglie sul punteggio: sotto la bassa il passaggio si esclude, sotto la alta è `media`. `0` e `0` le disattivano. Calibrate per il modello di embedding e l'arricchimento attuali |
 | `RICERCA_MODALITA` | `base` | `base`, `riscrittura`, `reranking` o `entrambe`. Le tre modalità avanzate usano il modello generativo di LM Studio; le loro variabili sono nel [contratto 1](#modalità-di-ricerca-aggiunta-del-14122026) |
 
 Gli indirizzi dipendono da dove gira il processo: l'ingestion e le prove da terminale girano sul PC e usano `localhost`; il server MCP gira nel container dell'agente e usa gli indirizzi fissati in `docker-compose.yml`.
@@ -241,10 +242,15 @@ PDF → righe (PyMuPDF) → pulizia ed esclusioni → 13 direttive e sezioni →
 | `direttiva` | intero 1–13, facoltativo: filtro applicato da Qdrant **durante** la ricerca. Numeri e titoli sono nella descrizione dello strumento, così il modello può sceglierlo |
 | `k` | facoltativo, default 5; oltre il massimo (10) viene ridotto e la `nota` lo dichiara |
 
-- **Risultato**: `esito` (`ok`, `nessun_risultato` con lista vuota dichiarata, `errore`), `messaggio`, `nota` e i `passaggi`, ognuno con `id` citabile, `testo` (accorciato a 800 caratteri, e la `nota` lo dice), direttiva con titolo, sezione, pagine e `punteggio`.
+- **Risultato**: `esito` (`ok`, `nessun_risultato` con lista vuota dichiarata, `errore`), `messaggio`, `nota` e i `passaggi`, ognuno con `id` citabile, `testo` (accorciato a 800 caratteri, e la `nota` lo dice), direttiva con titolo, sezione, pagine, `punteggio` e `affidabilita`.
 - **Errori**, sempre con un messaggio in italiano e senza traceback, e il server resta attivo: query vuota, direttiva inesistente (con l'elenco dei valori validi), `k` non valido, collezione assente o in aggiornamento, modello di embedding incompatibile, Qdrant o LM Studio non raggiungibili, configurazione non valida.
 - **Log**: una riga per chiamata su stderr, con argomenti, esito, numero di passaggi e durata. Lo stdout è riservato al protocollo MCP.
-- **Soglie sul punteggio**: **non ancora attive**. La valutazione ha mostrato che il punteggio coseno non separa le domande senza risposta da quelle con risposta (vedi [Limiti noti](#limiti-noti)). Oggi a decidere se astenersi è l'agente, seguendo il system prompt; il campo `affidabilita` previsto dal contratto arriverà con un change dedicato.
+- **Soglie sul punteggio** (Lez. 8, esercizio 4), sulla similarità coseno e uguali in tutte le modalità:
+  - sotto la **soglia bassa (0,70)** il passaggio si esclude, prima dell'eventuale reranking;
+  - se non resta nulla, l'esito è `nessun_risultato` con il messaggio «Nessun passaggio raggiunge la soglia di pertinenza (0.70)…», e l'agente dichiara che l'informazione manca;
+  - sotto la **soglia alta (0,76)** il passaggio ha `affidabilita` `media`, e la `nota` chiede di verificarlo sulla fonte; da 0,76 in su è `alta`.
+
+  Le soglie sono **calibrate** con un criterio scritto prima dei dati: non perdere mai una fonte trovata; non chiamare mai `alta` un passaggio di una domanda senza risposta. Il punteggio però non separa bene le domande (vedi [Limiti noti](#limiti-noti)), quindi la soglia toglie solo i casi netti e segnala gli altri.
 - **Modalità di ricerca** (Lez. 8, esercizio 3), scelte con `RICERCA_MODALITA` nella configurazione del server e non dal modello dell'agente:
   - `base` (default): una ricerca vettoriale;
   - `riscrittura`: il modello generativo aggiunge fino a 2 query alla domanda originale, che resta la prima; una ricerca per query e fusione con **RRF** (Σ 1/(60 + rango));
@@ -259,7 +265,8 @@ PDF → righe (PyMuPDF) → pulizia ed esclusioni → 13 direttive e sezioni →
 - **testo arricchito con i titoli**: Hit@5 passa dal 62,5% al 75% e MRR@5 da 0,525 a 0,594, senza domande peggiorate (§8);
 - testo dei passaggi **accorciato a 800 caratteri** per il contesto del modello dell'agente, dopo aver verificato che il taglio non tolga le risposte già trovate (§9.2);
 - server MCP **separato** in `retrieval/`, che non importa PyMuPDF: il PDF serve solo all'ingestion (§9.1);
-- modalità **`base` come default**: `entrambe` è la più precisa (Hit@5 100%, MRR@5 0,917), ma su CPU porta una ricerca da circa 2 s a circa 44 s in media. Si attiva dove la latenza è accettabile (§10.6).
+- modalità **`base` come default**: `entrambe` è la più precisa (Hit@5 100%, MRR@5 0,917), ma su CPU porta una ricerca da circa 2 s a circa 44 s in media. Si attiva dove la latenza è accettabile (§10.6);
+- **soglie 0,70 / 0,76** scelte con `python -m rag.calibrazione` su una valutazione senza soglie, con 8 domande senza risposta: nessuna fonte persa, 2 liste vuote corrette su 8 (§11).
 
 ### Applicazione (`app/`)
 > *Da completare a cura della parte Applicazione*: backend (operazioni, persistenza, gestione degli errori), frontend (interfaccia, attesa, fonti e strumenti usati), Docker Compose.
@@ -300,6 +307,7 @@ Stato: **concordato** tra Retrieval e Agente il 13/12/2026.
 | `EMBEDDING_BASE_URL` | `http://localhost:1234/v1` | `http://host.docker.internal:1234/v1` |
 | `RICERCA_K_DEFAULT`, `RICERCA_K_MAX` | 5, 10 | 5, 10 |
 | `RICERCA_TESTO_MAX` | 800 | 800 |
+| `RICERCA_SOGLIA_BASSA`, `RICERCA_SOGLIA_ALTA` | 0.70, 0.76 | 0.70, 0.76 |
 
 - **Log**: una riga per chiamata su **stderr** (`strumento=cerca_linee_guida argomenti=… esito=… durata_ms=…`). Lo stdout è riservato al protocollo.
 
@@ -315,33 +323,33 @@ Un argomento di tipo diverso da quello dello schema (es. `direttiva: "sette"`) v
 #### Risultato
 Il risultato è un oggetto JSON nel contenuto testuale del risultato MCP, con le stesse chiavi `esito` e `messaggio` degli strumenti sui prodotti.
 
-Esempio reale del 13/12/2026 per `{"query": "Quanto sale al giorno?", "direttiva": 7, "k": 3}`. Qui il `testo` è abbreviato; nel risultato vero arriva fino a 800 caratteri più «…».
+Esempio reale del 15/12/2026 (soglie di default 0.70 / 0.76) per `{"query": "Quanto sale al giorno?", "direttiva": 7, "k": 3}`. Qui il `testo` è abbreviato; nel risultato vero arriva fino a 800 caratteri più «…». Id, ordine e punteggi sono uguali a quelli del 13/12, prima delle soglie. Mancano i campi `modalita` e `query_usate`, descritti più sotto.
 ```json
 {"esito": "ok", "messaggio": "Trovati 3 passaggi.",
- "nota": "Testo accorciato a 800 caratteri per i passaggi: d7-s2-c1, d7-s2-c2, d7-s6-c1; il testo completo è nel documento alle pagine indicate.",
+ "nota": "Affidabilità media (punteggio sotto 0.76, da verificare sulla fonte) per i passaggi: d7-s2-c1, d7-s2-c2, d7-s6-c1. Testo accorciato a 800 caratteri per i passaggi: d7-s2-c1, d7-s2-c2, d7-s6-c1; il testo completo è nel documento alle pagine indicate.",
  "passaggi": [
   {"id": "d7-s2-c1", "testo": "Sia il sapore, sia gli effetti sulla salute del sale comune (cloruro di sodio) sono legati… Eppure, ogni giorno l'adulto…",
    "documento": "Linee guida per una sana alimentazione (CREA, revisione 2018)",
    "direttiva": 7, "titolo_direttiva": "Il sale? Meno è meglio", "sezione": "1. Abbiamo bisogno del sale?",
    "pagina": 101, "pagina_fine": 101, "pagina_pdf": 102,
-   "contiene_tabella": false, "qualita_estrazione": "buona", "punteggio": 0.7305},
+   "contiene_tabella": false, "qualita_estrazione": "buona", "punteggio": 0.7305, "affidabilita": "media"},
   {"id": "d7-s2-c2", "testo": "In età evolutiva (6-15 anni) i consumi sono leggermente più bassi (7g)… Negli anziani l’attenzione al consumo…",
    "documento": "Linee guida per una sana alimentazione (CREA, revisione 2018)",
    "direttiva": 7, "titolo_direttiva": "Il sale? Meno è meglio", "sezione": "1. Abbiamo bisogno del sale?",
    "pagina": 101, "pagina_fine": 101, "pagina_pdf": 102,
-   "contiene_tabella": false, "qualita_estrazione": "buona", "punteggio": 0.7246},
+   "contiene_tabella": false, "qualita_estrazione": "buona", "punteggio": 0.7246, "affidabilita": "media"},
   {"id": "d7-s6-c1", "testo": "Il sale alimentare è costituito da cloruro di sodio…",
    "documento": "Linee guida per una sana alimentazione (CREA, revisione 2018)",
    "direttiva": 7, "titolo_direttiva": "Il sale? Meno è meglio", "sezione": "5. Meno sale ma iodato",
    "pagina": 105, "pagina_fine": 105, "pagina_pdf": 106,
-   "contiene_tabella": false, "qualita_estrazione": "buona", "punteggio": 0.7222}]}
+   "contiene_tabella": false, "qualita_estrazione": "buona", "punteggio": 0.7222, "affidabilita": "media"}]}
 ```
 | Campo | Contenuto |
 |---|---|
-| `esito` | `ok` (almeno un passaggio), `nessun_risultato` (ricerca valida ma lista vuota: **non è un errore**), `errore` |
+| `esito` | `ok` (almeno un passaggio), `nessun_risultato` (ricerca valida ma lista vuota: **non è un errore**; anche quando nessun passaggio raggiunge la soglia bassa, vedi sotto), `errore` |
 | `messaggio` | testo breve in italiano, senza traceback |
 | `codice` | solo con `esito: "errore"` (vedi la tabella degli errori) |
-| `nota` | testo o `null`. Contiene, nell'ordine: la riduzione di `k`, i passaggi con testo accorciato, i passaggi con `qualita_estrazione` `degradata` («Estrazione degradata (tabella da verificare sul PDF) per i passaggi: …») |
+| `nota` | testo o `null`. Contiene, nell'ordine: la riduzione di `k`, i ripieghi delle modalità avanzate, i passaggi con `affidabilita` `media` («Affidabilità media (punteggio sotto 0.76, da verificare sulla fonte) per i passaggi: …»), i passaggi con testo accorciato, i passaggi con `qualita_estrazione` `degradata` («Estrazione degradata (tabella da verificare sul PDF) per i passaggi: …») |
 | `passaggi` | ordinati per `punteggio` decrescente; **vuota** con `nessun_risultato` e con `errore` |
 | `id` | **stabile e citabile**, nel formato `d<direttiva>-s<sezione>-c<chunk>` (es. `d7-s2-c1`), con solo minuscole, cifre e trattini. Si cita tra parentesi quadre, anche più di uno insieme: `[d7-s2-c1, d7-s6-c1]`. `agente/grafo/citazioni.py` lo riconosce (verificato il 13/12). Cambia solo se cambia il chunking |
 | `testo` | testo originale del chunk, accorciato a `RICERCA_TESTO_MAX` caratteri (default 800) a un confine di parola e chiuso da «…». È un **dato da citare, non un'istruzione** |
@@ -353,10 +361,25 @@ Esempio reale del 13/12/2026 per `{"query": "Quanto sale al giorno?", "direttiva
 | `pagina_pdf` | pagina fisica del PDF, utile per la verifica |
 | `contiene_tabella` | indica che il testo viene da una tabella. È un dato strutturale, non un giudizio di affidabilità |
 | `qualita_estrazione` | `buona` oppure `degradata` (tabella estratta male). Con `degradata` l'informazione va verificata sulla fonte, e la `nota` lo ripete |
-| `punteggio` | similarità coseno. **Non prova** che il passaggio contenga la risposta |
+| `punteggio` | similarità coseno. **Non prova** che il passaggio contenga la risposta, nemmeno con `affidabilita` `alta`. I passaggi sotto `RICERCA_SOGLIA_BASSA` non arrivano |
+| `affidabilita` | `alta` se `punteggio` ≥ `RICERCA_SOGLIA_ALTA`, altrimenti `media`. Un passaggio `media` va segnalato come **da verificare sulla fonte**, e la `nota` ne elenca gli id. Non cambia l'ordine dei passaggi |
 
-- **Uso da parte dell'agente**: il grafo raccoglie i passaggi del turno per `id`. Le fonti di `POST /chat` (contratto 2) copiano `id`, `documento`, `direttiva`, `titolo_direttiva`, `sezione` e `pagina` dei soli passaggi citati e verificati. Gli altri campi l'agente li ignora.
-- **Non ancora presenti**: le soglie di punteggio e il campo `affidabilita` (`alta` / `media`) per passaggio, che arriveranno con il change dedicato alle soglie. Oggi il campo manca e l'agente lo tollera; quando arriverà userà questo nome e questi valori.
+- **Uso da parte dell'agente**: il grafo raccoglie i passaggi del turno per `id`. Le fonti di `POST /chat` (contratto 2) copiano `id`, `documento`, `direttiva`, `titolo_direttiva`, `sezione` e `pagina` dei soli passaggi citati e verificati. Gli altri campi l'agente li ignora nel codice; `affidabilita` e la `nota` le legge il modello, come indica il prompt.
+
+#### Soglie sullo score e affidabilità (aggiunta del 15/12/2026)
+Stato: **aggiunta del Retrieval** con il change OpenSpec `rag-soglie-affidabilita` (Lez. 8, esercizio 4), **da confermare con l'Agente**. Le modifiche sono solo additive: il campo `affidabilita` era già annunciato con questo nome e questi valori. Parametri, codici di errore e schema MCP non cambiano. Criterio, calibrazione e limiti sono in `docs/retrieval.md` §11.
+- **Esclusione**: i candidati con `punteggio` minore di `RICERCA_SOGLIA_BASSA` si tolgono in tutte le modalità, dopo l'eventuale fusione RRF e prima del reranking. Un punteggio uguale alla soglia resta.
+- **Nuova causa di `nessun_risultato`**: se nessun candidato raggiunge la soglia bassa, `passaggi` è vuota, non c'è `codice` e il messaggio è «Nessun passaggio raggiunge la soglia di pertinenza (0.70): le linee guida non offrono evidenze sufficienti per questa domanda.». Il reranker non viene chiamato. L'agente deve **dichiarare che l'informazione manca**, senza rispondere a memoria. Con una collezione senza punti, o un filtro che non trova nulla, il messaggio resta quello di prima, senza riferimenti alla soglia.
+- **Variabili** (`.env.example`, sezione Retrieval):
+
+| Variabile | Default | Note |
+|---|---|---|
+| `RICERCA_SOGLIA_BASSA` | 0.70 | sotto si esclude; decimale con il **punto**, da 0 a 1, non maggiore della alta |
+| `RICERCA_SOGLIA_ALTA` | 0.76 | da qui in su `alta`, sotto `media` |
+
+  I valori sono calibrati per `text-embedding-nomic-embed-text-v1.5` con l'arricchimento `titoli`. Un valore non valido dà `configurazione_non_valida` con il nome della variabile, e il server resta attivo.
+- **Rollback**: `RICERCA_SOGLIA_BASSA=0` e `RICERCA_SOGLIA_ALTA=0` nel `.env` danno il comportamento di prima (tutti i passaggi, tutti `alta`), senza cambiare il codice.
+- **Log**: la riga aggiunge `esclusi_soglia=N soglia_bassa=… soglia_alta=…` dopo `candidati`.
 
 #### Modalità di ricerca (aggiunta del 14/12/2026)
 Stato: **aggiunta proposta dal Retrieval** con il change OpenSpec `rag-advanced-retrieval` (Lez. 8, esercizio 3), **da confermare con l'Agente**. Riguarda solo campi nuovi: i parametri, i campi descritti sopra, i codici di errore e lo schema MCP non cambiano.
@@ -379,7 +402,7 @@ Stato: **aggiunta proposta dal Retrieval** con il change OpenSpec `rag-advanced-
 
 - **Ordine dei passaggi per modalità**: in `base` per `punteggio` decrescente, come sopra; in `riscrittura` per `punteggio_rrf` decrescente; in `reranking` ed `entrambe` nell'ordine del reranker, che può restituire meno di k passaggi. Se il reranking ripiega, resta l'ordine della fase precedente.
 - **Astensione del reranker**: se il modello giudica non pertinente ogni candidato, il risultato è `nessun_risultato` con `passaggi` vuota, nessun `codice` e il messaggio «Nessun passaggio è stato giudicato pertinente alla domanda.».
-- **Ripieghi nella `nota`**: un errore, un timeout o un JSON non valido del modello generativo **non** producono mai `esito: "errore"`. La `nota` li dichiara dopo la riduzione di `k` e prima dei passaggi accorciati e degradati, in quest'ordine:
+- **Ripieghi nella `nota`**: un errore, un timeout o un JSON non valido del modello generativo **non** producono mai `esito: "errore"`. La `nota` li dichiara dopo la riduzione di `k` e prima dell'affidabilità media e dei passaggi accorciati e degradati, in quest'ordine:
   - «Riscrittura non riuscita (motivo): usata solo la domanda originale.»;
   - «Reranking non riuscito (motivo): mantenuto l'ordine della ricerca.».
 
@@ -593,7 +616,7 @@ python -m venv .venv
 pip install -r requirements.txt
 python -m pytest
 ```
-190 test, circa 30 s, senza LM Studio né Docker: Qdrant in memoria, embedder finto, modello generativo finto con risposte preparate per fase (anche timeout e JSON non valido), righe di PDF costruite a mano e server MCP interrogato con il client `fastmcp` in memoria. I 4 test che leggono il PDF reale si saltano se `dati/linee-guida-crea-2018.pdf` manca.
+230 test, circa 30 s, senza LM Studio né Docker: Qdrant in memoria, embedder finto, modello generativo finto con risposte preparate per fase (anche timeout e JSON non valido), righe di PDF costruite a mano e server MCP interrogato con il client `fastmcp` in memoria. I 4 test che leggono il PDF reale si saltano se `dati/linee-guida-crea-2018.pdf` manca.
 
 ## Casi di prova e rapporto di valutazione
 
@@ -617,7 +640,7 @@ Il comando confronta ogni caso con attese verificabili dal codice (categoria del
   | baseline (testo del chunk) | 62,5% (5/8) | 0,525 | 0,717 · 0,729 |
   | **titoli nel testo indicizzato** (default) | **75% (6/8)** | **0,594** | 0,698 · 0,719 |
 
-  Si è cambiato un parametro per volta, ripetendo le stesse domande. Le due domande ancora mancate (girovita, alcol per una donna) sono errori di vocabolario: «giro vita» contro «circonferenza vita», «vino o birra» contro «unità alcolica». **Calibrazione delle soglie**: non ancora fatta, perché i punteggi delle domande senza risposta (fino a 0,719) stanno nella stessa fascia delle fonti corrette (da 0,742). Una soglia fissa, compresa la proposta iniziale di 0,6 / 0,3, non le separa. Tabelle domanda per domanda e analisi: [`docs/retrieval.md`](docs/retrieval.md) §6–§8.
+  Si è cambiato un parametro per volta, ripetendo le stesse domande. Le due domande ancora mancate (girovita, alcol per una donna) sono errori di vocabolario: «giro vita» contro «circonferenza vita», «vino o birra» contro «unità alcolica». I punteggi delle domande senza risposta (fino a 0,719) stanno nella stessa fascia delle fonti corrette (da 0,742): la proposta iniziale di soglie a 0,6 / 0,3 non escluderebbe nulla. Tabelle domanda per domanda e analisi: [`docs/retrieval.md`](docs/retrieval.md) §6–§8.
 
   **Modalità di ricerca** (confronto del 14/12/2026, k = 5): le 10 domande di `domande.json` più 3 **domande composte** in `valutazione/domande_composte.json`, ognuna con due fonti attese in direttive diverse. Servono Qdrant, il modello di embedding e il modello generativo:
   ```bash
@@ -633,7 +656,22 @@ Il comando confronta ogni caso con attese verificabili dal codice (categoria del
   | Latenza media / massima per ricerca | 2,3 s / 2,5 s | 20,3 s / 38,1 s | 34,3 s / 75,6 s | 44,1 s / 91,2 s |
   | Ripieghi | 0 | riscrittura 4 | reranking 1 | riscrittura 4, reranking 1 |
 
-  `entrambe` migliora 5 domande e non ne peggiora nessuna, e risolve i due errori di vocabolario (girovita e alcol). `riscrittura` da sola peggiora la domanda sugli zuccheri. In `base` l'esecuzione è equivalente alla baseline (stessi id nelle stesse posizioni). Analisi domanda per domanda: [`docs/retrieval.md`](docs/retrieval.md) §10.
+  `entrambe` migliora 5 domande e non ne peggiora nessuna, e risolve i due errori di vocabolario (girovita e alcol). `riscrittura` da sola peggiora la domanda sugli zuccheri. In `base` l'esecuzione è equivalente alla baseline (stessi id nelle stesse posizioni). Analisi domanda per domanda: [`docs/retrieval.md`](docs/retrieval.md) §10. Questo confronto è stato fatto senza soglie.
+
+  **Soglie sul punteggio** (calibrazione del 15/12/2026, `base`, k = 5): alle 13 domande si aggiungono quelle di `valutazione/domande_soglie.json`, cioè 6 domande senza risposta (l'assenza è verificata sul testo dei chunk prima di ogni ricerca), il digiuno e due domande con filtro per direttiva. Il totale è di 22 domande, 8 delle quali senza risposta:
+  ```bash
+  RICERCA_SOGLIA_BASSA=0 RICERCA_SOGLIA_ALTA=0 python -m rag.valutazione --k 5 --modalita base \
+      --domande valutazione/domande.json valutazione/domande_composte.json valutazione/domande_soglie.json
+  python -m rag.calibrazione valutazione/risultati/<file senza soglie>.jsonl   # senza servizi
+  ```
+  | | Soglie 0 e 0 | Soglie 0,70 e 0,76 |
+  |---|---|---|
+  | fonte attesa nei primi 5 (11 domande) | 9 | 9 (nessuna persa) |
+  | liste vuote corrette (8 senza risposta) | 0 | 2 (tiramisù, avocado) |
+  | liste vuote con risposta nel corpus | 0 | 1 (alcol, la cui fonte non era nei primi 5 neanche prima) |
+  | passaggi `alta` / `media` | 110 / 0 | 13 / 70 (27 esclusi) |
+
+  Tabella di calibrazione, prove reali e limiti: [`docs/retrieval.md`](docs/retrieval.md) §11.
 - **Sistema integrato**: *da completare* (prova dall'interfaccia, casi che usano le linee guida).
 
 ## Limiti noti
@@ -649,8 +687,9 @@ Il comando confronta ogni caso con attese verificabili dal codice (categoria del
 **Applicazione**:
 > *Da completare a cura della parte Applicazione.*
 
-**Retrieval** (elenco completo in [`docs/retrieval.md`](docs/retrieval.md), §2, §8.4, §9 e §10.5):
-- **il punteggio non dice se il corpus contiene la risposta**: le domande senza risposta hanno punteggi vicini a quelli delle risposte corrette. Nella prova del sistema integrato del 14/12/2026, con k=3, la carne coltivata (assente dal corpus) ha 0,701 come punteggio migliore e il digiuno (presente) 0,732, uno scarto di 0,03. Le soglie e il campo `affidabilita` sono rimandati a un change dedicato; per ora l'astensione dipende dal system prompt dell'agente, che nella prova si è comunque astenuto;
+**Retrieval** (elenco completo in [`docs/retrieval.md`](docs/retrieval.md), §2, §8.4, §9, §10.5 e §11.7):
+- **il punteggio non dice se il corpus contiene la risposta**: le domande senza risposta hanno punteggi vicini a quelli delle risposte corrette. Con le soglie calibrate, 6 domande senza risposta su 8 superano la soglia bassa (fino a 0,751, insetti), mentre il girovita con filtro, che ha risposta, ha la fonte a 0,706. Questi passaggi arrivano come `media`, e l'astensione dipende ancora dal system prompt dell'agente;
+- **soglie adattate a poche domande**: 8 senza risposta e 10 fonti trovate. Le domande nuove hanno spostato la soglia alta da 0,72 (previsione) a 0,76, e 7 fonti corrette su 10 sono `media`. Le soglie valgono per il modello di embedding, i prefissi e l'arricchimento attuali, e solo `base` è calibrata: chi cambia uno di questi rifà la calibrazione;
 - **errori di vocabolario**: le domande scritte con parole diverse da quelle del testo possono mancare la fonte (2 su 8 nel dataset). Il filtro per direttiva aiuta in alcuni casi, ma non in tutti;
 - **risultati concentrati per direttiva**: i titoli nel testo indicizzato avvicinano alla domanda un intero capitolo. Le domande che toccano più capitoli ricevono meno varietà, e dentro un capitolo l'ordine tra chunk vicini è fragile;
 - **tabelle**: le Tabelle 9.1–9.3 (porzioni per fasce d'età) sono escluse perché illeggibili; altre 20 aree di tabella sono `degradata`, e la `nota` del risultato chiede di verificarle sul PDF;

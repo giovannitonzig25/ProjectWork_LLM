@@ -57,37 +57,35 @@ def calcola_fabbisogno(
     altezza_cm: Annotated[float, Field(description="Altezza in cm.")],
     eta: Annotated[int, Field(description="Età in anni.")],
     sesso: Annotated[Literal["m", "f"], Field(description="'m' oppure 'f'.")],
-    attivita: Annotated[
-        str, Field(description="Livello di attività fisica: sedentaria, moderata oppure attiva."),
+    allenamenti_settimana: Annotated[
+        int, Field(description="Allenamenti a settimana (0 se l'utente non si allena)."),
     ],
-    si_allena: Annotated[
+    obiettivo: Annotated[
+        Literal["mantenimento", "perdere_peso", "ricomposizione", "massa"],
+        Field(description="Obiettivo del piano: mantenimento, perdere_peso, ricomposizione "
+                          "oppure massa (aumento della massa muscolare)."),
+    ],
+    lavoro_fisico: Annotated[
         bool | None,
-        Field(description="True se l'utente dice di allenarsi regolarmente (palestra, sport)."),
-    ] = None,
-    massa_grassa_percentuale: Annotated[
-        float | None, Field(description="Massa grassa dichiarata, in % del peso (circa).")
-    ] = None,
-    massa_grassa_kg: Annotated[
-        float | None, Field(description="Massa grassa dichiarata, in kg (circa).")
-    ] = None,
-    massa_magra_kg: Annotated[
-        float | None, Field(description="Massa magra dichiarata, in kg (circa).")
+        Field(description="True se il lavoro è fisicamente impegnativo (manuale, sempre in "
+                          "piedi); se non indicato vale False."),
     ] = None,
 ) -> dict:
-    """Calcola, in modo deterministico, il fabbisogno giornaliero di un adulto sano per il
-    mantenimento del peso: BMI, dispendio a riposo, fabbisogno (livelli di attività LARN),
-    grammi di proteine, grassi e carboidrati e kcal di ogni pasto.
-    Il dispendio a riposo usa Mifflin-St Jeor sul peso; con la massa grassa dichiarata (in %,
-    in kg o come massa magra), o stimata per chi si allena, usa Katch-McArdle sulla massa magra
-    e il campo `composizione` riporta percentuale, massa magra e origine (dichiarata | stimata).
-    Campo `esito`: ok | escluso (età, BMI o massa grassa fuori dai limiti: rinviare al medico,
-    nessun fabbisogno) | errore (valore non valido, vedi `messaggio`).
+    """Calcola, in modo deterministico, il fabbisogno giornaliero di un adulto sano con la
+    tabella di riferimento del gruppo (config/fabbisogno.json): valore centrale della cella per
+    sesso, peso e altezza, correzione per età, correzione per lo stile di vita (livello deciso
+    dal codice da allenamenti a settimana e lavoro fisico) e correzione per l'obiettivo.
+    Restituisce BMI, `calcolo` (cella, intervallo, valore base, correzione per età),
+    `livello_attivita`, `obiettivo`, fabbisogno, grammi di proteine, grassi e carboidrati
+    secondo l'obiettivo, kcal di ogni pasto, avvisi e fonte.
+    Campo `esito`: ok | escluso (età, BMI, peso e altezza fuori tabella oppure obiettivo non
+    adatto: rinviare al medico, nessun fabbisogno) | errore (valore non valido, vedi
+    `messaggio`).
     """
     return _esegui("calcola_fabbisogno", strumenti.calcola_fabbisogno, {
         "peso_kg": peso_kg, "altezza_cm": altezza_cm, "eta": eta, "sesso": sesso,
-        "attivita": attivita, "si_allena": si_allena,
-        "massa_grassa_percentuale": massa_grassa_percentuale,
-        "massa_grassa_kg": massa_grassa_kg, "massa_magra_kg": massa_magra_kg,
+        "allenamenti_settimana": allenamenti_settimana, "obiettivo": obiettivo,
+        "lavoro_fisico": lavoro_fisico,
     })
 
 

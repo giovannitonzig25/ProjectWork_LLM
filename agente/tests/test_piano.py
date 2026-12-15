@@ -15,13 +15,17 @@ from mcp_prodotti import strumenti as strumenti_prodotti
 from mcp_scheda import calcolo
 from mcp_scheda import strumenti as strumenti_scheda
 
-# fabbisogno vicino a 1500, 2000 e 2500 kcal (Mifflin-St Jeor) e uno alto, per chi si allena
+# fabbisogno vicino a 1500, 2000 e 2500 kcal (tabella di riferimento) e uno alto, per chi si
+# allena molto e vuole la massa: 1550, 1975, 2375 e 3503 kcal
 PROFILI = {
-    "1500": {"eta": 60, "sesso": "f", "peso_kg": 50, "altezza_cm": 158, "attivita": "sedentaria"},
-    "2000": {"eta": 30, "sesso": "f", "peso_kg": 60, "altezza_cm": 165, "attivita": "moderata"},
-    "2500": {"eta": 30, "sesso": "m", "peso_kg": 75, "altezza_cm": 178, "attivita": "moderata"},
-    "palestra": {"eta": 30, "sesso": "m", "peso_kg": 95, "altezza_cm": 176, "attivita": "attiva",
-                 "si_allena": True},
+    "1500": {"eta": 60, "sesso": "f", "peso_kg": 50, "altezza_cm": 158,
+             "allenamenti_settimana": 3, "obiettivo": "mantenimento"},
+    "2000": {"eta": 30, "sesso": "f", "peso_kg": 60, "altezza_cm": 165,
+             "allenamenti_settimana": 3, "obiettivo": "mantenimento"},
+    "2500": {"eta": 30, "sesso": "m", "peso_kg": 80, "altezza_cm": 185,   # 2450 kcal
+             "allenamenti_settimana": 3, "obiettivo": "mantenimento"},
+    "palestra": {"eta": 30, "sesso": "m", "peso_kg": 85, "altezza_cm": 185,
+                 "allenamenti_settimana": 5, "obiettivo": "massa"},
 }
 # profili dei test di invariante: livelli, un'allergia UE, un alimento fuori dai 14 UE
 CASI = [("1500", [], []), ("2000", [], []), ("2500", [], []), ("palestra", [], []),
@@ -104,7 +108,7 @@ def test_stesso_profilo_stesso_piano(parametri):
 
 def test_quote_dei_pasti(parametri):
     bozza = _componi(parametri)
-    pasti = calcolo.calcola_fabbisogno(parametri, **PROFILI["2000"])["pasti"]
+    pasti = calcolo.calcola_fabbisogno(parametri, calcolo.carica_tabella(), **PROFILI["2000"])["pasti"]
     quote = {p["nome"]: p["energia_kcal"] for p in bozza["piano"]["pasti"]}
     assert quote["colazione"] == pasti["colazione"]["energia_kcal"]
     assert quote["spuntino"] == pasti["spuntino"]["energia_kcal"]
@@ -294,11 +298,13 @@ def test_markdown_del_piano(parametri):
         < testo.index("### Colazione")
 
 
-def test_markdown_composizione_stimata(parametri):
+def test_markdown_fabbisogno_con_obiettivo(parametri):
     bozza = _componi(parametri, "palestra")
+    assert bozza["fabbisogno"]["energia_kcal"] == 3239
     testo = scheda.markdown_piano(bozza)
-    assert "massa grassa 17% (stimata)" in testo
-    assert "bioimpedenza" in testo
+    assert ("**Fabbisogno:** 3239 kcal al giorno · obiettivo: aumento della massa muscolare · "
+            "attività: molto attivo") in testo
+    assert "massa grassa" not in testo
 
 
 def test_testo_riga():

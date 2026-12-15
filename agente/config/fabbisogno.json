@@ -1,0 +1,80 @@
+{
+  "fonte": "Tabella di riferimento del gruppo: «Guida completa al fabbisogno calorico giornaliero» (docs/tabella_fabbisogno_calorico_completo.md)",
+  "nota": "Valori copiati dalla tabella; per ogni intervallo il calcolo usa il valore centrale. Celle: [min, max] in kcal, {\"minimo\": X} per i valori «X+», null per «—». Le fasce di peso e altezza sono date dal limite superiore (null = fascia aperta «oltre»).",
+  "tabella": {
+    "f": {
+      "peso_min": 45,
+      "peso_max": [55, 65, 75, 85, null],
+      "etichette_peso": ["45–55 kg", "56–65 kg", "66–75 kg", "76–85 kg", "oltre 85 kg"],
+      "altezza_min": 150,
+      "altezza_max": [160, 170, 180, null],
+      "etichette_altezza": ["150–160 cm", "161–170 cm", "171–180 cm", "oltre 180 cm"],
+      "celle": [
+        [[1450, 1600], [1550, 1700], [1650, 1800], null],
+        [[1600, 1750], [1700, 1850], [1800, 1950], [1900, 2050]],
+        [[1750, 1900], [1850, 2000], [1950, 2100], [2050, 2200]],
+        [[1900, 2050], [2000, 2150], [2100, 2250], [2200, 2350]],
+        [{"minimo": 2050}, {"minimo": 2150}, {"minimo": 2250}, {"minimo": 2350}]
+      ]
+    },
+    "m": {
+      "peso_min": 55,
+      "peso_max": [65, 75, 85, 95, null],
+      "etichette_peso": ["55–65 kg", "66–75 kg", "76–85 kg", "86–95 kg", "oltre 95 kg"],
+      "altezza_min": 160,
+      "altezza_max": [170, 180, 190, null],
+      "etichette_altezza": ["160–170 cm", "171–180 cm", "181–190 cm", "oltre 190 cm"],
+      "celle": [
+        [[1850, 2000], [1950, 2100], [2050, 2200], null],
+        [[2000, 2150], [2100, 2250], [2200, 2350], [2300, 2450]],
+        [[2150, 2300], [2250, 2400], [2350, 2550], [2450, 2650]],
+        [[2300, 2450], [2400, 2600], [2550, 2750], [2650, 2850]],
+        [{"minimo": 2450}, {"minimo": 2600}, {"minimo": 2750}, {"minimo": 2850}]
+      ]
+    }
+  },
+  "eta": [
+    {"fino_a": 24, "fascia": "15–24 anni", "correzione_kcal": 125},
+    {"fino_a": 50, "fascia": "25–50 anni", "correzione_kcal": 0},
+    {"fino_a": 64, "fascia": "51–64 anni", "correzione_kcal": -175},
+    {"fino_a": null, "fascia": "oltre 64 anni", "correzione_kcal": -350}
+  ],
+  "livelli_attivita": {
+    "sedentario": {"nome": "sedentario", "correzione_percentuale": -17.5},
+    "leggermente_attivo": {"nome": "leggermente attivo", "correzione_percentuale": -7.5},
+    "moderatamente_attivo": {"nome": "moderatamente attivo", "correzione_percentuale": 0},
+    "molto_attivo": {"nome": "molto attivo", "correzione_percentuale": 17.5},
+    "estremamente_attivo": {"nome": "estremamente attivo", "correzione_percentuale": 27.5}
+  },
+  "soglie_attivita": {
+    "senza_lavoro_fisico": [
+      {"allenamenti_fino_a": 0, "livello": "sedentario"},
+      {"allenamenti_fino_a": 2, "livello": "leggermente_attivo"},
+      {"allenamenti_fino_a": 4, "livello": "moderatamente_attivo"},
+      {"allenamenti_fino_a": 6, "livello": "molto_attivo"},
+      {"allenamenti_fino_a": null, "livello": "estremamente_attivo"}
+    ],
+    "con_lavoro_fisico": [
+      {"allenamenti_fino_a": 2, "livello": "moderatamente_attivo"},
+      {"allenamenti_fino_a": 4, "livello": "molto_attivo"},
+      {"allenamenti_fino_a": null, "livello": "estremamente_attivo"}
+    ]
+  },
+  "allenamenti_massimo": 14,
+  "obiettivi": {
+    "mantenimento": {"nome": "mantenimento del peso", "correzione_percentuale": 0,
+                     "proteine_percentuale_energia": 22.5, "grassi_percentuale": 27.5},
+    "perdere_peso": {"nome": "perdere peso", "correzione_percentuale": -12.5,
+                     "proteine_g_per_kg": 2.0, "grassi_percentuale": 20},
+    "ricomposizione": {"nome": "ricomposizione corporea", "correzione_percentuale": -2.5,
+                       "proteine_g_per_kg": 2.0, "grassi_percentuale": 25},
+    "massa": {"nome": "aumento della massa muscolare", "correzione_percentuale": 12.5,
+              "proteine_g_per_kg": 1.8, "grassi_percentuale": 25}
+  },
+  "bmi": {
+    "rinvio_sotto": 17,
+    "rinvio_da": 35,
+    "normopeso": [18.5, 25],
+    "obesita_da": 30
+  }
+}

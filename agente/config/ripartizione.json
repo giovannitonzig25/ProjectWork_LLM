@@ -1,32 +1,18 @@
 {
   "fonti": {
-    "dispendio_a_riposo": "Mifflin MD, St Jeor ST et al., Am J Clin Nutr 1990;51:241-247: 10*peso + 6,25*altezza - 5*eta + 5 (uomini) oppure - 161 (donne)",
-    "livelli_attivita": "LARN 2014 (SINU), livelli di attività fisica (LAF) per adulti: 1,45 / 1,60 / 1,75",
-    "proteine": "proteine al 15% dell'energia (valore indicativo), mai sotto l'assunzione raccomandata LARN 2014 per l'adulto di 0,9 g per kg di peso corporeo al giorno",
-    "macronutrienti": "LARN 2014: grassi 20-35% dell'energia, carboidrati 45-60% dell'energia",
-    "bmi": "OMS: normopeso 18,5-24,9, sovrappeso 25-29,9, obesità da 30",
+    "fabbisogno": "fabbisogno, livelli di attività, obiettivi, ripartizione dei macronutrienti e soglie di BMI in config/fabbisogno.json (tabella di riferimento del gruppo, change fabbisogno-tabella)",
+    "proteine": "le proteine non scendono mai sotto l'assunzione raccomandata LARN 2014 per l'adulto di 0,9 g per kg di peso corporeo al giorno",
+    "macronutrienti": "LARN 2014: grassi 20-35% dell'energia, carboidrati 45-60% dell'energia (fuori intervallo, un avviso nel piano)",
     "pasti": "ripartizione indicativa in cinque pasti (colazione, spuntino, pranzo, merenda, cena), da verificare con le linee guida CREA",
     "composizione": "composizione indicativa dei pasti (cereali, fonti proteiche dal calendario settimanale, verdura, frutta, olio); porzioni massime come multipli delle porzioni standard CREA/LARN; a cena due cereali diversi (pane e riso o un altro cereale) per coprire la quota anche con una fonte proteica magra; a pranzo il pane arriva a 2 porzioni, perché con una fonte proteica magra al massimo le kcal avanzate vadano ai cereali; i sostituti dei prodotti del catalogo a colazione sono latte e fette biscottate o pane",
     "frequenze_settimanali": "Linee guida per una sana alimentazione, CREA 2018, Tabella 9.1 (pp. 130-132): frequenze di consumo settimanali per 1500, 2000 e 2500 kcal/die; si usa la colonna più vicina al fabbisogno calcolato",
     "abbinamenti": "quando la Tabella 9.1 dà più porzioni dei 14 pranzi e cene (15 a 2000 kcal, 18 a 2500 kcal), alcuni pasti hanno due fonti proteiche: prima gli abbinamenti consueti, uova e formaggi (frittata o omelette con formaggio) e legumi e pesce conservato (insalata di legumi e tonno); scelta dell'autore, non indicata dalle Linee guida",
-    "composizione_corporea": "Fasce di massa grassa dell'American Council on Exercise (ACE): uomini 'fitness' 14-17% e obesità da 25%, donne 'fitness' 21-24% e obesità da 32% (mostrate dal calcolatore ACE e riportate, ad es., in https://download.tomtom.com/open/manuals/band/html/en-us/ACEBodyCompositionPercentageChart-Ibiza.htm); sono linee guida, non soglie cliniche. Il default per chi si allena è il limite alto della fascia 'fitness' (scelta prudente).",
-    "katch_mcardle": "Katch-McArdle: dispendio a riposo = 370 + 21,6 x massa magra (kg); McArdle W (2006), Essentials of exercise physiology, 3a ed., Lippincott Williams & Wilkins, p. 266",
-    "bmi_tetto_stimata": "OMS: obesità di II grado da BMI 35,0 (WHO Technical Report Series 894, 2000)",
     "piano": "Struttura a scelta libera sul modello di un piano preparato da una dietista: alternative per pasto, pasto principale unico per pranzo e cena, settimana tipo; alimenti e porzioni dalle Tabelle CREA, frequenze dalla Tabella 9.1; uova 2-4 a settimana (Linee guida CREA 2018, p. 75)"
   },
-  "livelli_attivita": {
-    "sedentaria": 1.45,
-    "moderata": 1.6,
-    "attiva": 1.75
-  },
   "proteine_g_per_kg": 0.9,
-  "proteine_percentuale": 15,
-  "grassi_percentuale": 30,
   "carboidrati_percentuale_min": 45,
   "carboidrati_percentuale_max": 60,
   "eta_minima": 18,
-  "bmi_minimo": 18.5,
-  "bmi_massimo": 30,
   "intervalli_plausibili": {
     "peso_kg": [
       30,
@@ -206,25 +192,6 @@
         "pesce_conservato"
       ]
     ]
-  },
-  "composizione_corporea": {
-    "default_percentuale": {
-      "m": 17,
-      "f": 24
-    },
-    "soglia_obesita": {
-      "m": 25,
-      "f": 32
-    },
-    "bmi_tetto_stimata": 35,
-    "intervallo_percentuale": [
-      3,
-      60
-    ],
-    "katch_mcardle": {
-      "costante": 370,
-      "coefficiente": 21.6
-    }
   },
   "piano": {
     "tolleranza_alternative": 0.15,

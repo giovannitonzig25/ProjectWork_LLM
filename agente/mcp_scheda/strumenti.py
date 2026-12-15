@@ -19,19 +19,21 @@ def _parametri() -> dict | None:
 
 
 MSG_PARAMETRI = "I parametri della scheda non sono disponibili (config/ripartizione.json)."
+MSG_TABELLA = ("La tabella del fabbisogno non è disponibile (config/fabbisogno.json).")
 
 
 def calcola_fabbisogno(peso_kg: float, altezza_cm: float, eta: int, sesso: str,
-                       attivita: str, si_allena: bool | None = None,
-                       massa_grassa_percentuale: float | None = None,
-                       massa_grassa_kg: float | None = None,
-                       massa_magra_kg: float | None = None) -> dict:
+                       allenamenti_settimana: int, obiettivo: str,
+                       lavoro_fisico: bool | None = None) -> dict:
     parametri = _parametri()
     if parametri is None:
         return {"esito": ERRORE, "messaggio": MSG_PARAMETRI}
-    return calcolo.calcola_fabbisogno(parametri, peso_kg, altezza_cm, eta, sesso, attivita,
-                                      si_allena, massa_grassa_percentuale, massa_grassa_kg,
-                                      massa_magra_kg)
+    try:
+        tabella = calcolo.carica_tabella()
+    except (OSError, ValueError):
+        return {"esito": ERRORE, "messaggio": MSG_TABELLA}
+    return calcolo.calcola_fabbisogno(parametri, tabella, peso_kg, altezza_cm, eta, sesso,
+                                      allenamenti_settimana, obiettivo, lavoro_fisico)
 
 
 def cerca_alimento(nome: str | None = None, gruppo: str | None = None,

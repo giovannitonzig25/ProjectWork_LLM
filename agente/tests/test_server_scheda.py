@@ -28,35 +28,37 @@ def _elenco_strumenti():
     return asyncio.run(main())
 
 
-ADULTO = {"peso_kg": 75, "altezza_cm": 178, "eta": 30, "sesso": "m", "attivita": "moderata"}
+ADULTO = {"peso_kg": 75, "altezza_cm": 178, "eta": 30, "sesso": "m",
+          "allenamenti_settimana": 3, "obiettivo": "mantenimento"}
 
 
 def test_strumenti_esposti():
     strumenti_mcp = {t.name: t for t in _elenco_strumenti()}
     assert set(strumenti_mcp) == {"calcola_fabbisogno", "cerca_alimento"}
     calcola = strumenti_mcp["calcola_fabbisogno"]
-    assert "Mifflin-St Jeor" in calcola.description
+    assert "tabella di riferimento" in calcola.description
+    assert "Mifflin" not in calcola.description and "Katch" not in calcola.description
     assert set(calcola.inputSchema["required"]) == set(ADULTO)
-    assert {"si_allena", "massa_grassa_percentuale", "massa_grassa_kg",
-            "massa_magra_kg"} <= set(calcola.inputSchema["properties"])
-    assert "Katch-McArdle" in calcola.description
+    assert set(calcola.inputSchema["properties"]) == set(ADULTO) | {"lavoro_fisico"}
+    obiettivo = json.dumps(calcola.inputSchema["properties"]["obiettivo"])
+    for valore in ("mantenimento", "perdere_peso", "ricomposizione", "massa"):
+        assert valore in obiettivo
     cerca = strumenti_mcp["cerca_alimento"]
     assert "frutta a guscio" in cerca.description
     assert set(cerca.inputSchema["properties"]) == {"nome", "gruppo", "allergeni_da_escludere"}
 
 
 def test_chiamata_calcola_fabbisogno():
-    r = _chiama("calcola_fabbisogno", ADULTO)
+    r = _chiama("calcola_fabbisogno", dict(ADULTO, peso_kg=95, altezza_cm=176,
+                                           allenamenti_settimana=4, obiettivo="perdere_peso"))
     assert r["esito"] == "ok"
-    assert r["dispendio_a_riposo"]["energia_kcal"] == 1717.5
+    assert r["calcolo"]["valore_base"] == {"energia_kcal": 2500}
+    assert r["fabbisogno"] == {"energia_kcal": 2188}
 
 
-def test_chiamata_calcola_fabbisogno_con_composizione():
-    r = _chiama("calcola_fabbisogno", dict(ADULTO, peso_kg=95, altezza_cm=176, si_allena=True))
-    assert r["esito"] == "ok" and r["composizione"]["origine"] == "stimata"
-    r = _chiama("calcola_fabbisogno", dict(ADULTO, peso_kg=90, massa_grassa_percentuale=15))
-    assert r["composizione"]["massa_magra_kg"] == 76.5
-    assert r["dispendio_a_riposo"]["energia_kcal"] == 2022.4
+def test_chiamata_calcola_fabbisogno_con_lavoro_fisico():
+    r = _chiama("calcola_fabbisogno", dict(ADULTO, lavoro_fisico=True))
+    assert r["esito"] == "ok" and r["livello_attivita"]["id"] == "molto_attivo"
 
 
 def test_chiamata_calcola_fabbisogno_escluso():

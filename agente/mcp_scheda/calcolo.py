@@ -1,9 +1,13 @@
-"""Calcolo deterministico del fabbisogno per la scheda alimentare (change scheda-alimentare).
+"""Calcolo deterministico del fabbisogno per il piano alimentare (change fabbisogno-tabella).
 
-Funzioni pure: nessun numero della scheda è calcolato dal modello. Con la massa grassa
-dichiarata, o stimata per chi si allena, il dispendio a riposo viene dalla massa magra
-(Katch-McArdle) e l'esclusione guarda la massa grassa invece del solo BMI. I parametri (livelli di
-attività, percentuali dei pasti, soglie) stanno in config/ripartizione.json, con le fonti.
+Funzioni pure: nessun numero del piano è calcolato dal modello. Il fabbisogno segue la tabella
+di riferimento del gruppo (config/fabbisogno.json, copiata da
+docs/tabella_fabbisogno_calorico_completo.md), in quest'ordine:
+1. valore centrale della cella per sesso, peso e altezza, più la correzione per età;
+2. correzione percentuale per lo stile di vita (livello deciso dal codice da allenamenti a
+   settimana e lavoro fisico);
+3. correzione percentuale per l'obiettivo.
+La composizione dei pasti (config/ripartizione.json) non cambia.
 
 Le kcal stanno sempre sotto la chiave `energia_kcal` e i grammi dei macronutrienti sotto
 `proteine`, `grassi`, `carboidrati`: sono le chiavi che il controllo dei valori (D23)
@@ -12,6 +16,7 @@ abbina ai nutrienti scritti nella risposta.
 
 import json
 import os
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 CARTELLA_AGENTE = Path(__file__).resolve().parent.parent
@@ -21,37 +26,71 @@ ESCLUSO = "escluso"
 ERRORE = "errore"
 
 RINVIO = "Per un piano alimentare in questo caso è opportuno rivolgersi a un medico o a un dietista."
+ALTRO_OBIETTIVO = ("Puoi chiedere un piano con un altro obiettivo, oppure rivolgerti a un medico "
+                   "o a un dietista.")
+
+
+def _percorso(variabile: str, predefinito: str) -> Path:
+    percorso = Path(os.environ.get(variabile, predefinito))
+    return percorso if percorso.is_absolute() else CARTELLA_AGENTE / percorso
 
 
 def percorso_parametri() -> Path:
-    percorso = Path(os.environ.get("RIPARTIZIONE_PATH", "config/ripartizione.json"))
-    return percorso if percorso.is_absolute() else CARTELLA_AGENTE / percorso
+    return _percorso("RIPARTIZIONE_PATH", "config/ripartizione.json")
+
+
+def percorso_tabella() -> Path:
+    return _percorso("FABBISOGNO_PATH", "config/fabbisogno.json")
 
 
 def carica_parametri() -> dict:
     return json.loads(percorso_parametri().read_text(encoding="utf-8"))
 
 
+def carica_tabella() -> dict:
+    return json.loads(percorso_tabella().read_text(encoding="utf-8"))
+
+
+def arrotonda(valore) -> int:
+    """All'intero, con la metà per eccesso (2632,5 -> 2633), non all'arrotondamento bancario."""
+    return int(Decimal(str(valore)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
 def _errore(messaggio: str) -> dict:
     return {"esito": ERRORE, "messaggio": messaggio}
 
 
-def _valida(parametri: dict, peso_kg, altezza_cm, eta, sesso, attivita) -> dict | None:
+def _escluso(messaggio: str, indice: float | None = None) -> dict:
+    risultato = {"esito": ESCLUSO, "messaggio": messaggio}
+    if indice is not None:
+        risultato["bmi"] = indice
+    return risultato
+
+
+def _numero(valore) -> bool:
+    return isinstance(valore, (int, float)) and not isinstance(valore, bool)
+
+
+def _valida(parametri: dict, tabella: dict, peso_kg, altezza_cm, eta, sesso,
+            allenamenti, obiettivo) -> dict | None:
     """Errore leggibile se un valore non è valido, altrimenti None."""
     nomi = {"peso_kg": "peso (kg)", "altezza_cm": "altezza (cm)", "eta": "età (anni)"}
     valori = {"peso_kg": peso_kg, "altezza_cm": altezza_cm, "eta": eta}
     for campo, (minimo, massimo) in parametri["intervalli_plausibili"].items():
         valore = valori[campo]
-        if not isinstance(valore, (int, float)) or isinstance(valore, bool) \
-                or not minimo <= valore <= massimo:
+        if not _numero(valore) or not minimo <= valore <= massimo:
             return _errore(f"Valore non plausibile per {nomi[campo]}: {valore}. "
                            f"Indicare un valore tra {minimo} e {massimo}.")
     if sesso not in ("m", "f"):
         return _errore(f"Sesso non valido: '{sesso}'. Valori ammessi: 'm' oppure 'f'.")
-    livelli = parametri["livelli_attivita"]
-    if attivita not in livelli:
-        return _errore(f"Livello di attività sconosciuto: '{attivita}'. "
-                       f"Valori ammessi: {', '.join(livelli)}.")
+    massimo = tabella["allenamenti_massimo"]
+    if not _numero(allenamenti) or allenamenti != int(allenamenti) \
+            or not 0 <= allenamenti <= massimo:
+        return _errore(f"Valore non valido per gli allenamenti a settimana: {allenamenti}. "
+                       f"Indicare un numero intero tra 0 e {massimo} (0 se non ti alleni).")
+    if obiettivo not in tabella["obiettivi"]:
+        return _errore(f"Obiettivo sconosciuto: '{obiettivo}'. "
+                       f"Valori ammessi: {', '.join(tabella['obiettivi'])}.")
     return None
 
 
@@ -59,84 +98,77 @@ def bmi(peso_kg: float, altezza_cm: float) -> float:
     return round(peso_kg / (altezza_cm / 100) ** 2, 1)
 
 
-def dispendio_a_riposo(peso_kg: float, altezza_cm: float, eta: float, sesso: str) -> float:
-    """Mifflin-St Jeor (1990): +5 per gli uomini, -161 per le donne."""
-    costante = 5 if sesso == "m" else -161
-    return round(10 * peso_kg + 6.25 * altezza_cm - 5 * eta + costante, 1)
+def _fascia(valore: float, limiti: list) -> int:
+    """Indice della prima fascia con limite superiore >= valore (None = fascia aperta)."""
+    for indice, limite in enumerate(limiti):
+        if limite is None or valore <= limite:
+            return indice
+    return len(limiti) - 1
 
 
-def dispendio_da_massa_magra(parametri: dict, massa_magra_kg: float) -> float:
-    """Katch-McArdle: costante + coefficiente x massa magra (kg)."""
-    km = parametri["composizione_corporea"]["katch_mcardle"]
-    return round(km["costante"] + km["coefficiente"] * massa_magra_kg, 1)
+def cella(tabella: dict, sesso: str, peso_kg: float, altezza_cm: float) -> tuple[dict, list[str]]:
+    """(cella, avvisi). La cella ha le etichette delle fasce e il valore della tabella:
+    [min, max], {"minimo": X} oppure None («—»)."""
+    t = tabella["tabella"][sesso]
+    riga, colonna = _fascia(peso_kg, t["peso_max"]), _fascia(altezza_cm, t["altezza_max"])
+    avvisi = []
+    if peso_kg < t["peso_min"]:
+        avvisi.append(f"Il peso indicato è sotto la prima fascia della tabella di riferimento "
+                      f"({t['etichette_peso'][0]}): ho usato la fascia più vicina.")
+    if altezza_cm < t["altezza_min"]:
+        avvisi.append(f"L'altezza indicata è sotto la prima fascia della tabella di riferimento "
+                      f"({t['etichette_altezza'][0]}): ho usato la fascia più vicina.")
+    return {"sesso": sesso, "peso": t["etichette_peso"][riga],
+            "altezza": t["etichette_altezza"][colonna],
+            "valore": t["celle"][riga][colonna]}, avvisi
 
 
-def _numero(valore) -> bool:
-    return isinstance(valore, (int, float)) and not isinstance(valore, bool)
+def correzione_eta(tabella: dict, eta: float) -> int:
+    for fascia in tabella["eta"]:
+        if fascia["fino_a"] is None or eta <= fascia["fino_a"]:
+            return fascia["correzione_kcal"]
+    return 0
 
 
-def composizione_corporea(parametri: dict, peso_kg, sesso, si_allena=None,
-                          massa_grassa_percentuale=None, massa_grassa_kg=None,
-                          massa_magra_kg=None) -> tuple[dict | None, dict | None]:
-    """(composizione, errore). La percentuale di massa grassa viene, in ordine, da quella
-    dichiarata, dai kg di massa grassa, dalla massa magra; se l'utente non dichiara nulla ma si
-    allena, dal default della configurazione (origine «stimata»). Senza nessuno dei due casi la
-    composizione è None e il calcolo resta quello sul peso totale."""
-    cc = parametri["composizione_corporea"]
-    dichiarati = {"massa grassa (%)": massa_grassa_percentuale,
-                  "massa grassa (kg)": massa_grassa_kg, "massa magra (kg)": massa_magra_kg}
-    for nome, valore in dichiarati.items():
-        if valore is not None and (not _numero(valore) or valore <= 0):
-            return None, _errore(f"Valore non valido per la {nome}: {valore}. "
-                                 "Indicare un numero positivo, oppure ometterlo.")
-    origine = "dichiarata"
-    if massa_grassa_percentuale is not None:
-        percentuale = massa_grassa_percentuale
-    elif massa_grassa_kg is not None:
-        percentuale = massa_grassa_kg / peso_kg * 100
-    elif massa_magra_kg is not None:
-        percentuale = (peso_kg - massa_magra_kg) / peso_kg * 100
-    elif si_allena:
-        percentuale, origine = cc["default_percentuale"][sesso], "stimata"
-    else:
-        return None, None
-    percentuale = round(percentuale, 1)
-    minimo, massimo = cc["intervallo_percentuale"]
-    if not minimo <= percentuale <= massimo:
-        return None, _errore(
-            f"Valore non plausibile per la massa grassa: {percentuale}% del peso. Indicare una "
-            f"percentuale tra {minimo} e {massimo}, oppure i kg di massa grassa o di massa magra "
-            "coerenti con il peso.")
-    return {"massa_grassa_percentuale": percentuale,
-            "massa_magra_kg": round(peso_kg * (1 - percentuale / 100), 1),
-            "origine": origine}, None
+def livello_attivita(tabella: dict, allenamenti: int, lavoro_fisico: bool) -> dict:
+    soglie = tabella["soglie_attivita"]["con_lavoro_fisico" if lavoro_fisico
+                                        else "senza_lavoro_fisico"]
+    for soglia in soglie:
+        if soglia["allenamenti_fino_a"] is None or allenamenti <= soglia["allenamenti_fino_a"]:
+            livello = soglia["livello"]
+            return {"id": livello, **tabella["livelli_attivita"][livello]}
+    raise ValueError("soglie di attività senza fascia aperta")
 
 
-AVVISO_STIMATA = (
-    "Composizione corporea stimata per chi si allena (massa grassa {percentuale}%): per un "
-    "calcolo più preciso indica la tua percentuale di massa grassa, misurata ad esempio con "
-    "bioimpedenza o plicometria.")
-
-
-def _esclusione(parametri: dict, indice: float, sesso: str, composizione: dict | None) -> str | None:
-    """Motivo dell'esclusione per BMI o massa grassa, oppure None."""
-    minimo, massimo = parametri["bmi_minimo"], parametri["bmi_massimo"]
-    if indice < minimo or (composizione is None and indice >= massimo):
-        return (f"Con un BMI di {indice} (fuori dall'intervallo {minimo}–{massimo}) una scheda "
-                "di mantenimento non è adatta. ")
-    if composizione is None:
-        return None
-    cc = parametri["composizione_corporea"]
-    percentuale, soglia = composizione["massa_grassa_percentuale"], cc["soglia_obesita"][sesso]
-    if percentuale >= soglia:
-        return (f"Con una massa grassa del {percentuale}% (dal {soglia}% si parla di obesità "
-                "secondo le fasce dell'American Council on Exercise) una scheda di mantenimento "
-                "non è adatta. ")
-    if composizione["origine"] == "stimata" and indice >= cc["bmi_tetto_stimata"]:
-        return (f"Con un BMI di {indice} la sola stima della massa grassa non basta per una "
-                "scheda di mantenimento: indica la tua massa grassa misurata (bioimpedenza o "
-                "plicometria). ")
+def _esclusione_obiettivo(tabella: dict, obiettivo: str, indice: float,
+                          allenamenti: int) -> str | None:
+    """Motivo dell'esclusione per un obiettivo non adatto, oppure None."""
+    soglie = tabella["bmi"]
+    if obiettivo == "perdere_peso" and indice < soglie["normopeso"][0]:
+        return (f"Con un BMI di {indice} (sotto {soglie['normopeso'][0]}, sottopeso) un piano "
+                "per perdere peso non è adatto. ")
+    if obiettivo in ("massa", "ricomposizione") and allenamenti == 0:
+        nome = ("L'aumento della massa muscolare" if obiettivo == "massa"
+                else "La ricomposizione corporea")
+        return f"{nome} richiede un allenamento regolare, e hai indicato di non allenarti. "
+    if obiettivo == "massa" and indice >= soglie["obesita_da"]:
+        return (f"Con un BMI di {indice} (da {soglie['obesita_da']} in su) un piano per "
+                "aumentare la massa muscolare non è adatto. ")
     return None
+
+
+def _macronutrienti(parametri: dict, obiettivo: dict, fabbisogno: int, peso_kg: float) -> dict:
+    """Ripartizione dell'obiettivo; le proteine non scendono mai sotto il minimo LARN per kg."""
+    if "proteine_g_per_kg" in obiettivo:
+        proteine = arrotonda(obiettivo["proteine_g_per_kg"] * peso_kg)
+    else:
+        proteine = arrotonda(fabbisogno * obiettivo["proteine_percentuale_energia"] / 100 / 4)
+    proteine = max(proteine, arrotonda(parametri["proteine_g_per_kg"] * peso_kg))
+    grassi = arrotonda(fabbisogno * obiettivo["grassi_percentuale"] / 100 / 9)
+    carboidrati = arrotonda((fabbisogno - 4 * proteine - 9 * grassi) / 4)
+    return {"proteine": proteine, "grassi": grassi, "carboidrati": carboidrati,
+            "carboidrati_percentuale": arrotonda(4 * carboidrati / fabbisogno * 100),
+            "grassi_percentuale": obiettivo["grassi_percentuale"]}
 
 
 def _pasti(parametri: dict, fabbisogno: int) -> dict:
@@ -151,67 +183,88 @@ def _pasti(parametri: dict, fabbisogno: int) -> dict:
     return pasti
 
 
-def calcola_fabbisogno(parametri: dict, peso_kg, altezza_cm, eta, sesso, attivita,
-                       si_allena=None, massa_grassa_percentuale=None, massa_grassa_kg=None,
-                       massa_magra_kg=None) -> dict:
-    sesso = (sesso or "").strip().lower()
-    attivita = (attivita or "").strip().lower()
-    if errore := _valida(parametri, peso_kg, altezza_cm, eta, sesso, attivita):
-        return errore
-    composizione, errore = composizione_corporea(
-        parametri, peso_kg, sesso, si_allena, massa_grassa_percentuale, massa_grassa_kg,
-        massa_magra_kg)
-    if errore:
-        return errore
-
-    indice = bmi(peso_kg, altezza_cm)
-    if eta < parametri["eta_minima"]:
-        return {"esito": ESCLUSO, "messaggio": (
-            f"La scheda è pensata solo per adulti (almeno {parametri['eta_minima']} anni). "
-            + RINVIO)}
-    if motivo := _esclusione(parametri, indice, sesso, composizione):
-        return {"esito": ESCLUSO, "bmi": indice, "messaggio": motivo + RINVIO}
-
-    if composizione:
-        riposo = dispendio_da_massa_magra(parametri, composizione["massa_magra_kg"])
-        formula = "Katch-McArdle (massa magra)"
-    else:
-        riposo = dispendio_a_riposo(peso_kg, altezza_cm, eta, sesso)
-        formula = "Mifflin-St Jeor"
-    laf = parametri["livelli_attivita"][attivita]
-    fabbisogno = round(riposo * laf)
-    # quota dell'energia, mai sotto il minimo LARN per kg di peso
-    proteine = max(round(parametri["proteine_g_per_kg"] * peso_kg),
-                   round(fabbisogno * parametri["proteine_percentuale"] / 100 / 4))
-    grassi = round(fabbisogno * parametri["grassi_percentuale"] / 100 / 9)
-    carboidrati = round((fabbisogno - 4 * proteine - 9 * grassi) / 4)
-    perc_carboidrati = round(4 * carboidrati / fabbisogno * 100)
-
+def _avvisi_bmi(tabella: dict, indice: float, obiettivo: str) -> list[str]:
+    minimo, massimo = tabella["bmi"]["normopeso"]
     avvisi = []
-    if composizione and composizione["origine"] == "stimata":
-        avvisi.append(AVVISO_STIMATA.format(percentuale=composizione["massa_grassa_percentuale"]))
-    if not parametri["carboidrati_percentuale_min"] <= perc_carboidrati \
-            <= parametri["carboidrati_percentuale_max"]:
+    if not minimo <= indice < massimo:
+        avvisi.append(f"Con un BMI di {indice}, fuori dall'intervallo {minimo}–{massimo} del "
+                      "normopeso, ti consiglio di sentire un medico prima di seguire il piano.")
+        if obiettivo == "massa" and indice >= massimo:
+            avvisi.append("Con un BMI sopra il normopeso conviene valutare prima una fase di "
+                          "perdita di peso, e solo dopo l'aumento della massa muscolare.")
+    return avvisi
+
+
+def calcola_fabbisogno(parametri: dict, tabella: dict, peso_kg, altezza_cm, eta, sesso,
+                       allenamenti_settimana, obiettivo, lavoro_fisico=None) -> dict:
+    sesso = (sesso or "").strip().lower() if isinstance(sesso, str) else sesso
+    obiettivo = (obiettivo or "").strip().lower() if isinstance(obiettivo, str) else obiettivo
+    if errore := _valida(parametri, tabella, peso_kg, altezza_cm, eta, sesso,
+                         allenamenti_settimana, obiettivo):
+        return errore
+    allenamenti = int(allenamenti_settimana)
+    indice = bmi(peso_kg, altezza_cm)
+
+    # esclusioni, nell'ordine del design (D4): età, BMI estremo, cella vuota, obiettivo
+    if eta < parametri["eta_minima"]:
+        return _escluso(f"Il piano è pensato solo per adulti (almeno {parametri['eta_minima']} "
+                        "anni). " + RINVIO)
+    soglie = tabella["bmi"]
+    if indice < soglie["rinvio_sotto"] or indice >= soglie["rinvio_da"]:
+        return _escluso(f"Con un BMI di {indice} (sotto {soglie['rinvio_sotto']} o da "
+                        f"{soglie['rinvio_da']} in su) un piano alimentare generico non è "
+                        "adatto. " + RINVIO, indice)
+    trovata, avvisi = cella(tabella, sesso, peso_kg, altezza_cm)
+    if trovata["valore"] is None:
+        return _escluso("Peso e altezza indicati sono fuori dalla tabella di riferimento del "
+                        "fabbisogno. " + RINVIO, indice)
+    if motivo := _esclusione_obiettivo(tabella, obiettivo, indice, allenamenti):
+        return _escluso(motivo + ALTRO_OBIETTIVO, indice)
+
+    valore = trovata["valore"]
+    if isinstance(valore, dict):
+        base = valore["minimo"]
+        intervallo = {"minimo": {"energia_kcal": base}}
+        avvisi.append(f"Per peso e altezza indicati la tabella di riferimento dà solo un valore "
+                      f"minimo ({base} kcal): il tuo fabbisogno potrebbe essere più alto.")
+    else:
+        base = arrotonda((valore[0] + valore[1]) / 2)
+        intervallo = {"minimo": {"energia_kcal": valore[0]},
+                      "massimo": {"energia_kcal": valore[1]}}
+    eta_kcal = correzione_eta(tabella, eta)
+    livello = livello_attivita(tabella, allenamenti, bool(lavoro_fisico))
+    scelto = tabella["obiettivi"][obiettivo]
+    energia = (Decimal(base + eta_kcal)
+               * (100 + Decimal(str(livello["correzione_percentuale"]))) / 100
+               * (100 + Decimal(str(scelto["correzione_percentuale"]))) / 100)
+    fabbisogno = arrotonda(energia)
+
+    macronutrienti = _macronutrienti(parametri, scelto, fabbisogno, peso_kg)
+    avvisi += _avvisi_bmi(tabella, indice, obiettivo)
+    perc = macronutrienti["carboidrati_percentuale"]
+    if not parametri["carboidrati_percentuale_min"] <= perc <= parametri["carboidrati_percentuale_max"]:
         avvisi.append(
-            f"I carboidrati risultano il {perc_carboidrati}% dell'energia, fuori dall'intervallo "
+            f"I carboidrati risultano il {perc}% dell'energia, fuori dall'intervallo "
             f"{parametri['carboidrati_percentuale_min']}–{parametri['carboidrati_percentuale_max']}% "
             "dei LARN.")
 
-    risultato = {
+    return {
         "esito": OK,
-        "messaggio": "Fabbisogno calcolato per il mantenimento del peso.",
+        "messaggio": f"Fabbisogno calcolato con la tabella di riferimento, obiettivo: "
+                     f"{scelto['nome']}.",
         "bmi": indice,
-        "dispendio_a_riposo": {"energia_kcal": riposo, "formula": formula},
-        "livello_attivita": laf,
-        "fabbisogno": {"energia_kcal": fabbisogno},
-        "macronutrienti": {
-            "proteine": proteine, "grassi": grassi, "carboidrati": carboidrati,
-            "carboidrati_percentuale": perc_carboidrati,
-            "grassi_percentuale": parametri["grassi_percentuale"],
+        "calcolo": {
+            "cella": {k: trovata[k] for k in ("sesso", "peso", "altezza")},
+            "intervallo": intervallo,
+            "valore_base": {"energia_kcal": base},
+            "correzione_eta": {"energia_kcal": eta_kcal},
         },
+        "livello_attivita": livello,
+        "obiettivo": {"id": obiettivo, "nome": scelto["nome"],
+                      "correzione_percentuale": scelto["correzione_percentuale"]},
+        "fabbisogno": {"energia_kcal": fabbisogno},
+        "macronutrienti": macronutrienti,
         "pasti": _pasti(parametri, fabbisogno),
         "avvisi": avvisi,
+        "fonte": tabella["fonte"],
     }
-    if composizione:
-        risultato["composizione"] = composizione
-    return risultato

@@ -24,12 +24,18 @@ from pydantic import BaseModel, Field
 from mcp_prodotti.allergeni import ALLERGENI_UE, normalizza
 
 RICHIESTA_DATI_PREFISSO = "Per preparare la scheda alimentare mi servono"
+DOMANDA_LAVORO = ("Se il tuo lavoro è fisicamente impegnativo (ad esempio lavoro manuale o "
+                  "sempre in piedi), dimmelo")
+OBIETTIVI = ("mantenere il peso, perdere peso, ricomposizione corporea (perdere grasso e "
+             "tonificare) oppure aumentare la massa muscolare")
 OBBLIGATORI = {
     "eta": "età (anni)",
     "sesso": "sesso (maschio o femmina)",
     "peso_kg": "peso (kg)",
     "altezza_cm": "altezza (cm)",
-    "attivita": "livello di attività fisica (sedentaria, moderata oppure attiva)",
+    "allenamenti_settimana": ("attività fisica: quante volte a settimana ti alleni (0 se non ti "
+                              f"alleni). {DOMANDA_LAVORO}"),
+    "obiettivo": f"obiettivo: {OBIETTIVI}",
 }
 NEGAZIONI = {"", "nessuna", "nessuno", "no", "niente", "none", "null"}
 
@@ -41,11 +47,18 @@ class ProfiloUtente(BaseModel):
     sesso: Literal["m", "f"] | None = Field(None, description="'m' maschio, 'f' femmina")
     peso_kg: float | None = Field(None, description="Peso in kg")
     altezza_cm: float | None = Field(None, description="Altezza in cm (1,78 m = 178)")
-    attivita: Literal["sedentaria", "moderata", "attiva"] | None = Field(
-        None, description="Livello di attività fisica complessivo dichiarato: sedentaria (nessuna "
-                          "attività fisica regolare), moderata (attività o allenamento alcune volte "
-                          "a settimana), attiva (allenamento intenso quasi tutti i giorni o lavoro "
-                          "fisico pesante). Chi si allena regolarmente non è sedentario")
+    allenamenti_settimana: int | None = Field(
+        None, description="Quante volte a settimana l'utente si allena o fa sport, come numero "
+                          "esplicito (\"4 volte a settimana\" = 4); 0 se dice di non allenarsi o "
+                          "di non fare sport; null se non ha detto un numero")
+    lavoro_fisico: bool | None = Field(
+        None, description="true se l'utente dice che il suo lavoro è fisicamente impegnativo "
+                          "(lavoro manuale, sempre in piedi); null se non ne ha parlato")
+    obiettivo: Literal["mantenimento", "perdere_peso", "ricomposizione", "massa"] | None = Field(
+        None, description="Obiettivo del piano, l'ultimo dichiarato: mantenimento (mantenere il "
+                          "peso), perdere_peso (dimagrire, definizione), ricomposizione (perdere "
+                          "grasso e tonificare), massa (aumentare la massa muscolare, prendere "
+                          "peso); null se non l'ha detto")
     allergeni: list[str] = Field(
         default_factory=list,
         description="Allergie, intolleranze o alimenti che l'utente dice di non poter mangiare, "
@@ -57,33 +70,21 @@ class ProfiloUtente(BaseModel):
                           "ipertensione); null se non ne ha parlato")
     gravidanza_allattamento: bool | None = Field(
         None, description="true solo se l'utente ha detto di essere in gravidanza o allattamento")
-    si_allena: bool | None = Field(
-        None, description="true se l'utente dice di allenarsi regolarmente (palestra, sport); "
-                          "null se non ne ha parlato")
-    massa_grassa_percentuale: float | None = Field(
-        None, description="Massa grassa dichiarata in % del peso, all'incirca (ad es. da "
-                          "bioimpedenza o plicometria); null se non l'ha indicata")
-    massa_grassa_kg: float | None = Field(
-        None, description="Massa grassa dichiarata in kg, solo se l'utente la dà in kg")
-    massa_magra_kg: float | None = Field(
-        None, description="Massa magra dichiarata in kg, solo se l'utente la indica")
-
-
-# campi facoltativi del profilo passati a calcola_fabbisogno solo se presenti
-COMPOSIZIONE = ("si_allena", "massa_grassa_percentuale", "massa_grassa_kg", "massa_magra_kg")
 
 
 # --- controlli sul profilo --------------------------------------------------------------
 
-def testo_richiesta_dati(mancanti: list[str]) -> str:
+def testo_richiesta_dati(mancanti: list[str], allergie_dette: bool = False) -> str:
+    """Domanda dei dati mancanti. L'invito a indicare allergie e alimenti da evitare si omette
+    se l'utente ne ha già parlato (`allergie_dette`)."""
     elenco = "\n".join(f"- {OBBLIGATORI[c]};" for c in mancanti)
-    return (f"{RICHIESTA_DATI_PREFISSO} ancora questi dati:\n{elenco}\n\n"
-            "Se hai allergie, intolleranze o alimenti che non puoi mangiare, indicali pure: "
-            "li escluderò dal piano.\n\n"
-            "Se ti alleni e conosci, anche all'incirca, la tua massa grassa (ad esempio da "
-            "bioimpedenza o plicometria), indicala: il calcolo sarà più preciso.\n\n"
-            "Il piano è a scelta libera, con una settimana tipo, pensato per adulti sani e per "
-            "il mantenimento del peso.")
+    testo = f"{RICHIESTA_DATI_PREFISSO} ancora questi dati:\n{elenco}\n\n"
+    if "allenamenti_settimana" not in mancanti:
+        testo += f"{DOMANDA_LAVORO}: il calcolo ne terrà conto.\n\n"
+    if not allergie_dette:
+        testo += ("Se hai allergie, intolleranze o alimenti che non puoi mangiare, indicali "
+                  "pure: li escluderò dal piano.\n\n")
+    return testo + "Il piano è a scelta libera, con una settimana tipo, pensato per adulti sani."
 
 
 def controlla_profilo(profilo: ProfiloUtente) -> dict:
@@ -96,7 +97,8 @@ def controlla_profilo(profilo: ProfiloUtente) -> dict:
         return {"esito": "rinvio", "motivo": "in gravidanza o allattamento i fabbisogni cambiano."}
     mancanti = [c for c in OBBLIGATORI if getattr(profilo, c) is None]
     if mancanti:
-        return {"esito": "chiedi", "testo": testo_richiesta_dati(mancanti)}
+        return {"esito": "chiedi",
+                "testo": testo_richiesta_dati(mancanti, allergie_dette=bool(profilo.allergeni))}
     ue, altri = [], []
     for allergene in profilo.allergeni:
         nome = normalizza(allergene)
@@ -600,9 +602,11 @@ async def componi(profilo: ProfiloUtente, esito_profilo: dict, parametri: dict, 
     """Esegue la procedura fissa. Esiti: escluso (rinvio), non_disponibile, ok con la bozza."""
     try:
         argomenti = {"peso_kg": profilo.peso_kg, "altezza_cm": profilo.altezza_cm,
-                     "eta": profilo.eta, "sesso": profilo.sesso, "attivita": profilo.attivita}
-        argomenti |= {c: getattr(profilo, c) for c in COMPOSIZIONE
-                      if getattr(profilo, c) is not None}
+                     "eta": profilo.eta, "sesso": profilo.sesso,
+                     "allenamenti_settimana": profilo.allenamenti_settimana,
+                     "obiettivo": profilo.obiettivo}
+        if profilo.lavoro_fisico is not None:
+            argomenti["lavoro_fisico"] = profilo.lavoro_fisico
         fabbisogno = await chiama("calcola_fabbisogno", argomenti)
     except LimiteChiamate:
         return {"esito": "non_disponibile", "motivo": "limite di chiamate agli strumenti"}
@@ -670,12 +674,16 @@ async def componi(profilo: ProfiloUtente, esito_profilo: dict, parametri: dict, 
                   "volte_linee_guida": t["volte"][str(livello)]} for t in fonti["tipi"]]
     bozza = {
         "profilo": {"eta": profilo.eta, "sesso": profilo.sesso, "peso_kg": profilo.peso_kg,
-                    "altezza_cm": profilo.altezza_cm, "attivita": profilo.attivita},
+                    "altezza_cm": profilo.altezza_cm,
+                    "allenamenti_settimana": profilo.allenamenti_settimana,
+                    "lavoro_fisico": bool(profilo.lavoro_fisico)},
         "allergeni_esclusi": esito_profilo["allergeni"],
         "alimenti_evitati": esito_profilo["evitare"],
         "bmi": fabbisogno["bmi"],
-        "dispendio_a_riposo": fabbisogno["dispendio_a_riposo"],
-        **({"composizione": fabbisogno["composizione"]} if "composizione" in fabbisogno else {}),
+        "calcolo": fabbisogno["calcolo"],
+        "livello_attivita": fabbisogno["livello_attivita"],
+        "obiettivo": fabbisogno["obiettivo"],
+        "fonte_fabbisogno": fabbisogno["fonte"],
         "fabbisogno": fabbisogno["fabbisogno"],
         "macronutrienti": fabbisogno["macronutrienti"],
         "frequenze_settimanali": {"livello": {"energia_kcal": livello},
@@ -758,11 +766,8 @@ def testo_consiglio(consiglio: dict) -> str:
 
 
 def testo_fabbisogno(bozza: dict) -> str:
-    testo = f"{bozza['fabbisogno']['energia_kcal']} kcal al giorno"
-    if composizione := bozza.get("composizione"):
-        percentuale = f"{composizione['massa_grassa_percentuale']:g}".replace(".", ",")
-        testo += f" · massa grassa {percentuale}% ({composizione['origine']})"
-    return testo
+    return (f"{bozza['fabbisogno']['energia_kcal']} kcal al giorno · obiettivo: "
+            f"{bozza['obiettivo']['nome']} · attività: {bozza['livello_attivita']['nome']}")
 
 
 def testo_esclusi(bozza: dict) -> str:

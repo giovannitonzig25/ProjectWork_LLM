@@ -140,15 +140,32 @@ browser → frontend → backend (FastAPI) → agente (HTTP, stateless) → serv
 In presentazione si espongono i limiti riscontrati, con riferimento ai casi di prova, e le soluzioni adottate o tentate.
 
 ## Git
-- Branch: `main` (consegna) ← `dev` (integrazione) ← `feature/<parte>-<cosa>` (es. `feature/agente-grafo`).
-- Si lavora sempre su un branch feature e si fa merge su `dev`. Il merge su `main` si fa solo per le versioni stabili.
+- Branch su tre livelli: `main` (consegna) ← `dev` (integrazione) ← `feature/<parte>` (la parte) ← `feature/<parte>-<cosa>` (una feature).
+  - Parti: `feature/agente`, `feature/retrieval`, `feature/app`. Esempi di feature: `feature/agente-grafo`, `feature/app-backend`.
+  ```
+  main               ●───────────────────────────────●  consegna
+                      \                             /
+  dev                  ●──────────●(app)──────●(agente)   integrazione
+                        \        /  \         /
+  feature/app            ●──────●    ●─ ...  /           parte
+                          \    /             /
+  feature/app-backend      ●─●              /            feature
+  feature/agente  ─────────────────────────●
+  ```
+- Ogni `feature/<parte>-<cosa>` nasce da `feature/<parte>`, dura poco e torna nella parte con una **pull request** quando i test passano.
+- La parte si aggiorna spesso da `dev` (`git merge origin/dev`), per accorgersi presto delle modifiche degli altri.
+- La parte va su `dev` con una pull request **a ogni traguardo stabile**, non solo alla fine: su `dev` si verifica che il lavoro si integri con quello dei colleghi.
+- Le modifiche comuni (`CLAUDE.md` parte comune, `docs/contratti.md`, file in root) vanno su `dev` con un branch e una PR dedicati, avvisando il gruppo.
+- Su `main` si fa il merge di `dev` solo quando tutto funziona, cioè quando `docker compose up` avvia il sistema completo.
 - Messaggi di commit nello stile **Conventional Commits** (Lez. 7, 8), un commit per ogni incremento verificato.
 - Non fare commit di: `materiali/`, file `.env`, chiavi, database locali, dati scaricati, `CLAUDE.local.md`.
 
 ## Come lavorare con Claude in questo progetto
 - Rispondere e scrivere la documentazione **in italiano**. Codice e identificatori possono essere in inglese o in italiano, purché coerenti all'interno della stessa parte.
 - **Prima il design, poi il codice**: brainstorming → specifica approvata → piano → implementazione con test → verifica (Lez. 6–8).
-  - Le design doc vanno in `docs/superpowers/specs/AAAA-MM-GG-<tema>-design.md`.
+  - Il gruppo usa **OpenSpec** per queste fasi. Ogni modifica è un *change* in `openspec/changes/<nome>/` con `proposal.md` (perché e cosa), `specs/` (requisiti e scenari), `design.md` (come, con le alternative) e `tasks.md` (passi verificabili).
+  - Comandi in Claude Code: `/openspec-explore` (ragionare su un'idea), `/openspec-propose` (creare il change), `/openspec-apply-change` (implementare i task), `/openspec-archive-change` (archiviare dopo il merge su `dev`). Le spec archiviate vivono in `openspec/specs/`.
+  - Gli artefatti si scrivono in italiano (vedi `openspec/config.yaml`). Ogni change resta nella cartella del proprio proprietario: chi tocca la parte di un altro si accorda prima.
 - Uno step per volta: estendere ciò che funziona senza riscriverlo e senza anticipare gli step successivi (Lez. 6).
 - Preferire i pattern visti a lezione rispetto a soluzioni più sofisticate.
 - Non inventare API delle librerie: se non sei sicuro, verificalo nelle slide o nella documentazione ufficiale.
@@ -159,9 +176,17 @@ In presentazione si espongono i limiti riscontrati, con riferimento ai casi di p
 Da completare quando esistono `docker-compose.yml`, gli script e i test. Servono:
 - avvio dell'intero sistema;
 - ingestion delle linee guida;
-- generazione del catalogo;
-- test;
-- esecuzione dei casi di prova.
+- generazione del catalogo, dalla cartella `agente/` con `OFF_USER_AGENT` impostata: `python -m catalogo.acquisizione` (una sola volta; `--aggiorna` per riscaricare);
+- test dell'agente, dalla cartella `agente/`: `python -m pytest`;
+- server MCP dei prodotti, dalla cartella `agente/`: `python -m mcp_prodotti.server` (stdio, lo avvia il client MCP);
+- prova manuale dell'agente con LM Studio, dalla cartella `agente/` con `LLM_MODELLO` impostata: `python -m grafo.prova "domanda" ["domanda successiva" ...]`;
+- servizio HTTP dell'agente in locale, dalla cartella `agente/` con `LLM_MODELLO` impostata: `uvicorn api.app:app --port 8001` (`/health`, `/chat`, `/docs`);
+- immagine dell'agente, dalla radice: `docker build -f agente/Dockerfile -t projectwork-agente .` (al primo avvio il container genera il catalogo sul volume `/dati`);
+- esecuzione dei casi di prova, dalla cartella `agente/` con `LLM_MODELLO` impostata: `python -m casi_di_prova.esegui` (`--solo id1,id2` per alcuni casi; tabella e risposte in `casi_di_prova/risultati/`).
+
+Backend dell'Applicazione, dalla cartella `app/backend/` (dettagli in `app/README.md`):
+- avvio locale: `uvicorn api:crea_app --factory --port 8080`, con `DATABASE_URL` impostata (e `AGENTE_URL` se l'agente non è su `http://agente:8000`);
+- test senza servizi: `python -m pytest`; anche su PostgreSQL reale con `TEST_DATABASE_URL` impostata (database usa e getta: i test cancellano le tabelle).
 
 ---
 
@@ -204,16 +229,18 @@ Proprietario: *da indicare*. Contenuto: grafo LangGraph, system prompt e control
 - Lo script di acquisizione usa uno **User-Agent personalizzato** e resta **sotto i limiti** (15 req/min per i prodotti, 10/min per le ricerche; IP condiviso con l'aula). Si esegue una sola volta e salva il risultato nel DB del catalogo.
 - Deve contenere almeno 50 prodotti in 3–4 categorie, con i campi del contratto 3 di `docs/contratti.md`.
 - Conviene includere prodotti utili ai casi di prova: con allergeni, con tracce, con dati allergeni mancanti, nomi simili per i casi ambigui.
+- **Fatto** (change `catalogo-e-mcp-prodotti`): catalogo **SQLite** in `agente/data/catalogo.db`, generato da `agente/catalogo/acquisizione.py` (4 categorie: biscotti, cereali, yogurt, bevande; 15 prodotti ciascuna). Server MCP `prodotti` in `agente/mcp_prodotti/`. Dettagli e prodotti per i casi di prova in `agente/README.md`.
+- `verifica_allergeni` accetta i nomi italiani dei 14 allergeni UE. Un prodotto è "verificabile" solo se Open Food Facts segna gli ingredienti come completati (`en:ingredients-completed`).
+- La ricerca di Open Food Facts risponde spesso HTTP 503: lo script attende, riprova e, se interrotto, riprende dalle categorie mancanti.
 
-### Ancora da decidere (non darlo per scontato)
-- **Forma del grafo**:
-  - A) solo il ciclo LLM ⇄ tools più un controllo finale delle citazioni in codice;
-  - B) A con un router iniziale;
-  - C) B con un revisore (Lez. 6 step 1–2).
-- Dove si memorizzano gli **allergeni dichiarati dall'utente**: un campo dello stato, oppure li ricava il modello dalla cronologia. L'agente è stateless.
-- Dove sta il catalogo (SQLite nel container dell'agente o tabella in PostgreSQL) e chi scrive lo script di acquisizione.
-- Quale server MCP espone `cerca_linee_guida`.
-- Chi realizza l'endpoint HTTP dell'agente (qui o in Applicazione).
+### Decisioni prese (step successivi)
+- **Forma del grafo**: B, cioè router (in ambito / fuori ambito, Lez. 6 step 1) + ciclo LLM ⇄ strumenti con limite di passi + controllo finale delle citazioni nel codice. Il revisore (C) è un'estensione futura, descritta in `docs/agente.md`.
+- **Citazioni sconosciute**: non si tolgono dal testo; si aggiunge una nota in fondo alla risposta e l'esito va nel log (Lez. 8 p.19). Le fonti mostrate includono solo gli id verificati.
+- **Allergeni dichiarati dall'utente**: li ricava il modello dalla cronologia e li passa a `verifica_allergeni`; il confronto resta nel codice.
+- **Endpoint HTTP dell'agente**: lo realizza questa parte (FastAPI, `POST /chat` e `GET /health`).
+- **Modello LLM**: **Gemma 4 E4B** (`google/gemma-4-e4b`, contesto 8192, ragionamento attivo), scelto il 01/12/2026 con una gara su 7 casi di prova (dettagli in `docs/agente.md`). Si cambia solo da `.env`.
+
+- **Server MCP**: server separati, `prodotti` e `scheda` (questa parte) e `linee_guida` del Retrieval con `cerca_linee_guida`. Tutti stdio, avviati nel container dell'agente; il client MCP dell'agente li carica insieme. **Integrato il 14/12** (branch `feature/agente-retrieval`): voce in `agente/config/mcp_server.json` con `cwd` relativo `../retrieval`, `COPY retrieval/` e i suoi requisiti nel Dockerfile; in locale i requisiti di `retrieval/` vanno nel venv dell'agente.
 
 ---
 
@@ -249,12 +276,58 @@ Proprietario: *da indicare*. Contenuto: ingestion delle linee guida CREA, collez
 - Si registrano posizione e score della fonte attesa. La calibrazione delle soglie va documentata.
 - Si cambia un parametro per volta e si ripetono le stesse domande (Lez. 7).
 
+### Stato (15/12/2026)
+- **Fatto, ma non ancora su `dev`**: il lavoro del Retrieval è sul branch `feature/rag`. I change OpenSpec sono archiviati in `openspec/changes/archive/`: `2026-12-13-rag-ingestion-baseline/`, `2026-12-13-rag-metadata-enrichment/`, `2026-12-13-rag-mcp-server/`, `2026-12-15-rag-advanced-retrieval/` e `2026-12-15-rag-soglie-affidabilita/`. Le spec correnti sono in `openspec/specs/`: `ingestion-linee-guida/`, `ricerca-linee-guida/`, `strumento-mcp-linee-guida/`, `ricerca-avanzata-linee-guida/` e `soglie-affidabilita-linee-guida/`.
+- Codice in `retrieval/rag/`, comandi da `retrieval/` (vedi `retrieval/README.md`):
+  - `python -m rag.ingestion [--solo-analisi] [--ricrea] [--solo-indici]`
+  - `python -m rag.ricerca "domanda" [--direttiva N] [--tabella si|no] [--k K] [--json]`
+  - `python -m rag.valutazione --k 5 [--modalita base|riscrittura|reranking|entrambe|tutte] [--domande FILE ...]`
+  - `python -m rag.confronto A.jsonl B.jsonl [C.jsonl ...]`, per confrontare due o più valutazioni
+  - `python -m rag.calibrazione A.jsonl [B.jsonl ...] [--uscita FILE.md]`, per calcolare le soglie da una valutazione senza soglie (senza servizi)
+  - `python -m rag.server_mcp`, il server MCP stdio, che lo avvia l'agente
+  - `pytest`
+- Diario, scelte, limiti e **baseline ufficiale** in `docs/retrieval.md`, §7: 811 chunk, 65 test, Hit@5 62,5%, MRR@5 0,525. Il dataset `retrieval/valutazione/domande.json` **non si modifica**, perché serve ai confronti.
+- **Change `rag-metadata-enrichment`** (archiviato; la parte della Lez. 7 è conclusa), risultati e limiti in `docs/retrieval.md` §8:
+  - filtro `contiene_tabella` (solo argomento per nome, fuori dallo schema MCP) e indice booleano;
+  - **default `EMBEDDING_ARRICCHIMENTO=titoli`**: titoli di direttiva e sezione nel testo indicizzato. Con 811 chunk e 78 test, Hit@5 passa da 62,5% a 75% e MRR@5 da 0,525 a 0,594. `nessuno` riproduce la baseline;
+  - una collezione rimasta `in_aggiornamento` (ingestion interrotta) viene rifiutata dalla ricerca.
+- **Change `rag-mcp-server`** (archiviato il 13/12; `RICERCA_TESTO_MAX=800` confermato come default). Risultati, limiti della troncatura e punti aperti sono in `docs/retrieval.md` §9:
+  - server MCP `linee_guida` (FastMCP 3.4.11, stdio) con lo strumento `cerca_linee_guida(query, direttiva, k)`, che riusa `cerca()`;
+  - testo accorciato a `RICERCA_TESTO_MAX`=800, con la nota; verificato che non tolga le risposte già trovate;
+  - nessun import di PyMuPDF (`rag/documento.py`);
+  - 94 test;
+  - prova reale con un client stdio e con il client dell'agente (`langchain-mcp-adapters` 0.3.2), entrambe su Python 3.13;
+  - esecuzione nel container dell'agente (Python 3.14) verificata dall'Agente il 14/12 (`docs/retrieval.md` §9.5).
+- **Change `rag-advanced-retrieval`** (archiviato il 15/12), risultati e limiti in `docs/retrieval.md` §10 e, per il turno dell'agente, in `docs/rag-agente.md`:
+  - `RICERCA_MODALITA` = `base` (default) | `riscrittura` | `reranking` | `entrambe`; il modello generativo è `google/gemma-4-e4b` su LM Studio, con output JSON vincolato e ripiego dichiarato nella `nota` se fallisce;
+  - contratto 1: solo campi aggiunti (`modalita`, `query_usate`, `punteggio_rrf`), schema dello strumento invariato;
+  - domande composte in `retrieval/valutazione/domande_composte.json` (`domande.json` invariato);
+  - confronto del 14/12 (k=5): `entrambe` Hit@5 100% e MRR@5 0,917 (base 75% e 0,594), nessuna domanda peggiorata, ma latenza media 44 s per ricerca su CPU (base 2,3 s);
+  - limiti: il reranker non si è mai astenuto; `gemma-4-e4b` ragiona anche con `reasoning_effort=none` in 4 domande su 13 (ripiego della riscrittura); 190 test.
+- **Change `rag-soglie-affidabilita`** (archiviato il 15/12); risultati, prove reali e limiti in `docs/retrieval.md` §11:
+  - `RICERCA_SOGLIA_BASSA`=**0.70** e `RICERCA_SOGLIA_ALTA`=**0.76** sulla similarità coseno, applicate in un solo punto (dopo la fusione, prima del reranking) in tutte le modalità; 0 e 0 = comportamento di prima (rollback);
+  - sotto la bassa il passaggio si esclude; se non resta nulla, `nessun_risultato` senza `codice` con «Nessun passaggio raggiunge la soglia di pertinenza (0.70)…»; ogni passaggio ha `affidabilita` `alta`/`media`, e la `nota` elenca gli id `media`;
+  - contratto 1: solo aggiunte (`affidabilita`, nuova causa di `nessun_risultato`, parte della nota), schema dello strumento invariato;
+  - calibrazione del 15/12 con `rag/calibrazione.py` sulle 22 domande di `domande.json`, `domande_composte.json` e del nuovo `domande_soglie.json` (8 senza risposta): nessuna fonte persa, 2 liste vuote corrette su 8, 7 fonti trovate su 10 in `media` (la alta è vincolata dagli insetti, 0,751; la previsione era 0,72);
+  - 230 test.
+- **Integrazione nell'agente: fatta** il 14/12 dall'Agente su `feature/integrazione`, candidato per `dev`. Comprende la voce `linee_guida` con `"cwd": "../retrieval"` in `agente/config/mcp_server.json`, `COPY retrieval/` nel Dockerfile, le variabili del compose e la porta 6333 pubblicata. Esiti in `docs/retrieval.md` §9.5.
+- **README principale**: le sezioni del Retrieval sono compilate, comprese le modalità di ricerca e il contratto 1 copiato da `docs/contratti.md` (branch `feature/rag-readme`, che contiene anche `feature/rag`).
+
+### Decisioni prese
+- **Estrazione**: PyMuPDF, una libreria nuova da segnalare al gruppo. Titoli di sezione riconosciuti dal grassetto; le 13 direttive dai titoli dell'indice.
+- **Corpus**: solo le 13 direttive. Esclusi Presentazione, Preface e Introduzione; niente Dossier scientifico per ora. Le tabelle illeggibili sono escluse (`retrieval/config/esclusioni.json`).
+- **Chunking**: per sezione, 1200 caratteri con overlap 200, su confini di frase.
+- **`direttiva`**: un intero da 1 a 13; il titolo va nel campo `titolo_direttiva`.
+- **ID citabili** nel formato `d7-s3-c2`, compatibili con `agente/grafo/citazioni.py`; nel database si usa un UUIDv5 derivato.
+- **Server MCP**: separato, in `retrieval/`, avviato nel container dell'agente (contratto 1, concordato con l'Agente il 13/12). Il risultato è quello di `cerca()` con il testo accorciato. Gli errori sono nel risultato; un argomento di tipo sbagliato lo rifiuta il protocollo.
+- **Fonti nell'interfaccia**: l'agente riporta `direttiva` (numero) e `titolo_direttiva`, gestiti da `feature/agente` `a74643b`.
+- **Soglie**: sulla similarità coseno, non su RRF né sul giudizio del reranker. Sono calibrate con un criterio a vincoli scritto prima dei dati: la bassa è la più alta che non perde fonti trovate; la alta è la più bassa sopra il punteggio migliore di ogni domanda senza risposta. Valgono per nomic-embed v1.5 con arricchimento `titoli` e modalità `base`: chi cambia uno di questi le ricalcola.
+
 ### Ancora da decidere
-- Quale server MCP espone `cerca_linee_guida`: uno proprio o quello dei prodotti.
-- Dimensione dei chunk e overlap.
-- Come estrarre il testo dal PDF.
-- Se includere capitoli del Dossier scientifico.
-- Elenco esatto dei valori di `direttiva`.
+- Con il gruppo: aggiungere PyMuPDF (Retrieval) e fpdf2 (Agente) allo stack.
+- Nome del branch della parte: `feature/rag` (attuale) o `feature/retrieval` (CLAUDE.md di `feature/setup-openspec`).
+- Con l'Agente: la modalità di retrieval nel sistema integrato. Proposta: `base` nel compose, `entrambe` solo dove la latenza è accettabile (`docs/retrieval.md` §10.6). Turno completo misurato il 15/12: con `entrambe` circa +35 s per ricerca, +10–15% sul turno, risposte migliori sulle 2 domande provate (`docs/rag-agente.md` §1.4).
+- Con l'Agente: conferma di `docs/rag-agente.md`, creato dal Retrieval il 15/12 con la sola parte Retrieval e un segnaposto per le tracce dell'Agente.
 
 ---
 
@@ -303,10 +376,15 @@ Una pagina con due aree: **a sinistra l'elenco delle conversazioni, a destra la 
 - Streaming della risposta, lungo tutta la catena fino al browser, ad es. con Server-Sent Events.
 - Ridenominazione ed eliminazione delle conversazioni.
 
+### Decisioni prese (change `backend-chat`)
+- **Backend tutto sincrono** (endpoint `def`, psycopg e httpx sincroni), codice in `app/backend/`. L'invio di un messaggio è una sola richiesta che dura quanto il turno dell'agente (fino a ~10 min); timeout verso l'agente `AGENTE_TIMEOUT` = 620 s.
+- **Schema**: tabelle `conversazioni` e `messaggi`; fonti e strumenti in colonne `jsonb`, salvati come arrivano dall'agente; eliminazione a cascata.
+- **Errori dell'agente salvati come messaggi** con ruolo `errore` (invio sempre HTTP 201); esclusi dalla cronologia inviata all'agente.
+- **Titolo**: i primi 50 caratteri del primo messaggio dell'utente, senza modello.
+- Endpoint: `POST/GET /conversazioni`, `GET/DELETE /conversazioni/{id}`, `POST /conversazioni/{id}/messaggi` (vedi `app/README.md` e `/docs`).
+
 ### Ancora da decidere
 - Tecnologia del frontend.
-- Schema delle tabelle, in particolare come si salvano fonti e strumenti di ogni risposta.
-- Come si genera il titolo della conversazione.
 
 ---
 

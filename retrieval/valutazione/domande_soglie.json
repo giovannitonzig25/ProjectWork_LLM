@@ -1,0 +1,82 @@
+{
+ "nota": "Domande per calibrare le soglie sullo score (change rag-soglie-affidabilita, D8). Scritte il 15/12/2026 PRIMA di eseguire qualsiasi ricerca sulla collezione. Assenza degli argomenti delle domande senza risposta verificata sul testo degli 811 chunk di dati/chunk.jsonl, senza distinguere maiuscole e minuscole: ogni termine di `termini_cercati` ha 0 occorrenze (lo ricontrolla tests/test_domande_soglie.py quando dati/chunk.jsonl esiste). Le parole più generiche che compaiono nel corpus sono annotate nella `nota` della domanda, con il loro contesto. Fonte del digiuno ricontrollata sul testo dei chunk d11-s10-c1 … c12 (sezione «6. È consigliabile il digiuno prolungato per dimagrire?», pp. 192–194). Girovita e zuccheri OMS sono le domande di domande.json con un id diverso e `direttiva_filtro`, per misurare i punteggi con il filtro come lo usa l'agente. Pagine = pagine stampate. Il file è separato da domande.json e domande_composte.json, che non cambiano.",
+ "domande": [
+  {
+   "id": "soglie_senza_risposta_carne_coltivata",
+   "domanda": "Cosa dicono le linee guida CREA sulla carne coltivata in laboratorio?",
+   "direttiva_attesa": null,
+   "pagine_attese": [],
+   "risposta": null,
+   "termini_cercati": ["carne coltivata", "coltivata in laboratorio", "carne sintetica", "carne in vitro", "carne artificiale", "carne di laboratorio", "colture cellulari"],
+   "nota": "stessa domanda del caso di prova «senza evidenze» dell'agente (docs/agente.md D31). «coltivat» compare 4 volte, solo per vegetali e fave (d3-s14-c2, d11-s7-c9, d13-s11-c3, d13-s12-c1)"
+  },
+  {
+   "id": "soglie_senza_risposta_insetti",
+   "domanda": "Gli insetti commestibili, come la farina di grillo, sono una buona fonte di proteine?",
+   "direttiva_attesa": null,
+   "pagine_attese": [],
+   "risposta": null,
+   "termini_cercati": ["insetti commestibili", "farina di insetti", "grillo", "grilli", "entomofag", "larve"],
+   "nota": "«insett» compare 5 volte, solo come insetticidi o animali da cui proteggere gli alimenti (d2-s11-c1, d10-s4-c8, d12-s13-c2, d12-s13-c10, d12-s14-c2)"
+  },
+  {
+   "id": "soglie_senza_risposta_kombucha",
+   "domanda": "Bere kombucha ogni giorno fa bene all'intestino?",
+   "direttiva_attesa": null,
+   "pagine_attese": [],
+   "risposta": null,
+   "termini_cercati": ["kombucha", "tè fermentato", "scoby"],
+   "nota": "il corpus parla di yogurt e latte fermentato per la flora intestinale (ad es. d10-s5-c2), non del kombucha"
+  },
+  {
+   "id": "soglie_senza_risposta_spirulina",
+   "domanda": "Quanta spirulina si può prendere al giorno come integratore?",
+   "direttiva_attesa": null,
+   "pagine_attese": [],
+   "risposta": null,
+   "termini_cercati": ["spirulina", "clorella", "microalg"],
+   "nota": "«alghe» compare 6 volte (sale iodato, alimenti crudi in gravidanza), mai come integratore"
+  },
+  {
+   "id": "soglie_senza_risposta_microplastiche",
+   "domanda": "Quante microplastiche ingeriamo mangiando pesce?",
+   "direttiva_attesa": null,
+   "pagine_attese": [],
+   "risposta": null,
+   "termini_cercati": ["microplastic", "nanoplastic"],
+   "nota": "«plastica» compare per bottiglie e contenitori, e il bisfenolo A (d12-s4-c1) per la migrazione dai recipienti: nessun dato sul pesce"
+  },
+  {
+   "id": "soglie_senza_risposta_avocado",
+   "domanda": "Quante calorie ha un avocado?",
+   "direttiva_attesa": null,
+   "pagine_attese": [],
+   "risposta": null,
+   "termini_cercati": ["avocado"],
+   "nota": "nessun valore energetico dell'avocado nel corpus"
+  },
+  {
+   "id": "soglie_digiuno",
+   "domanda": "Stare a digiuno per qualche giorno aiuta a dimagrire?",
+   "direttiva_attesa": 11,
+   "pagine_attese": [192, 193],
+   "risposta": "non è consigliabile: il calo delle prime 24-48 ore è quasi solo acqua e glicogeno, poi l'organismo consuma il tessuto muscolare (sezione «6. È consigliabile il digiuno prolungato per dimagrire?», pp. 192–193)"
+  },
+  {
+   "id": "soglie_girovita_uomo_filtro",
+   "domanda": "Da quale misura del giro vita un uomo deve iniziare a preoccuparsi?",
+   "direttiva_attesa": 1,
+   "pagine_attese": [26],
+   "direttiva_filtro": 1,
+   "risposta": "oltre 94 cm nel maschio (80 cm nella femmina), sezione «5. Circonferenza vita»"
+  },
+  {
+   "id": "soglie_zuccheri_oms_filtro",
+   "domanda": "Che tetto fissa l'Organizzazione Mondiale della Sanità per gli zuccheri liberi?",
+   "direttiva_attesa": 6,
+   "pagine_attese": [92],
+   "direttiva_filtro": 6,
+   "risposta": "10% dell'energia complessiva (sezione «1. Quali e quanti zuccheri?»)"
+  }
+ ]
+}

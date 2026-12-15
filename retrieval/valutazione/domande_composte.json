@@ -1,0 +1,32 @@
+{
+ "nota": "Domande composte del change rag-advanced-retrieval (D12). Fonti attese fissate leggendo il testo del PDF (pagine verificate con PyMuPDF) il 14/12/2026, PRIMA di eseguire qualsiasi ricerca sulla collezione. Ogni domanda ha due fonti in direttive diverse ed è scritta senza copiare le parole del testo. Pagine = pagine stampate; una fonte è coperta se un passaggio ha la sua direttiva e pagine che si sovrappongono. Il file è separato da domande.json, che non cambia.",
+ "domande": [
+  {
+   "id": "composta_legumi_pesce",
+   "domanda": "Conviene portare spesso in tavola fagioli e ceci al posto della carne? E ogni quanto dovrei mangiare pesce?",
+   "fonti_attese": [
+    {"direttiva": 3, "pagine": [51]},
+    {"direttiva": 5, "pagine": [75, 82]}
+   ],
+   "risposta": "aumentare i legumi alternandoli alle fonti di proteine animali (dir. 3, COME COMPORTARSI, p. 51); pesce almeno 2-3 volte a settimana (dir. 5, COME COMPORTARSI p. 75 e omega-3 p. 82)"
+  },
+  {
+   "id": "composta_gravidanza_alcol_zuccheri",
+   "domanda": "Aspetto un bambino: posso concedermi ogni tanto un bicchiere di vino? E come faccio a tagliare lo zucchero che mangio durante il giorno?",
+   "fonti_attese": [
+    {"direttiva": 10, "pagine": [145, 148]},
+    {"direttiva": 6, "pagine": [91]}
+   ],
+   "risposta": "in gravidanza nessuna bevanda alcolica, nemmeno vino o birra (dir. 10, COME COMPORTARSI p. 145 e p. 148); ridurre i cucchiaini aggiunti, caramelle, dolciumi e bevande zuccherate, con attenzione ai dolcificanti in gravidanza (dir. 6, COME COMPORTARSI, p. 91)"
+  },
+  {
+   "id": "composta_avanzi_frutta",
+   "domanda": "Dopo cena quanto posso lasciare fuori la pentola prima di metterla in frigo? E che frutta conviene comprare per spendere meno?",
+   "fonti_attese": [
+    {"direttiva": 12, "pagine": [203, 216]},
+    {"direttiva": 2, "pagine": [39]}
+   ],
+   "risposta": "in frigorifero entro due ore dalla cottura (un'ora d'estate), e conservare per due o tre giorni (dir. 12, COME COMPORTARSI p. 203 e p. 216); frutta di stagione, che in genere costa meno ed è più saporita (dir. 2, COME COMPORTARSI, p. 39)"
+  }
+ ]
+}

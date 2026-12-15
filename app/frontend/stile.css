@@ -194,3 +194,16 @@
 [data-testid="stIconMaterial"] {
   font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 20;
 }
+
+/* Logo di Alberto nella barra laterale: Streamlit lo limita a circa 32 px anche con
+   size="large", troppo piccolo per leggere il "4.0". */
+[data-testid="stSidebarHeader"] {
+    height: auto;
+    padding-top: 1rem;
+    padding-bottom: 0.25rem;
+}
+[data-testid="stSidebarLogo"] {
+    height: 4.5rem;
+    max-width: none;
+    width: auto;
+}

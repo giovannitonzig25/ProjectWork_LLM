@@ -299,9 +299,8 @@ def test_nessun_traceback_nella_pagina(backend):
 # --- aspetto: logo e stile (design 2026-12-15-frontend-estetica) ---------------------------
 
 def test_logo_trovato_da_qualsiasi_cartella():
-    logo = Path(PAGINA).parent / "static" / "logo.svg"
-    testo = logo.read_text(encoding="utf-8")
-    assert testo.lstrip().startswith("<svg") and "</svg>" in testo
+    logo = Path(PAGINA).parent / "static" / "logo.png"
+    assert logo.read_bytes().startswith(b"\x89PNG")
 
 
 def test_logo_e_titolo_nella_pagina(backend):

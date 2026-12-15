@@ -23,7 +23,7 @@ Formati: `docs/contratti.md`, contratto 2 (backend → agente). Il contratto ver
 | `frontend/tests/` | test senza browser e senza backend (`finti.py`: backend finto; pagina con `AppTest`) |
 | `frontend/.streamlit/config.toml` | configurazione di Streamlit: tema (colori, font, angoli), niente email al primo avvio, niente statistiche d'uso |
 | `frontend/stile.css` | stile che il tema non copre: colonna centrata, messaggi, campo di scrittura, barra laterale, numeri |
-| `frontend/static/logo.svg` | logo della barra laterale e della scheda del browser (temporaneo: si sostituisce il file) |
+| `frontend/static/logo.png` | logo di Alberto (256×256, sfondo trasparente) nella barra laterale e nella scheda del browser: per cambiarlo si sostituisce il file |
 | `backend/Dockerfile`, `frontend/Dockerfile` | immagini dei due servizi (contesto di build: la loro cartella; esclusioni in `.dockerignore`) |
 | `../docker-compose.yml` | i cinque servizi del sistema: frontend, backend, agente, postgres, qdrant |
 

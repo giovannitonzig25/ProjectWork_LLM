@@ -3,7 +3,7 @@
 **Data**: 15/12/2026 · **Branch**: `feature/app-estetica` (da `dev`) · **Richiesta**: Alberto
 
 ## Intento
-Dare all'interfaccia la disposizione di Claude web, che Alberto trova più chiara: chat al centro, risposte che si leggono come testo e non come bolle, barra laterale pulita. Le parti che non abbiamo (progetti, plugin, artefatti) non si aggiungono. Il logo è di Alberto, per ora uno temporaneo.
+Dare all'interfaccia la disposizione di Claude web, che Alberto trova più chiara: chat al centro, risposte che si leggono come testo e non come bolle, barra laterale pulita. Le parti che non abbiamo (progetti, plugin, artefatti) non si aggiungono. Il logo è di Alberto: prima uno temporaneo, dal 15/12 sera il suo (`app/frontend/static/logo.png`, mano arancione con «4.0», sfondo reso trasparente e ridotto a 256×256 dall'originale di 1024×1024).
 
 ## Obiettivi
 - Colonna della chat centrata, larga circa 48rem.

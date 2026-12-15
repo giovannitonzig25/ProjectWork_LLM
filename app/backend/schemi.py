@@ -48,6 +48,18 @@ class ConversazioneConMessaggi(Conversazione):
     messaggi: list[Messaggio] = Field(description="In ordine cronologico.")
 
 
+class NuovoTitolo(BaseModel):
+    titolo: str = Field(description="Nuovo titolo, non vuoto: spazi ridotti, al massimo 50 caratteri.",
+                        examples=["Spesa della settimana"])
+
+    @field_validator("titolo")
+    @classmethod
+    def non_vuoto(cls, valore: str) -> str:
+        if not valore.strip():
+            raise ValueError("il titolo non può essere vuoto")
+        return valore
+
+
 class NuovoMessaggio(BaseModel):
     contenuto: str = Field(description="Domanda dell'utente, non vuota.",
                            examples=["Posso mangiare i Baiocchi? Sono allergico alla frutta a guscio."])

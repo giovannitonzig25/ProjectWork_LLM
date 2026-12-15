@@ -86,6 +86,14 @@ class ArchivioFinto:
         self.messaggi = [m for m in self.messaggi if m["conversazione_id"] != conversazione_id]
         return True
 
+    def rinomina_conversazione(self, conversazione_id: int, titolo: str) -> dict | None:
+        self._controlla()
+        conversazione = self._trova(conversazione_id)
+        if conversazione is None:
+            return None
+        conversazione["titolo"] = titolo_da(titolo)
+        return dict(conversazione)
+
     def aggiungi_domanda(self, conversazione_id: int, contenuto: str) -> dict | None:
         self._controlla()
         conversazione = self._trova(conversazione_id)
@@ -95,7 +103,7 @@ class ArchivioFinto:
                         for m in self.messaggi)
         ora = self._adesso()
         messaggio = self._messaggio(conversazione_id, "utente", contenuto, None, None, None, None, ora)
-        if prima:
+        if prima and conversazione["titolo"] == TITOLO_INIZIALE:
             conversazione["titolo"] = titolo_da(contenuto)
         conversazione["aggiornata_il"] = ora
         return messaggio

@@ -107,3 +107,24 @@ def test_openapi_documenta_gli_schemi(client):
         assert nome in schemi
     assert set(documento["paths"]) == {"/conversazioni", "/conversazioni/{conversazione_id}",
                                        "/conversazioni/{conversazione_id}/messaggi"}
+
+
+# --- ridenominazione (Spec §5.3) ----------------------------------------------------------
+
+def test_rinomina_conversazione(client):
+    c = client.post("/conversazioni").json()["id"]
+    risposta = client.patch(f"/conversazioni/{c}", json={"titolo": "Spesa della settimana"})
+    assert risposta.status_code == 200
+    assert risposta.json()["titolo"] == "Spesa della settimana"
+    assert client.get("/conversazioni").json()[0]["titolo"] == "Spesa della settimana"
+
+
+def test_rinomina_con_titolo_vuoto(client):
+    c = client.post("/conversazioni").json()["id"]
+    assert client.patch(f"/conversazioni/{c}", json={"titolo": "   "}).status_code == 422
+
+
+def test_rinomina_conversazione_inesistente(client):
+    risposta = client.patch("/conversazioni/999999", json={"titolo": "Nuovo"})
+    assert risposta.status_code == 404
+    assert risposta.json()["detail"] == "Conversazione non trovata."

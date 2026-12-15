@@ -629,7 +629,7 @@ Rispetto a `base`: **riscrittura** migliora sale e alcol, peggiora zuccheri; **r
 ### 10.6 Raccomandazione e punti aperti
 - **Qualità**: `entrambe` è la configurazione migliore (Hit@5 100%, MRR@5 0,917, nessuna domanda peggiorata) ed è l'unica che risolve tutti e due gli errori di vocabolario del §8.4.
 - **Costo**: su CPU porta la ricerca da circa 2 s a circa 45 s in media.
-- **Proposta per l'integrazione**: lasciare `RICERCA_MODALITA=base` nel compose per i casi di prova e per la verifica dell'avvio, e attivare `entrambe` solo dove la latenza è accettabile (GPU, oppure la dimostrazione del confronto). **La scelta si fa con l'Agente** (Alberto), dopo aver misurato un turno completo dell'agente con `entrambe`.
+- **Proposta per l'integrazione**: lasciare `RICERCA_MODALITA=base` nel compose per i casi di prova e per la verifica dell'avvio, e attivare `entrambe` solo dove la latenza è accettabile (GPU, oppure la dimostrazione del confronto). **La scelta si fa con l'Agente** (Alberto). Il turno completo dell'agente con `entrambe` è stato misurato il 15/12: circa +35 s per ricerca, +10–15% sul turno (`docs/rag-agente.md` §1.4).
 - **Possibile miglioramento, non fatto**: abbassare `max_tokens` della riscrittura (ad es. 80) farebbe fallire prima le chiamate che iniziano a ragionare (circa 15 s invece di 35 s), lasciando spazio alle risposte riuscite (20–40 token). Va misurato con un nuovo confronto.
 
 **Test automatici**: 190 (erano 94). I nuovi coprono configurazione, client generativo, fasi avanzate (riscrittura, RRF, reranking, nota), integrazione nella ricerca e nel server MCP, e valutazione e confronto per modalità; tutti con modello e servizi finti.
@@ -748,7 +748,7 @@ Venv dell'agente (`agente/.venv`, Python 3.14.7, requisiti di `agente/` e `retri
 
 - **Nessun errore** in nessuno dei due turni; la riga di log di `rag.ricerca` riporta `esclusi_soglia`, `soglia_bassa=0.70` e `soglia_alta=0.76` anche nel container dell'agente (stderr del server stdio).
 - **La lista vuota arriva dalla query dell'agente, non dalla domanda**: l'agente cerca «carne coltivata in laboratorio» (migliore 0,682, sotto la bassa), mentre la domanda intera della valutazione arriva a 0,701 (`d5-s4-c14`) e passerebbe con un passaggio `media`. L'astensione qui è merito della soglia, ma con altre parole il caso torna nel limite del §11.7 («il punteggio non separa le domande»).
-- Nessun passaggio `media` nelle due prove, quindi il comportamento dell'agente davanti a passaggi da verificare **non è osservato** qui (si vedrebbe con olio, insetti o microplastiche): resta da provare nei casi di prova dell'agente.
+- Nessun passaggio `media` in queste due prove. Il comportamento dell'agente davanti a passaggi da verificare si è visto il 15/12 in una prova successiva, con la domanda composta su legumi e pesce in modalità `entrambe`: l'agente riporta nella risposta che due passaggi hanno «affidabilità media» e vanno verificati (`docs/rag-agente.md` §1.4). Va ancora provato nei casi di prova dell'agente, ad es. con olio, insetti o microplastiche.
 - Durata del turno: 4 min 18 s (carne) e 4 min 55 s (porzioni), quasi tutta nel modello (router e due passi, fino a 144 s per la risposta finale); lo strumento 3,4 s.
 - Il filtro `direttiva` arriva come stringa `"2"` dall'agente ed è convertita in intero dallo strumento (`"direttiva": 2` nella riga di `rag.ricerca`).
 

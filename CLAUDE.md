@@ -326,8 +326,8 @@ Proprietario: *da indicare*. Contenuto: ingestion delle linee guida CREA, collez
 ### Ancora da decidere
 - Con il gruppo: aggiungere PyMuPDF (Retrieval) e fpdf2 (Agente) allo stack.
 - Nome del branch della parte: `feature/rag` (attuale) o `feature/retrieval` (CLAUDE.md di `feature/setup-openspec`).
-- Con l'Agente: la modalità di retrieval nel sistema integrato. Proposta: `base` nel compose, `entrambe` solo dove la latenza è accettabile (`docs/retrieval.md` §10.6). Va misurato un turno completo dell'agente con `entrambe`.
-- Con l'Agente: chi crea `docs/rag-agente.md` (confronto delle modalità e tracce dell'agente).
+- Con l'Agente: la modalità di retrieval nel sistema integrato. Proposta: `base` nel compose, `entrambe` solo dove la latenza è accettabile (`docs/retrieval.md` §10.6). Turno completo misurato il 15/12: con `entrambe` circa +35 s per ricerca, +10–15% sul turno, risposte migliori sulle 2 domande provate (`docs/rag-agente.md` §1.4).
+- Con l'Agente: conferma di `docs/rag-agente.md`, creato dal Retrieval il 15/12 con la sola parte Retrieval e un segnaposto per le tracce dell'Agente.
 
 ---
 

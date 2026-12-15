@@ -81,11 +81,12 @@ def test_caratteri_speciali_nel_pdf(parametri):
     assert pdf.startswith(b"%PDF-")
 
 
-def test_composizione_corporea_in_copertina(parametri):
+def test_obiettivo_e_attivita_in_copertina(parametri):
     bozza = _componi(parametri, "palestra")
     testo = _testo(piano_pdf.crea_pdf(bozza, INTRODUZIONE, DATA, comprimi=False))
-    assert "massa grassa 17% (stimata)" in testo
-    assert "bioimpedenza" in testo
+    assert "3239 kcal al giorno" in testo
+    assert "aumento della massa muscolare" in testo and "molto attivo" in testo
+    assert "tabella di riferimento" in testo
 
 
 def test_testo_semplice_dal_markdown():

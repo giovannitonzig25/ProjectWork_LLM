@@ -24,14 +24,11 @@ from tests.finti import ALIMENTI_PROVA, EsitoRouterFinto, ModelloFinto, cerca_li
 
 @tool
 async def calcola_fabbisogno(peso_kg: float, altezza_cm: float, eta: int, sesso: str,
-                             attivita: str, si_allena: bool | None = None,
-                             massa_grassa_percentuale: float | None = None,
-                             massa_grassa_kg: float | None = None,
-                             massa_magra_kg: float | None = None) -> dict:
+                             allenamenti_settimana: int, obiettivo: str,
+                             lavoro_fisico: bool | None = None) -> dict:
     """Calcolo del fabbisogno (logica reale)."""
-    return strumenti_scheda.calcola_fabbisogno(peso_kg, altezza_cm, eta, sesso, attivita,
-                                               si_allena, massa_grassa_percentuale,
-                                               massa_grassa_kg, massa_magra_kg)
+    return strumenti_scheda.calcola_fabbisogno(peso_kg, altezza_cm, eta, sesso,
+                                               allenamenti_settimana, obiettivo, lavoro_fisico)
 
 
 @tool
@@ -55,8 +52,8 @@ async def verifica_allergeni(codice_a_barre: str, allergeni: list[str]) -> dict:
 
 
 STRUMENTI = [cerca_prodotto, verifica_allergeni, calcola_fabbisogno, cerca_alimento]
-PROFILO = {"eta": 30, "sesso": "m", "peso_kg": 75, "altezza_cm": 178, "attivita": "moderata",
-           "allergeni": [], "patologie_o_condizioni": None, "gravidanza_allattamento": None}
+PROFILO = {"eta": 30, "sesso": "m", "peso_kg": 75, "altezza_cm": 178,
+           "allenamenti_settimana": 3, "obiettivo": "mantenimento", "allergeni": [], "patologie_o_condizioni": None, "gravidanza_allattamento": None}
 TESTO_SCHEDA = "Una giornata equilibrata, con il tuo fabbisogno."
 # inizio della risposta del ramo: titolo del codice + introduzione del modello
 INIZIO_SCHEDA = scheda.TITOLO_PIANO + "\n\n" + TESTO_SCHEDA
@@ -150,6 +147,17 @@ def test_ambito_piano_con_allergie_dichiarate(config):
     assert "allergica alle uova" in sezione
 
 
+def test_ambito_piani_con_obiettivo(config):
+    """Spec router-ambito (change fabbisogno-tabella): piani con obiettivo e cambio di obiettivo
+    restano 'scheda'; le patologie restano fuori ambito."""
+    testo = config.testo_ambito()
+    sezione = testo[testo.index("SCHEDA"):testo.index("FUORI AMBITO:")]
+    assert "perdere peso" in sezione and "massa muscolare" in sezione
+    assert "per perdere peso?" in sezione and "E se volessi aumentare la massa muscolare?" in sezione
+    assert "mantenimento del peso" not in sezione
+    assert "patologia" in sezione
+
+
 def test_seguito_della_richiesta_dei_dati(config, caplog):
     modello = ModelloFinto([AIMessage(TESTO_SCHEDA)], [], [PROFILO])
     cronologia = [HumanMessage("Vorrei una scheda alimentare"),
@@ -175,17 +183,36 @@ def test_solo_la_richiesta_chiede_i_dati(config):
     modello = ModelloFinto([], [EsitoRouterFinto("scheda")], [{}])
     stato = _esegui(modello, config, [HumanMessage("Mi prepari una scheda alimentare?")])
     assert stato["risposta"].startswith(scheda.RICHIESTA_DATI_PREFISSO)
-    for dato in ("età", "sesso", "peso", "altezza", "attività"):
+    for dato in ("età", "sesso", "peso", "altezza", "attività fisica", "lavoro", "obiettivo"):
         assert dato in stato["risposta"]
     assert stato["strumenti_usati"] == [] and modello.chiamate_modello == []
 
 
 def test_chiede_solo_i_dati_mancanti(config):
     modello = ModelloFinto([], [EsitoRouterFinto("scheda")],
-                           [dict(PROFILO, peso_kg=None, attivita=None)])
+                           [dict(PROFILO, peso_kg=None, allenamenti_settimana=None)])
     stato = _esegui(modello, config, [HumanMessage("Scheda: ho 30 anni, maschio, 178 cm")])
-    assert "peso" in stato["risposta"] and "attività" in stato["risposta"]
-    assert "età" not in stato["risposta"]
+    assert "peso" in stato["risposta"] and "attività fisica" in stato["risposta"]
+    assert "età" not in stato["risposta"] and "obiettivo" not in stato["risposta"]
+
+
+def test_manca_solo_l_obiettivo(config):
+    """Spec scheda-alimentare, scenario «Manca solo l'obiettivo» (esempio di Alberto)."""
+    modello = ModelloFinto([], [EsitoRouterFinto("scheda")],
+                           [dict(PROFILO, peso_kg=95, altezza_cm=176, allenamenti_settimana=4,
+                                 obiettivo=None)])
+    stato = _esegui(modello, config, [HumanMessage(
+        "Mi prepari un piano alimentare? Ho 30 anni, sono maschio, peso 95 kg, sono alto "
+        "176 cm e mi alleno in palestra 4 volte a settimana")])
+    risposta = stato["risposta"]
+    assert risposta.startswith(scheda.RICHIESTA_DATI_PREFISSO)
+    elenco = [r for r in risposta.splitlines() if r.startswith("- ")]
+    assert len(elenco) == 1 and elenco[0].startswith("- obiettivo:")
+    for scelta in ("mantenere il peso", "perdere peso", "ricomposizione corporea",
+                   "aumentare la massa muscolare"):
+        assert scelta in elenco[0]
+    assert "lavoro è fisicamente impegnativo" in risposta
+    assert stato["strumenti_usati"] == [] and modello.chiamate_modello == []
 
 
 @pytest.mark.parametrize("profilo", [
@@ -224,35 +251,47 @@ def test_richiesta_dati_invita_agli_alimenti_da_evitare():
     assert "alimenti che non puoi mangiare" in testo and "settimana tipo" in testo
 
 
-def test_richiesta_dati_invita_alla_massa_grassa():
-    """Spec scheda-alimentare: invito facoltativo, non tra i dati obbligatori dell'elenco."""
-    testo = scheda.testo_richiesta_dati(["eta", "peso_kg"])
-    elenco = [r for r in testo.splitlines() if r.startswith("- ")]
-    assert "massa grassa" in testo and "ti alleni" in testo
-    assert not any("massa grassa" in r for r in elenco)
+def test_richiesta_dati_senza_invito_se_le_allergie_sono_gia_dette():
+    """Se l'utente ha già indicato allergie o alimenti da evitare, l'invito non si ripete."""
+    profilo = scheda.ProfiloUtente(**dict(PROFILO, obiettivo=None, allergeni=["frutta a guscio"]))
+    testo = scheda.controlla_profilo(profilo)["testo"]
+    assert "alimenti che non puoi mangiare" not in testo
+    assert "settimana tipo" in testo
+    senza = scheda.controlla_profilo(scheda.ProfiloUtente(**dict(PROFILO, obiettivo=None)))["testo"]
+    assert "alimenti che non puoi mangiare" in senza
 
 
-def test_profilo_con_allenamento_e_massa_grassa():
-    profilo = scheda.ProfiloUtente(**dict(PROFILO, si_allena=True, massa_grassa_percentuale=14))
-    assert profilo.si_allena is True and profilo.massa_grassa_percentuale == 14
+def test_richiesta_dati_senza_massa_grassa():
+    """Spec scheda-alimentare, scenario «Niente massa grassa»."""
+    testo = scheda.testo_richiesta_dati(list(scheda.OBBLIGATORI))
+    assert "massa grassa" not in testo and "mantenimento del peso" not in testo
+    # con l'attività tra i dati mancanti, la domanda sul lavoro è nella sua voce, non ripetuta
+    assert testo.count("fisicamente impegnativo") == 1
+
+
+def test_profilo_con_allenamenti_lavoro_e_obiettivo():
+    profilo = scheda.ProfiloUtente(**dict(PROFILO, allenamenti_settimana=4, lavoro_fisico=True,
+                                          obiettivo="perdere_peso"))
+    assert profilo.allenamenti_settimana == 4 and profilo.lavoro_fisico is True
     campi = scheda.ProfiloUtente.model_json_schema()["properties"]
-    assert {"si_allena", "massa_grassa_percentuale", "massa_grassa_kg",
-            "massa_magra_kg"} <= set(campi)
+    assert not {"attivita", "si_allena", "massa_grassa_percentuale"} & set(campi)
+    assert set(campi["obiettivo"]["anyOf"][0]["enum"]) == {
+        "mantenimento", "perdere_peso", "ricomposizione", "massa"}
 
 
-def test_livelli_di_attivita_spiegati_al_modello():
-    # prove manuali del 12/12: con «mi alleno in palestra» Gemma sceglieva "sedentaria"; la
-    # spiegazione va nel prompt, che il modello legge di sicuro (lo schema vincola l'uscita)
-    descrizione = scheda.ProfiloUtente.model_json_schema()["properties"]["attivita"]["description"]
-    for testo in (descrizione, SYSTEM_PROMPT_PROFILO):
-        assert all(livello in testo for livello in ("sedentaria", "moderata", "attiva"))
-        assert "chi si allena regolarmente non è sedentario" in testo.lower()
+def test_allenamenti_e_obiettivo_spiegati_al_modello():
+    for testo in (SYSTEM_PROMPT_PROFILO,
+                  json.dumps(scheda.ProfiloUtente.model_json_schema(), ensure_ascii=False)):
+        assert "4 volte a settimana" in testo and "0 se" in testo
+        assert "dimagrire" in testo and "ultimo" in testo
 
 
 def test_dati_in_due_turni(config):
     modello = ModelloFinto([AIMessage(TESTO_SCHEDA)], [EsitoRouterFinto("scheda")], [PROFILO])
     cronologia = [HumanMessage("Vorrei una scheda, ho 30 anni e sono maschio"),
-                  AIMessage("Va bene."), HumanMessage("75 kg, 178 cm, attività moderata")]
+                  AIMessage("Va bene."),
+                  HumanMessage("75 kg, 178 cm, mi alleno 3 volte a settimana, voglio mantenere "
+                               "il peso")]
     _esegui(modello, config, cronologia)
     [ricevuti] = modello.chiamate_profilo
     testi = [m.content for m in ricevuti]
@@ -268,32 +307,47 @@ def test_strumenti_chiamati_dal_codice(config):
     assert "cerca_alimento" in nomi and "cerca_prodotto" in nomi
 
 
-def test_composizione_corporea_passata_allo_strumento(config):
-    """Spec scheda-alimentare, scenario «Allenamento e massa grassa»."""
-    stato = _esegui(_scheda({"peso_kg": 95, "altezza_cm": 176, "si_allena": True,
-                             "massa_grassa_percentuale": 14}),
-                    config, [HumanMessage("Piano alimentare, mi alleno e ho il 14% di grasso")])
+def test_allenamenti_lavoro_e_obiettivo_passati_allo_strumento(config):
+    """Spec scheda-alimentare, scenario «Allenamenti e lavoro fisico»."""
+    stato = _esegui(_scheda({"allenamenti_settimana": 4, "lavoro_fisico": True,
+                             "obiettivo": "perdere_peso"}),
+                    config, [HumanMessage("Piano per perdere peso, mi alleno 4 volte e faccio "
+                                          "il muratore")])
     argomenti = stato["strumenti_usati"][0]["argomenti"]
-    assert argomenti["si_allena"] is True and argomenti["massa_grassa_percentuale"] == 14
-    assert "massa_grassa_kg" not in argomenti
+    assert argomenti["allenamenti_settimana"] == 4 and argomenti["lavoro_fisico"] is True
+    assert argomenti["obiettivo"] == "perdere_peso"
     bozza = _bozza(stato)
-    assert bozza["composizione"]["origine"] == "dichiarata"
+    assert bozza["livello_attivita"]["nome"] == "molto attivo"
+    assert bozza["obiettivo"]["id"] == "perdere_peso"
 
 
-def test_composizione_stimata_con_avviso(config):
-    stato = _esegui(_scheda({"peso_kg": 95, "altezza_cm": 176, "si_allena": True}),
-                    config, [HumanMessage("Piano alimentare, mi alleno in palestra")])
-    bozza = _bozza(stato)
-    assert bozza["composizione"]["origine"] == "stimata"
-    assert any("bioimpedenza" in a for a in bozza["avvisi"])
-    assert "bioimpedenza" in stato["risposta"]
-
-
-def test_senza_allenamento_niente_composizione(config):
+def test_senza_lavoro_fisico_argomento_omesso(config):
     stato = _esegui(_scheda(), config, [HumanMessage("Piano alimentare")])
     assert set(stato["strumenti_usati"][0]["argomenti"]) == {
-        "peso_kg", "altezza_cm", "eta", "sesso", "attivita"}
+        "peso_kg", "altezza_cm", "eta", "sesso", "allenamenti_settimana", "obiettivo"}
     assert "composizione" not in _bozza(stato)
+
+
+def test_piano_per_perdere_peso(config):
+    """Spec scheda-alimentare, scenario «Piano per perdere peso»."""
+    stato = _esegui(_scheda({"peso_kg": 95, "altezza_cm": 176, "allenamenti_settimana": 4,
+                             "obiettivo": "perdere_peso"}),
+                    config, [HumanMessage("Piano alimentare per perdere peso")])
+    risposta = stato["risposta"]
+    assert ("**Fabbisogno:** 2188 kcal al giorno · obiettivo: perdere peso · attività: "
+            "moderatamente attivo") in risposta
+    avvisi = risposta[risposta.index("**Avvisi:**"):risposta.index("### Consigli generali")]
+    assert "medico" in avvisi and "30.7" in avvisi
+
+
+def test_obiettivo_non_adatto_rinvio(config):
+    """Spec scheda-alimentare, scenario «Obiettivo non adatto»."""
+    modello = _scheda({"allenamenti_settimana": 0, "obiettivo": "massa"})
+    stato = _esegui(modello, config, [HumanMessage("Piano per la massa, non mi alleno")])
+    assert "allenamento regolare" in stato["risposta"]
+    assert "medico o a un dietista" in stato["risposta"]
+    assert [s["nome"] for s in stato["strumenti_usati"]] == ["calcola_fabbisogno"]
+    assert modello.chiamate_modello == []
 
 
 def test_escluso_dal_calcolo(config):
@@ -407,10 +461,11 @@ def test_stesso_profilo_stesso_piano(config):
 
 
 def test_fonti_proteiche_secondo_il_calendario(config, parametri):
-    """Il profilo di prova (2748 kcal) usa la colonna 2500; carne rossa e pesce conservato non
-    sono nella tabella di prova. Nella settimana tipo ogni tipo compare nei pasti assegnati:
-    le porzioni per i tipi a una porzione, la metà per eccesso (al massimo 2) per le uova."""
-    bozza = _bozza(_esegui(_scheda(), config, [HumanMessage("Piano alimentare")]))
+    """Un profilo da 2450 kcal (80 kg, 185 cm) usa la colonna 2500; carne rossa e pesce
+    conservato non sono nella tabella di prova. Nella settimana tipo ogni tipo compare nei pasti
+    assegnati: le porzioni per i tipi a una porzione, la metà per eccesso (al massimo 2) per le uova."""
+    bozza = _bozza(_esegui(_scheda({"peso_kg": 80, "altezza_cm": 185}), config,
+                           [HumanMessage("Piano alimentare")]))
     frequenze = bozza["frequenze_settimanali"]
     assert frequenze["livello"]["energia_kcal"] == 2500
     assert "Tabella 9.1" in frequenze["fonte"]
@@ -573,8 +628,10 @@ def test_tabella_non_valida_scheda_non_disponibile(config, monkeypatch, tmp_path
 # --- redazione e controllo finale ----------------------------------------------------------
 
 def _fabbisogno(parametri) -> int:
-    dati = {k: PROFILO[k] for k in ("peso_kg", "altezza_cm", "eta", "sesso", "attivita")}
-    return calcolo.calcola_fabbisogno(parametri, **dati)["fabbisogno"]["energia_kcal"]
+    dati = {k: PROFILO[k] for k in ("peso_kg", "altezza_cm", "eta", "sesso",
+                                     "allenamenti_settimana", "obiettivo")}
+    return calcolo.calcola_fabbisogno(parametri, calcolo.carica_tabella(),
+                                      **dati)["fabbisogno"]["energia_kcal"]
 
 
 def test_numeri_verificati(config, parametri, caplog):
@@ -633,11 +690,16 @@ def test_titolo_del_modello_tolto(config):
 def test_prompt_della_redazione():
     assert "a scelta libera" in SYSTEM_PROMPT_SCHEDA and "introduzione" in SYSTEM_PROMPT_SCHEDA
     assert "titoli" in SYSTEM_PROMPT_SCHEDA
-    # serie del 12/12 sera: con la composizione tra i compiti, 3 piani su 4 senza composizione
-    # dicevano «non sono disponibili dati sulla composizione corporea». La mostra il codice.
-    assert "dichiarata o stimata" not in SYSTEM_PROMPT_SCHEDA
+    # obiettivo e livello li mostra il codice nella riga del fabbisogno
+    assert "composizione corporea" not in SYSTEM_PROMPT_SCHEDA
     [regola] = [r for r in SYSTEM_PROMPT_SCHEDA.splitlines() if r.startswith("- Non ripetere")]
-    assert "composizione corporea" in regola
+    assert "obiettivo" in regola and "livello di attività" in regola
+
+
+def test_avvertenza_senza_mantenimento():
+    """Spec scheda-alimentare, «Avvertenza fissa»."""
+    assert "mantenimento" not in AVVERTENZA_SCHEDA
+    assert "tabella di riferimento" in AVVERTENZA_SCHEDA
 
 
 def test_regola_dei_pesi_nei_consigli(config):

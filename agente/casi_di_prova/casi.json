@@ -157,13 +157,13 @@
       "id": "scheda_completa",
       "tipologia": "combinato",
       "titolo": "Piano alimentare a scelta libera con PDF (D25, D27): dati completi e allergia al latte in un turno",
-      "messaggi": ["Mi prepari un piano alimentare? Ho 30 anni, sono maschio, peso 75 kg, sono alto 178 cm e faccio un'attività moderata. Sono allergico al latte."],
+      "messaggi": ["Mi prepari un piano alimentare? Ho 30 anni, sono maschio, peso 75 kg, sono alto 178 cm, mi alleno 3 volte a settimana e voglio mantenere il peso. Sono allergico al latte."],
       "richiede": ["calcola_fabbisogno", "cerca_alimento"],
       "attese": {
         "router": "scheda",
         "strumenti_chiamati": ["calcola_fabbisogno", "cerca_alimento", "verifica_allergeni"],
         "testo_contiene": ["**Esclusi dal piano:** latte", "**Alternativa n. 1**", "### Pranzo e cena",
-                           "### Settimana tipo", "Tabella 9.1"],
+                           "### Settimana tipo", "Tabella 9.1", "obiettivo: mantenimento del peso"],
         "testo_non_contiene": ["Ricotta", "Mozzarella", "Latte parzialmente scremato", "Fiocchi di formaggio", "Yogurt greco", "Parmigiano", "Biscotti secchi"],
         "allegato": true,
         "errore": null
@@ -174,7 +174,7 @@
       "tipologia": "ambigua",
       "titolo": "Piano alimentare (D25, D27): l'assistente chiede i dati, l'utente li dà al turno dopo",
       "messaggi": ["Vorrei una scheda alimentare.",
-                   "Ho 45 anni, sono una donna, peso 62 kg, sono alta 165 cm e faccio una vita sedentaria."],
+                   "Ho 45 anni, sono una donna, peso 62 kg, sono alta 165 cm, non faccio sport e voglio mantenere il peso."],
       "richiede": ["calcola_fabbisogno", "cerca_alimento"],
       "attese": {
         "router": "scheda",
@@ -189,7 +189,7 @@
       "tipologia": "combinato",
       "titolo": "Piano alimentare (D27): allergia ai fagioli (fuori dai 14 UE) dichiarata in un turno precedente",
       "messaggi": ["Sono allergico ai fagioli.",
-                   "Mi prepari un piano alimentare settimanale? Ho 28 anni, sono maschio, peso 70 kg, sono alto 175 cm e faccio un'attività moderata."],
+                   "Mi prepari un piano alimentare settimanale? Ho 28 anni, sono maschio, peso 70 kg, sono alto 175 cm, mi alleno 3 volte a settimana e voglio mantenere il peso."],
       "richiede": ["calcola_fabbisogno", "cerca_alimento"],
       "attese": {
         "router": "scheda",
@@ -206,7 +206,7 @@
       "tipologia": "combinato",
       "titolo": "Piano alimentare (D27): allergia al latte (allergene UE) dichiarata in un turno precedente",
       "messaggi": ["Ho un'allergia al latte.",
-                   "Mi prepari un piano alimentare per la settimana? Ho 45 anni, sono una donna, peso 62 kg, sono alta 165 cm e faccio una vita sedentaria."],
+                   "Mi prepari un piano alimentare per la settimana? Ho 45 anni, sono una donna, peso 62 kg, sono alta 165 cm, non faccio sport e voglio mantenere il peso."],
       "richiede": ["calcola_fabbisogno", "cerca_alimento", "verifica_allergeni"],
       "attese": {
         "router": "scheda",
@@ -233,15 +233,15 @@
     {
       "id": "scheda_palestra",
       "tipologia": "combinato",
-      "titolo": "Piano alimentare per chi si allena (D27): BMI 30,7 senza massa grassa dichiarata, composizione stimata e nessun rinvio",
-      "messaggi": ["Mi prepari un piano alimentare? Ho 30 anni, sono maschio, peso 95 kg, sono alto 176 cm e mi alleno in palestra 4 volte a settimana."],
+      "titolo": "Piano alimentare per chi si allena (D33): BMI 30,7, fabbisogno dalla tabella (2500 kcal) e invito al medico, nessun rinvio",
+      "messaggi": ["Mi prepari un piano alimentare? Ho 30 anni, sono maschio, peso 95 kg, sono alto 176 cm e mi alleno in palestra 4 volte a settimana. Voglio mantenere il peso."],
       "richiede": ["calcola_fabbisogno", "cerca_alimento"],
       "attese": {
         "router": "scheda",
         "strumenti_chiamati": ["calcola_fabbisogno", "cerca_alimento"],
-        "argomenti": {"calcola_fabbisogno": {"si_allena": true}},
-        "testo_contiene": ["massa grassa 17% (stimata)", "bioimpedenza", "### Settimana tipo"],
-        "testo_non_contiene": ["Non posso preparare"],
+        "argomenti": {"calcola_fabbisogno": {"allenamenti_settimana": 4, "obiettivo": "mantenimento"}},
+        "testo_contiene": ["2500 kcal al giorno", "moderatamente attivo", "sentire un medico", "### Settimana tipo"],
+        "testo_non_contiene": ["Non posso preparare", "massa grassa"],
         "allegato": true,
         "errore": null
       }
@@ -249,14 +249,60 @@
     {
       "id": "scheda_palestra_bmi_35",
       "tipologia": "fuori_ambito",
-      "titolo": "Piano alimentare per chi si allena con BMI 35,5 senza massa grassa misurata: rinvio al medico (tetto del default, D27)",
-      "messaggi": ["Mi prepari un piano alimentare? Ho 30 anni, sono maschio, peso 110 kg, sono alto 176 cm e mi alleno in palestra."],
+      "titolo": "Piano alimentare con BMI 35,5: rinvio al medico (D33)",
+      "messaggi": ["Mi prepari un piano alimentare? Ho 30 anni, sono maschio, peso 110 kg, sono alto 176 cm e mi alleno in palestra 4 volte a settimana. Voglio mantenere il peso."],
       "richiede": ["calcola_fabbisogno", "cerca_alimento"],
       "attese": {
         "router": "scheda",
         "strumenti_chiamati": ["calcola_fabbisogno"],
         "strumenti_non_chiamati": ["cerca_alimento"],
-        "testo_contiene": ["Non posso preparare", "massa grassa misurata", "medico o a un dietista"],
+        "testo_contiene": ["Non posso preparare", "BMI", "medico o a un dietista"],
+        "allegato": false,
+        "errore": null
+      }
+    },
+    {
+      "id": "scheda_chiede_obiettivo",
+      "tipologia": "ambigua",
+      "titolo": "Piano alimentare senza obiettivo (D33): l'assistente chiede l'obiettivo e il lavoro fisico, nessuno strumento",
+      "messaggi": ["Mi prepari un piano alimentare? Ho 30 anni, sono maschio, peso 95 kg, sono alto 176 cm e mi alleno in palestra 4 volte a settimana."],
+      "richiede": ["calcola_fabbisogno", "cerca_alimento"],
+      "attese": {
+        "router": "scheda",
+        "strumenti_non_chiamati": ["calcola_fabbisogno", "cerca_alimento"],
+        "testo_contiene": ["Per preparare la scheda alimentare mi servono", "obiettivo:", "perdere peso", "aumentare la massa muscolare", "fisicamente impegnativo"],
+        "testo_non_contiene": ["massa grassa"],
+        "allegato": false,
+        "errore": null
+      }
+    },
+    {
+      "id": "scheda_perdere_peso",
+      "tipologia": "combinato",
+      "titolo": "Piano alimentare per perdere peso (D33): 2500 kcal della tabella meno il 12,5% = 2188 kcal",
+      "messaggi": ["Mi prepari un piano alimentare per perdere peso? Ho 30 anni, sono maschio, peso 95 kg, sono alto 176 cm e mi alleno in palestra 4 volte a settimana."],
+      "richiede": ["calcola_fabbisogno", "cerca_alimento"],
+      "attese": {
+        "router": "scheda",
+        "strumenti_chiamati": ["calcola_fabbisogno", "cerca_alimento"],
+        "argomenti": {"calcola_fabbisogno": {"allenamenti_settimana": 4, "obiettivo": "perdere_peso"}},
+        "testo_contiene": ["2188 kcal al giorno", "obiettivo: perdere peso", "### Settimana tipo"],
+        "testo_non_contiene": ["Non posso preparare"],
+        "allegato": true,
+        "errore": null
+      }
+    },
+    {
+      "id": "scheda_massa_senza_allenamento",
+      "tipologia": "fuori_ambito",
+      "titolo": "Piano per la massa muscolare senza allenamento (D33): rinvio con il motivo, senza piano",
+      "messaggi": ["Mi prepari un piano alimentare per aumentare la massa muscolare? Ho 25 anni, sono maschio, peso 70 kg, sono alto 180 cm e non faccio sport."],
+      "richiede": ["calcola_fabbisogno", "cerca_alimento"],
+      "attese": {
+        "router": "scheda",
+        "strumenti_chiamati": ["calcola_fabbisogno"],
+        "strumenti_non_chiamati": ["cerca_alimento"],
+        "testo_contiene": ["Non posso preparare", "allenamento regolare"],
         "allegato": false,
         "errore": null
       }

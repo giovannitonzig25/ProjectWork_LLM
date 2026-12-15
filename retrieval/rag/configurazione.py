@@ -18,11 +18,12 @@ ARRICCHIMENTI = ("nessuno", "titoli")
 # modello generativo; le altre aggiungono riscrittura della domanda, reranking listwise o entrambi.
 MODALITA = ("base", "riscrittura", "reranking", "entrambe")
 MODELLO_GENERATIVO_DEFAULT = "google/gemma-4-e4b"  # lo stesso dell'agente
-# Soglie sulla similarità coseno (change rag-soglie-affidabilita, D5). Valori PROVVISORI: sono la previsione
-# del criterio D6 e vanno confermati dalla calibrazione (task 4.5, docs/retrieval.md §11). Valgono per
-# nomic-embed v1.5 con arricchimento "titoli": chi cambia modello, prefissi o arricchimento li ricalibra.
+# Soglie sulla similarità coseno (change rag-soglie-affidabilita, D5), calibrate il 15/12/2026 con il criterio
+# D6 (python -m rag.calibrazione, docs/retrieval.md §11). La bassa è vincolata dalla fonte del girovita con
+# filtro (0.706), la alta dalla domanda senza risposta sugli insetti (0.751). Valgono per nomic-embed v1.5 con
+# arricchimento "titoli" in modalità base: chi cambia modello, prefissi o arricchimento le ricalibra.
 SOGLIA_BASSA_DEFAULT = 0.70
-SOGLIA_ALTA_DEFAULT = 0.72
+SOGLIA_ALTA_DEFAULT = 0.76
 
 
 class ConfigurazioneNonValida(Exception):

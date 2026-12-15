@@ -69,7 +69,7 @@ def test_reasoning_vuoto_non_inviato():
 
 def test_default_delle_soglie():
     c = carica({})
-    assert (c.soglia_bassa, c.soglia_alta) == (0.70, 0.72)  # previsione di D6, da confermare con la calibrazione
+    assert (c.soglia_bassa, c.soglia_alta) == (0.70, 0.76)  # calibrate (docs/retrieval.md §11)
     assert c.soglia_bassa <= c.soglia_alta
     assert (carica({"RICERCA_SOGLIA_BASSA": " ", "RICERCA_SOGLIA_ALTA": ""}).soglia_bassa) == 0.70  # vuote = default
 

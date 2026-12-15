@@ -254,3 +254,69 @@ def test_esegui_inoltra_il_modello_finto(servizi_finti):
     finto = GenerativoFinto({"reranking": {"pertinenti": ["d7-s2-c1"]}})
     r = esegui("Quanto sale al giorno?", ambiente={**AMBIENTE, "RICERCA_MODALITA": "reranking"}, genera=finto)
     assert [p["id"] for p in r["passaggi"]] == ["d7-s2-c1"] and finto.fasi() == ["reranking"]
+
+
+# --- soglie e affidabilità (change rag-soglie-affidabilita, 3.1) --------------------------------------------
+
+from tests.finti import punteggi_fissi                                        # noqa: E402
+
+SOGLIE = {"RICERCA_SOGLIA_BASSA": "0.70", "RICERCA_SOGLIA_ALTA": "0.74"}
+
+
+def test_descrizione_spiega_affidabilita_e_lista_vuota():
+    [strumento] = _elenco_strumenti()
+    descrizione = strumento.description
+    assert "affidabilita" in descrizione and "alta" in descrizione and "media" in descrizione
+    assert "da verificare sulla fonte" in descrizione
+    assert "lista vuota" in descrizione and "senza rispondere a memoria" in descrizione
+
+
+def test_nota_con_affidabilita_prima_della_troncatura(servizi_finti, monkeypatch):
+    for nome, valore in SOGLIE.items():
+        monkeypatch.setenv(nome, valore)
+    punteggi_fissi(servizi_finti, monkeypatch, {"d7-s1-c1": 0.72, "d7-s2-c1": 0.80})
+    r = _chiama({"query": "Quanto sale al giorno?", "k": 2})
+    assert [(p["id"], p["affidabilita"]) for p in r["passaggi"]] == [("d7-s2-c1", "alta"), ("d7-s1-c1", "media")]
+    assert r["nota"].startswith("Affidabilità media (punteggio sotto 0.74, da verificare sulla fonte) per i "
+                                "passaggi: d7-s1-c1. Testo accorciato a 800 caratteri per i passaggi: ")
+
+
+def test_lista_vuota_per_soglia_e_server_attivo(servizi_finti, monkeypatch):
+    for nome, valore in SOGLIE.items():
+        monkeypatch.setenv(nome, valore)
+    punteggi_fissi(servizi_finti, monkeypatch, {"d7-s3-c1": 0.75})
+
+    async def main():
+        async with Client(server_mcp.mcp) as client:
+            vuota = await client.call_tool("cerca_linee_guida", {"query": "Qual è la ricetta del tiramisù?",
+                                                                 "direttiva": 6})
+            dopo = await client.call_tool("cerca_linee_guida", {"query": "Quanto sale al giorno?"})
+            return json.loads(vuota.content[0].text), json.loads(dopo.content[0].text)
+    vuota, dopo = asyncio.run(main())
+    assert (vuota["esito"], vuota["passaggi"]) == ("nessun_risultato", []) and "codice" not in vuota
+    assert "Nessun passaggio trovato nella direttiva 6." == vuota["messaggio"]    # filtro senza punti: non è la soglia
+    assert dopo["esito"] == "ok" and [p["id"] for p in dopo["passaggi"]] == ["d7-s3-c1"]  # stessa sessione
+
+    punteggi_fissi(servizi_finti, monkeypatch, {})
+    r = _chiama({"query": "Qual è la ricetta del tiramisù?"})
+    assert (r["esito"], r["passaggi"]) == ("nessun_risultato", []) and "codice" not in r
+    assert "soglia di pertinenza (0.70)" in r["messaggio"]
+
+
+def test_schema_uguale_con_soglie_a_zero_e_calibrate(monkeypatch):
+    def strumento(soglie: dict) -> tuple:
+        for nome in SOGLIE:
+            monkeypatch.delenv(nome, raising=False)
+        for nome, valore in soglie.items():
+            monkeypatch.setenv(nome, valore)
+        importlib.reload(server_mcp)                     # descrizione e schema si costruiscono all'avvio
+        [s] = _elenco_strumenti()
+        return s.name, s.description, s.inputSchema
+    try:
+        zero = strumento({"RICERCA_SOGLIA_BASSA": "0", "RICERCA_SOGLIA_ALTA": "0"})
+        calibrate = strumento({})                        # default calibrati
+    finally:
+        for nome in SOGLIE:
+            monkeypatch.delenv(nome, raising=False)
+        importlib.reload(server_mcp)
+    assert zero[2] == calibrate[2] and zero == calibrate

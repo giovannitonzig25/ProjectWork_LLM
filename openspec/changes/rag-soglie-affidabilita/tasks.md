@@ -15,7 +15,7 @@ Comandi da `retrieval/` con il venv `retrieval/.venv` e `PYTHONUTF8=1`. Si lavor
 
 ## 3. Strumento MCP (spec `strumento-mcp-linee-guida`)
 
-- [ ] 3.1 Aggiornare `_descrizione()` in `rag/server_mcp.py`: `affidabilita` `alta`/`media`, «i passaggi media vanno segnalati come da verificare sulla fonte», «con una lista vuota dichiara che le linee guida non offrono evidenze, senza rispondere a memoria». Test in `tests/test_server_mcp.py`: descrizione con `affidabilita`, `alta`, `media`; nota con l'affidabilità prima della troncatura; `nessun_risultato` per soglia senza `codice`; schema dei parametri identico con soglie 0 e calibrate. Verifica: `pytest tests/test_server_mcp.py`. Commit `feat(retrieval): affidabilità e lista vuota nello strumento MCP`.
+- [x] 3.1 Aggiornare `_descrizione()` in `rag/server_mcp.py`: `affidabilita` `alta`/`media`, «i passaggi media vanno segnalati come da verificare sulla fonte», «con una lista vuota dichiara che le linee guida non offrono evidenze, senza rispondere a memoria». Test in `tests/test_server_mcp.py`: descrizione con `affidabilita`, `alta`, `media`; nota con l'affidabilità prima della troncatura; `nessun_risultato` per soglia senza `codice`; schema dei parametri identico con soglie 0 e calibrate. Verifica: `pytest tests/test_server_mcp.py`. Commit `feat(retrieval): affidabilità e lista vuota nello strumento MCP`.
 
 ## 4. Valutazione, domande e calibrazione (D6–D9)
 

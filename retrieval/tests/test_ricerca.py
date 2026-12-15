@@ -503,22 +503,9 @@ def test_cli_json_in_riscrittura(indicizzato, capsys):
 
 # --- soglie e affidabilità (change rag-soglie-affidabilita, 2.1–2.3) ---------------------------------------
 
-from types import SimpleNamespace                                                 # noqa: E402
+from tests.finti import punteggi_fissi                                           # noqa: E402
 
 SOGLIE = {"RICERCA_SOGLIA_BASSA": "0.70", "RICERCA_SOGLIA_ALTA": "0.74"}
-
-
-def punteggi_fissi(client, monkeypatch, punteggi: dict, altri: float = 0.5) -> None:
-    """Qdrant in memoria con punteggi scelti dal test: ogni id ha il suo punteggio (gli altri `altri`); i punti
-    sono riordinati e tagliati al limit richiesto, come farebbe Qdrant. Il filtro resta quello reale."""
-    originale = client.query_points
-
-    def con_punteggi(*argomenti, **opzioni):
-        punti = originale(*argomenti, **{**opzioni, "limit": 1000}).points
-        punti = [p.model_copy(update={"score": punteggi.get(p.payload["id"], altri)}) for p in punti]
-        punti.sort(key=lambda p: (-p.score, p.payload["id"]))
-        return SimpleNamespace(points=punti[:opzioni["limit"]])
-    monkeypatch.setattr(client, "query_points", con_punteggi)
 
 
 def _punteggi(risultato: dict) -> list[tuple]:

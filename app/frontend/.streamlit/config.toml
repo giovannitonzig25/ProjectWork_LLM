@@ -1,0 +1,53 @@
+# Configurazione di Streamlit per il frontend (letta lanciando "streamlit run app.py" da questa cartella)
+
+[server]
+# niente domanda dell'email al primo avvio e nessuna apertura automatica del browser
+# (necessario anche nel container): la pagina è su http://localhost:8501
+headless = true
+
+[browser]
+# nessuna statistica d'uso inviata a Streamlit
+gatherUsageStats = false
+
+[client]
+# barra in alto senza il pulsante "Deploy" e il menu per sviluppatori
+toolbarMode = "minimal"
+
+# Tema scuro e caldo, con il terracotta come colore principale (design 2026-12-15-frontend-estetica).
+# Le regole che il tema non copre (disposizione della chat, barra laterale, numeri) sono in stile.css.
+[theme]
+base = "dark"
+primaryColor = "#D97757"             # pulsanti principali, spinner, elementi attivi
+backgroundColor = "#262624"          # sfondo grafite caldo
+secondaryBackgroundColor = "#30302E" # superfici secondarie (bolla dell'utente, blocchi di codice)
+textColor = "#ECEAE3"                # testo avorio
+borderColor = "#3E3D39"              # bordi sottili
+linkColor = "#E8957A"
+# solo toni arancio e terracotta, come in Claude: niente blu, verde o viola (riquadri st.info,
+# st.success, badge). Errori in corallo e avvisi in ambra restano caldi ma distinguibili.
+blueColor = "#D97757"                # st.info (es. il benvenuto) in terracotta
+blueBackgroundColor = "#3A2A23"
+blueTextColor = "#F0B59E"
+greenColor = "#E8A87C"
+greenBackgroundColor = "#3A2C22"
+greenTextColor = "#F2C4A2"
+violetColor = "#C9856B"
+violetBackgroundColor = "#36271F"
+violetTextColor = "#E8B9A5"
+orangeColor = "#D97757"
+orangeBackgroundColor = "#3A2A23"
+orangeTextColor = "#F0B59E"
+# errori in rosso mattone e avvisi in ambra: distinti dal terracotta dei pulsanti
+redColor = "#E06C5A"
+redBackgroundColor = "#3B2522"
+redTextColor = "#F2B8AD"
+yellowColor = "#E0B04A"
+yellowBackgroundColor = "#3A3120"
+yellowTextColor = "#F0D59A"
+font = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+headingFont = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap"
+baseRadius = "12px"
+buttonRadius = "10px"
+
+[theme.sidebar]
+backgroundColor = "#1F1E1D"

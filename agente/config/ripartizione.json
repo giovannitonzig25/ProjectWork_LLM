@@ -1,0 +1,570 @@
+{
+  "fonti": {
+    "fabbisogno": "fabbisogno, livelli di attività, obiettivi, ripartizione dei macronutrienti e soglie di BMI in config/fabbisogno.json (tabella di riferimento del gruppo, change fabbisogno-tabella)",
+    "proteine": "le proteine non scendono mai sotto l'assunzione raccomandata LARN 2014 per l'adulto di 0,9 g per kg di peso corporeo al giorno",
+    "macronutrienti": "LARN 2014: grassi 20-35% dell'energia, carboidrati 45-60% dell'energia (fuori intervallo, un avviso nel piano)",
+    "pasti": "ripartizione indicativa in cinque pasti (colazione, spuntino, pranzo, merenda, cena), da verificare con le linee guida CREA",
+    "composizione": "composizione indicativa dei pasti (cereali, fonti proteiche dal calendario settimanale, verdura, frutta, olio); porzioni massime come multipli delle porzioni standard CREA/LARN; a cena due cereali diversi (pane e riso o un altro cereale) per coprire la quota anche con una fonte proteica magra; a pranzo il pane arriva a 2 porzioni, perché con una fonte proteica magra al massimo le kcal avanzate vadano ai cereali; i sostituti dei prodotti del catalogo a colazione sono latte e fette biscottate o pane",
+    "frequenze_settimanali": "Linee guida per una sana alimentazione, CREA 2018, Tabella 9.1 (pp. 130-132): frequenze di consumo settimanali per 1500, 2000 e 2500 kcal/die; si usa la colonna più vicina al fabbisogno calcolato",
+    "abbinamenti": "quando la Tabella 9.1 dà più porzioni dei 14 pranzi e cene (15 a 2000 kcal, 18 a 2500 kcal), alcuni pasti hanno due fonti proteiche: prima gli abbinamenti consueti, uova e formaggi (frittata o omelette con formaggio) e legumi e pesce conservato (insalata di legumi e tonno); scelta dell'autore, non indicata dalle Linee guida",
+    "piano": "Struttura a scelta libera sul modello di un piano preparato da una dietista: alternative per pasto, pasto principale unico per pranzo e cena, settimana tipo; alimenti e porzioni dalle Tabelle CREA, frequenze dalla Tabella 9.1; uova 2-4 a settimana (Linee guida CREA 2018, p. 75)"
+  },
+  "proteine_g_per_kg": 0.9,
+  "carboidrati_percentuale_min": 45,
+  "carboidrati_percentuale_max": 60,
+  "eta_minima": 18,
+  "intervalli_plausibili": {
+    "peso_kg": [
+      30,
+      250
+    ],
+    "altezza_cm": [
+      120,
+      230
+    ],
+    "eta": [
+      1,
+      110
+    ]
+  },
+  "tolleranza_kcal_tabella": {
+    "assoluta": 20,
+    "relativa": 0.15
+  },
+  "pasti": {
+    "colazione": 20,
+    "spuntino": 5,
+    "pranzo": 40,
+    "merenda": 5,
+    "cena": 30
+  },
+  "candidati_catalogo": {
+    "cereali": [
+      "20003166",
+      "3229820129488",
+      "5010477348678"
+    ],
+    "yogurt": [
+      "4061462615481",
+      "5201054017111",
+      "3033490004743",
+      "3273227581028"
+    ]
+  },
+  "gruppi_alimenti": [
+    "cereali",
+    "legumi",
+    "carne",
+    "pesce",
+    "uova",
+    "latticini",
+    "verdura",
+    "frutta",
+    "condimenti",
+    "tuberi",
+    "frutta secca",
+    "dolci"
+  ],
+  "settimana": {
+    "giorni": [
+      "Lunedì",
+      "Martedì",
+      "Mercoledì",
+      "Giovedì",
+      "Venerdì",
+      "Sabato",
+      "Domenica"
+    ]
+  },
+  "fonti_proteiche": {
+    "fonte": "Linee guida per una sana alimentazione, CREA 2018, Tabella 9.1, pp. 130-132",
+    "livelli": [
+      1500,
+      2000,
+      2500
+    ],
+    "tipi": [
+      {
+        "id": "legumi",
+        "etichetta": "Legumi",
+        "gruppo": "legumi",
+        "volte": {
+          "1500": 3,
+          "2000": 3,
+          "2500": 3
+        }
+      },
+      {
+        "id": "formaggi",
+        "etichetta": "Formaggi",
+        "gruppo": "latticini",
+        "nomi": [
+          "ricotta",
+          "mozzarella",
+          "formaggio",
+          "parmigiano"
+        ],
+        "volte": {
+          "1500": 3,
+          "2000": 3,
+          "2500": 3
+        }
+      },
+      {
+        "id": "uova",
+        "etichetta": "Uova",
+        "gruppo": "uova",
+        "volte": {
+          "1500": 2,
+          "2000": 3,
+          "2500": 4
+        },
+        "porzioni_per_pasto": 2,
+        "massimo_settimanale": 4
+      },
+      {
+        "id": "pesce",
+        "etichetta": "Pesce",
+        "gruppo": "pesce",
+        "nomi": [
+          "merluzzo",
+          "nasello",
+          "salmone",
+          "orata",
+          "sgombro",
+          "spigola"
+        ],
+        "volte": {
+          "1500": 2,
+          "2000": 2,
+          "2500": 3
+        }
+      },
+      {
+        "id": "carne_bianca",
+        "etichetta": "Carne bianca",
+        "gruppo": "carne",
+        "nomi": [
+          "pollo",
+          "tacchino"
+        ],
+        "volte": {
+          "1500": 1,
+          "2000": 2,
+          "2500": 3
+        }
+      },
+      {
+        "id": "carne_rossa",
+        "etichetta": "Carne rossa",
+        "gruppo": "carne",
+        "nomi": [
+          "manzo",
+          "maiale"
+        ],
+        "volte": {
+          "1500": 1,
+          "2000": 1,
+          "2500": 1
+        }
+      },
+      {
+        "id": "pesce_conservato",
+        "etichetta": "Pesce conservato",
+        "gruppo": "pesce",
+        "nomi": [
+          "tonno"
+        ],
+        "volte": {
+          "1500": 0,
+          "2000": 1,
+          "2500": 1
+        }
+      }
+    ],
+    "abbinamenti": [
+      [
+        "uova",
+        "formaggi"
+      ],
+      [
+        "legumi",
+        "pesce_conservato"
+      ]
+    ]
+  },
+  "piano": {
+    "tolleranza_alternative": 0.15,
+    "minimo_alternative_colazione": 3,
+    "colazione": {
+      "alternative": [
+        [
+          {
+            "fonte": "tabella",
+            "nomi": [
+              "fette biscottate"
+            ],
+            "gruppi": [
+              "cereali"
+            ],
+            "quota": 0.55,
+            "max_porzioni": 3
+          },
+          {
+            "fonte": "tabella",
+            "nomi": [
+              "marmellata"
+            ],
+            "gruppi": [
+              "dolci"
+            ],
+            "quota": 0.2,
+            "max_porzioni": 2
+          },
+          {
+            "fonte": "tabella",
+            "gruppi": [
+              "frutta"
+            ],
+            "quota": 0.25,
+            "max_porzioni": 2
+          }
+        ],
+        [
+          {
+            "fonte": "catalogo",
+            "categoria": "yogurt",
+            "quota": 0.4,
+            "max_g": 250
+          },
+          {
+            "fonte": "catalogo",
+            "categoria": "cereali",
+            "quota": 0.4,
+            "max_g": 80
+          },
+          {
+            "fonte": "tabella",
+            "gruppi": [
+              "frutta"
+            ],
+            "quota": 0.2,
+            "max_porzioni": 2
+          }
+        ],
+        [
+          {
+            "fonte": "tabella",
+            "nomi": [
+              "latte"
+            ],
+            "gruppi": [
+              "latticini"
+            ],
+            "quota": 0.35,
+            "max_porzioni": 2.5
+          },
+          {
+            "fonte": "tabella",
+            "nomi": [
+              "biscotti"
+            ],
+            "gruppi": [
+              "dolci"
+            ],
+            "quota": 0.45,
+            "max_porzioni": 3
+          },
+          {
+            "fonte": "tabella",
+            "gruppi": [
+              "frutta"
+            ],
+            "quota": 0.2,
+            "max_porzioni": 2
+          }
+        ],
+        [
+          {
+            "fonte": "tabella",
+            "nomi": [
+              "yogurt greco"
+            ],
+            "gruppi": [
+              "latticini"
+            ],
+            "quota": 0.35,
+            "max_porzioni": 2
+          },
+          {
+            "fonte": "tabella",
+            "gruppi": [
+              "frutta"
+            ],
+            "quota": 0.35,
+            "max_porzioni": 2
+          },
+          {
+            "fonte": "tabella",
+            "gruppi": [
+              "frutta secca"
+            ],
+            "quota": 0.3,
+            "max_porzioni": 1
+          }
+        ],
+        [
+          {
+            "fonte": "tabella",
+            "nomi": [
+              "pane integrale"
+            ],
+            "gruppi": [
+              "cereali"
+            ],
+            "quota": 0.5,
+            "max_porzioni": 3
+          },
+          {
+            "fonte": "tabella",
+            "nomi": [
+              "ricotta"
+            ],
+            "gruppi": [
+              "latticini"
+            ],
+            "quota": 0.3,
+            "max_porzioni": 1.5
+          },
+          {
+            "fonte": "tabella",
+            "nomi": [
+              "miele"
+            ],
+            "gruppi": [
+              "dolci"
+            ],
+            "quota": 0.2,
+            "max_porzioni": 1.5
+          }
+        ],
+        [
+          {
+            "fonte": "tabella",
+            "nomi": [
+              "pane integrale"
+            ],
+            "gruppi": [
+              "cereali"
+            ],
+            "quota": 0.55,
+            "max_porzioni": 3
+          },
+          {
+            "fonte": "tabella",
+            "nomi": [
+              "marmellata"
+            ],
+            "gruppi": [
+              "dolci"
+            ],
+            "quota": 0.2,
+            "max_porzioni": 2
+          },
+          {
+            "fonte": "tabella",
+            "gruppi": [
+              "frutta secca"
+            ],
+            "quota": 0.25,
+            "max_porzioni": 1
+          }
+        ]
+      ]
+    },
+    "spuntino": {
+      "opzioni": [
+        {
+          "fonte": "tabella",
+          "gruppi": [
+            "frutta"
+          ],
+          "max_porzioni": 2
+        },
+        {
+          "fonte": "tabella",
+          "gruppi": [
+            "frutta secca"
+          ],
+          "max_porzioni": 1.5
+        },
+        {
+          "fonte": "tabella",
+          "nomi": [
+            "yogurt greco"
+          ],
+          "gruppi": [
+            "latticini"
+          ],
+          "max_porzioni": 2
+        },
+        {
+          "fonte": "tabella",
+          "nomi": [
+            "crackers"
+          ],
+          "gruppi": [
+            "cereali"
+          ],
+          "max_porzioni": 2
+        },
+        {
+          "fonte": "catalogo",
+          "categoria": "yogurt",
+          "max_g": 250
+        }
+      ]
+    },
+    "merenda": {
+      "opzioni": [
+        {
+          "fonte": "tabella",
+          "gruppi": [
+            "frutta"
+          ],
+          "max_porzioni": 2
+        },
+        {
+          "fonte": "tabella",
+          "gruppi": [
+            "frutta secca"
+          ],
+          "max_porzioni": 1.5
+        },
+        {
+          "fonte": "tabella",
+          "nomi": [
+            "yogurt greco"
+          ],
+          "gruppi": [
+            "latticini"
+          ],
+          "max_porzioni": 2
+        },
+        {
+          "fonte": "tabella",
+          "nomi": [
+            "fette biscottate"
+          ],
+          "gruppi": [
+            "cereali"
+          ],
+          "max_porzioni": 2
+        },
+        {
+          "fonte": "catalogo",
+          "categoria": "yogurt",
+          "max_g": 250
+        }
+      ]
+    },
+    "principale": {
+      "pasti": [
+        "pranzo",
+        "cena"
+      ],
+      "carboidrati": {
+        "fonte": "tabella",
+        "gruppi": [
+          "cereali",
+          "tuberi"
+        ],
+        "nomi": [
+          "pasta",
+          "riso",
+          "pane",
+          "patate",
+          "farro",
+          "orzo",
+          "couscous",
+          "gnocchi",
+          "farina di mais"
+        ],
+        "max_porzioni": 3.5
+      },
+      "condimento": {
+        "fonte": "tabella",
+        "nomi": [
+          "olio"
+        ],
+        "gruppi": [
+          "condimenti"
+        ],
+        "quota": 0.12
+      },
+      "verdura": {
+        "fonte": "tabella",
+        "gruppi": [
+          "verdura"
+        ]
+      }
+    },
+    "consigli": [
+      {
+        "testo": "Pesa gli alimenti a crudo e al netto degli scarti (buccia, lische, ossa, guscio).",
+        "fonte": null,
+        "evidenza": true
+      },
+      {
+        "testo": "Pranzo e cena sono interscambiabili: puoi scambiare tra loro le scelte dei due pasti.",
+        "fonte": null,
+        "evidenza": true
+      },
+      {
+        "testo": "Se nello stesso pasto scegli due carboidrati o due fonti proteiche, dimezza le dosi di entrambi.",
+        "fonte": null,
+        "evidenza": true
+      },
+      {
+        "testo": "Le verdure crude o cotte sono libere a pranzo e a cena: consumane più porzioni al giorno, senza esagerare con oli, zuccheri e sale.",
+        "fonte": "Linee guida CREA 2018, p. 39",
+        "evidenza": false
+      },
+      {
+        "testo": "Scegli frutta e verdura anche come spuntino, di colori diversi e di stagione.",
+        "fonte": "Linee guida CREA 2018, p. 39",
+        "evidenza": false
+      },
+      {
+        "testo": "Consuma regolarmente pane, pasta, riso e altri cereali, meglio se integrali, e alterna i legumi alle fonti di proteine animali.",
+        "fonte": "Linee guida CREA 2018, p. 51",
+        "evidenza": false
+      },
+      {
+        "testo": "Bevi a sufficienza, mediamente 1,5-2 litri di acqua al giorno, anche tra i pasti.",
+        "fonte": "Linee guida CREA 2018, p. 61",
+        "evidenza": true
+      },
+      {
+        "testo": "Preferisci l'olio extravergine d'oliva, usato preferibilmente a crudo, e tra le carni quelle magre.",
+        "fonte": "Linee guida CREA 2018, p. 75",
+        "evidenza": false
+      },
+      {
+        "testo": "Usa in quantità controllata marmellate, confetture e miele, e limita le bevande zuccherate.",
+        "fonte": "Linee guida CREA 2018, p. 91",
+        "evidenza": false
+      },
+      {
+        "testo": "Riduci il sale a tavola e in cucina e insaporisci con limone, aceto, erbe aromatiche e spezie.",
+        "fonte": "Linee guida CREA 2018, p. 101",
+        "evidenza": false
+      },
+      {
+        "testo": "Fai tutti i giorni un'adeguata prima colazione ed evita di stare a digiuno a lungo.",
+        "fonte": "Linee guida CREA 2018, p. 125",
+        "evidenza": false
+      }
+    ]
+  }
+}
